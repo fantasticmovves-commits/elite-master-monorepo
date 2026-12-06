@@ -862,11 +862,14 @@ def code_path(raw: str, must_exist: bool = False) -> Path:
     return path
 
 
-def list_code_files(directory: str = "") -> dict:
-    base = (APP_ROOT / str(directory or "").strip().lstrip("/")).resolve()
+async def list_code_files(directory: str = "") -> dict:
     files = []
+    base = (APP_ROOT / str(directory or "").strip().lstrip("/")).resolve()
     for root in CODE_ROOTS:
-        for path in sorted((APP_ROOT / root).rglob("*")):
+        root_path = APP_ROOT / root
+        if not root_path.exists():
+            continue
+        for path in sorted(root_path.rglob("*")):
             if not path.is_file() or not path.is_relative_to(base):
                 continue
             try:
@@ -874,7 +877,22 @@ def list_code_files(directory: str = "") -> dict:
             except ValueError:
                 continue
             files.append({"path": path.relative_to(APP_ROOT).as_posix(), "bytes": path.stat().st_size})
-    return {"files": files[:400], "protected": sorted(PROTECTED_FILES), "note": "Изменения файлов действуют только там, где сервер это позволяет, и только после разрешения владельца."}
+
+    if GITHUB_TOKEN and GITHUB_REPO:
+        try:
+            async with httpx.AsyncClient(timeout=20) as client:
+                url = f"https://api.github.com/repos/{GITHUB_REPO}/git/trees/{GITHUB_BRANCH}?recursive=1"
+                r = await client.get(url, headers={"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.github+json"})
+                if r.status_code == 200:
+                    existing = {f["path"] for f in files}
+                    for item in r.json().get("tree", []):
+                        path = item.get("path", "")
+                        if item.get("type") == "blob" and any(path.startswith(root + "/") for root in CODE_ROOTS) and path not in existing:
+                            files.append({"path": path, "bytes": item.get("size", 0), "source": "github"})
+        except Exception:
+            pass
+
+    return {"files": files[:400], "protected": sorted(PROTECTED_FILES), "note": "Зміни файлів діють після підтвердження. frontend/ пишеться через GitHub."}
 
 
 async def read_code_file(raw: str, start_line: int = 1) -> dict:

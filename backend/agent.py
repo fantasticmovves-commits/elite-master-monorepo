@@ -205,7 +205,7 @@ async def _run_read_tool(name: str, args: dict):
         site = await db.settings.find_one({"_key": "site"}, {"_id": 0}) or {}
         return {**{k: site.get(k) for k in tools.SETTINGS_FIELDS}, "custom_code": site.get("custom_code") or {"css": "", "js": ""}}
     if name == "list_files":
-        return tools.list_code_files()
+        return await tools.list_code_files()
     if name == "read_file":
         return await tools.read_code_file(args.get("path", ""), args.get("start_line") or 1)
     if name == "fetch_url":
