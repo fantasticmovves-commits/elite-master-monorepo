@@ -207,7 +207,7 @@ async def _run_read_tool(name: str, args: dict):
     if name == "list_files":
         return tools.list_code_files()
     if name == "read_file":
-        return tools.read_code_file(args.get("path", ""), args.get("start_line") or 1)
+        return await tools.read_code_file(args.get("path", ""), args.get("start_line") or 1)
     if name == "fetch_url":
         page = await tools.fetch_url(args.get("url", ""))
         page.pop("_internal_urls", None)
