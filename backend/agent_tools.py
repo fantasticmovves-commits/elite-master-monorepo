@@ -4,8 +4,10 @@ Everything in the "read" section only reads. The "changes" section is the single
 that can modify site content, and it is only ever called from the approval endpoints.
 """
 import asyncio
+import base64
 import ipaddress
 import json
+import os
 import re
 import socket
 import uuid
@@ -29,6 +31,42 @@ ALLOWED_ATTRS = {"a": ["href", "title"]}
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
+GITHUB_REPO = os.getenv("GITHUB_REPO")
+GITHUB_BRANCH = os.getenv("GITHUB_BRANCH", "main")
+
+
+async def github_get_file(path: str) -> tuple[str | None, str | None]:
+    """Returns (content, sha) or (None, None) if not found."""
+    if not GITHUB_TOKEN or not GITHUB_REPO:
+        return None, None
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{path}?ref={GITHUB_BRANCH}"
+    async with httpx.AsyncClient(timeout=20) as client:
+        r = await client.get(url, headers={"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.github+json"})
+        if r.status_code == 404:
+            return None, None
+        r.raise_for_status()
+        data = r.json()
+        content = base64.b64decode(data["content"]).decode("utf-8")
+        return content, data["sha"]
+
+
+async def github_put_file(path: str, content: str, message: str, sha: str | None = None) -> None:
+    if not GITHUB_TOKEN or not GITHUB_REPO:
+        raise ValueError("GITHUB_TOKEN або GITHUB_REPO не налаштовані")
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{path}"
+    body = {
+        "message": message,
+        "content": base64.b64encode(content.encode("utf-8")).decode("ascii"),
+        "branch": GITHUB_BRANCH,
+    }
+    if sha:
+        body["sha"] = sha
+    async with httpx.AsyncClient(timeout=20) as client:
+        r = await client.put(url, json=body, headers={"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.github+json"})
+        r.raise_for_status()
 
 
 def clean_html(value: str) -> str:
@@ -839,7 +877,16 @@ def list_code_files(directory: str = "") -> dict:
     return {"files": files[:400], "protected": sorted(PROTECTED_FILES), "note": "Изменения файлов действуют только там, где сервер это позволяет, и только после разрешения владельца."}
 
 
-def read_code_file(raw: str, start_line: int = 1) -> dict:
+async def read_code_file(raw: str, start_line: int = 1) -> dict:
+    rel = str(raw or "").strip().lstrip("/")
+    if rel.startswith("frontend/"):
+        content, _ = await github_get_file(rel)
+        if content is None:
+            return {"error": f"Файл {rel} не знайдено в репозиторії"}
+        lines = content.splitlines()
+        start = max(int(start_line or 1), 1)
+        chunk = lines[start - 1:start + 259]
+        return {"path": rel, "total_lines": len(lines), "from_line": start, "to_line": start + len(chunk) - 1, "content": "\n".join(chunk)}
     try:
         path = code_path(raw, must_exist=True)
     except ValueError as e:
@@ -1039,10 +1086,15 @@ async def _apply_full_edit(action: dict) -> dict:
         current = await db.settings.find_one({"_key": "site"}) or {}
         await db.settings.update_one({"_key": "site"}, {"$set": {**write["fields"], "updated_at": stamp}}, upsert=True)
         return {"kind": "restore_settings", "fields": {k: current.get(k) for k in write["fields"]}}
-    path = APP_ROOT / write["path"]
+    rel = write["path"]
+    if rel.startswith("frontend/"):
+        old_content, sha = await github_get_file(rel)
+        await github_put_file(rel, write["content"], f"agent: update {rel}", sha)
+        return {"kind": "file", "path": rel, "content": old_content}
+    path = APP_ROOT / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(write["content"], encoding="utf-8")
-    return {"kind": "file", "path": write["path"], "content": write["old"]}
+    return {"kind": "file", "path": rel, "content": write["old"]}
 
 
 async def _revert_full_edit(undo: dict) -> None:
