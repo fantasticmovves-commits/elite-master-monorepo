@@ -864,6 +864,7 @@ def code_path(raw: str, must_exist: bool = False) -> Path:
 
 async def list_code_files(directory: str = "") -> dict:
     files = []
+    files.append({"path": f"DEBUG token={bool(GITHUB_TOKEN)} repo={GITHUB_REPO!r} branch={GITHUB_BRANCH!r}", "bytes": 0})
     base = (APP_ROOT / str(directory or "").strip().lstrip("/")).resolve()
     for root in CODE_ROOTS:
         root_path = APP_ROOT / root
@@ -883,6 +884,7 @@ async def list_code_files(directory: str = "") -> dict:
             async with httpx.AsyncClient(timeout=20) as client:
                 url = f"https://api.github.com/repos/{GITHUB_REPO}/git/trees/{GITHUB_BRANCH}?recursive=1"
                 r = await client.get(url, headers={"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.github+json"})
+                files.append({"path": f"DEBUG github status={r.status_code}", "bytes": 0})
                 if r.status_code == 200:
                     existing = {f["path"] for f in files}
                     for item in r.json().get("tree", []):
