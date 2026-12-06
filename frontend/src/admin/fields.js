@@ -1,0 +1,211 @@
+import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { FolderOpen, Upload, X } from "lucide-react";
+import { toast } from "sonner";
+import api, { apiErrorText } from "@/api";
+import RichTextEditor from "@/admin/RichTextEditor";
+
+export function imgSrc(url) {
+    if (!url) return "";
+    if (url.startsWith("/api/")) return `${process.env.REACT_APP_BACKEND_URL}${url}`;
+    return url;
+}
+
+export function LangField({ label, value = {}, onChange, textarea = false, big = false, rich = false, placeholder }) {
+    const [tab, setTab] = useState("ua");
+    return (
+        <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+                <Label>{label}</Label>
+                <div className="flex rounded-full border border-border p-0.5 text-[11px] font-semibold">
+                    {["ua", "ru"].map((l) => (
+                        <button
+                            type="button"
+                            key={l}
+                            onClick={() => setTab(l)}
+                            className={`rounded-full px-2.5 py-0.5 transition-colors ${
+                                tab === l ? "bg-accent text-white" : "text-muted-foreground"
+                            }`}
+                            data-testid={`lang-tab-${l}-${label.replace(/\s/g, "-").toLowerCase()}`}
+                        >
+                            {l === "ua" ? "UA" : "RU"}
+                        </button>
+                    ))}
+                </div>
+            </div>
+            {rich ? (
+                <RichTextEditor value={value?.[tab] || ""} onChange={(v) => onChange({ ...value, [tab]: v })} />
+            ) : textarea ? (
+                <Textarea
+                    value={value?.[tab] || ""}
+                    onChange={(e) => onChange({ ...value, [tab]: e.target.value })}
+                    placeholder={placeholder}
+                    className={big ? "min-h-[280px]" : ""}
+                    data-testid={`lang-field-${label.replace(/\s/g, "-").toLowerCase()}`}
+                />
+            ) : (
+                <Input
+                    value={value?.[tab] || ""}
+                    onChange={(e) => onChange({ ...value, [tab]: e.target.value })}
+                    placeholder={placeholder}
+                    data-testid={`lang-field-${label.replace(/\s/g, "-").toLowerCase()}`}
+                />
+            )}
+        </div>
+    );
+}
+
+export function MediaPickerDialog({ onPick }) {
+    const [open, setOpen] = useState(false);
+    const { data: media = [] } = useQuery({
+        queryKey: ["admin-media"],
+        queryFn: async () => (await api.get("/admin/media")).data,
+        enabled: open,
+    });
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <button
+                    type="button"
+                    className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-[13px] font-semibold transition-colors hover:border-accent hover:text-accent"
+                    data-testid="image-field-library-button"
+                >
+                    <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                    З бібліотеки
+                </button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl rounded-2xl">
+                <DialogHeader>
+                    <DialogTitle className="font-serif text-2xl">Медіабібліотека</DialogTitle>
+                </DialogHeader>
+                {media.length === 0 ? (
+                    <p className="py-8 text-center text-[14px] text-muted-foreground">Бібліотека порожня — завантажте зображення кнопкою нижче.</p>
+                ) : (
+                    <div className="grid max-h-[420px] grid-cols-3 gap-3 overflow-y-auto sm:grid-cols-4">
+                        {media.map((m) => (
+                            <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => {
+                                    onPick(`/api/media/file/${m.id}`);
+                                    setOpen(false);
+                                }}
+                                className="group overflow-hidden rounded-xl border border-border transition-colors hover:border-accent"
+                                data-testid={`media-pick-${m.id}`}
+                            >
+                                <img src={imgSrc(`/api/media/file/${m.id}`)} alt={m.original_filename} className="aspect-square w-full object-cover" />
+                                <span className="block truncate px-2 py-1.5 text-[11px] text-muted-foreground">{m.original_filename}</span>
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+export function ImageField({ value, onChange }) {
+    const fileRef = useRef(null);
+    const [busy, setBusy] = useState(false);
+
+    const upload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setBusy(true);
+        try {
+            const fd = new FormData();
+            fd.append("file", file);
+            const { data } = await api.post("/admin/upload", fd);
+            onChange(data.url);
+            toast.success("Зображення завантажено");
+        } catch (err) {
+            toast.error(apiErrorText(err));
+        } finally {
+            setBusy(false);
+            e.target.value = "";
+        }
+    };
+
+    return (
+        <div className="space-y-2">
+            <Label>Зображення</Label>
+            <div className="flex items-start gap-4">
+                {value ? (
+                    <div className="relative">
+                        <img src={imgSrc(value)} alt="" className="h-20 w-28 rounded-lg border border-border object-cover" data-testid="image-field-preview" />
+                        <button
+                            type="button"
+                            onClick={() => onChange("")}
+                            className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white border border-border text-muted-foreground hover:text-red-500"
+                            aria-label="Прибрати зображення"
+                            data-testid="image-field-clear-button"
+                        >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                    </div>
+                ) : null}
+                <div className="flex-1 space-y-2">
+                    <Input
+                        value={value || ""}
+                        onChange={(e) => onChange(e.target.value)}
+                        placeholder="URL зображення або завантажте файл"
+                        data-testid="image-field-url-input"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            onClick={() => fileRef.current?.click()}
+                            disabled={busy}
+                            className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-[13px] font-semibold transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+                            data-testid="image-field-upload-button"
+                        >
+                            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                            {busy ? "Завантажуємо…" : "Завантажити"}
+                        </button>
+                        <MediaPickerDialog onPick={onChange} />
+                    </div>
+                    <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={upload} data-testid="image-field-file-input" />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export function StringListField({ label, items = [], onChange, placeholder }) {
+    return (
+        <div className="space-y-2">
+            <Label>{label}</Label>
+            {items.map((item, i) => (
+                <div key={i} className="flex items-center gap-2">
+                    <Input
+                        value={item}
+                        onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
+                        placeholder={placeholder}
+                        data-testid={`string-list-item-${i}`}
+                    />
+                    <button
+                        type="button"
+                        onClick={() => onChange(items.filter((_, j) => j !== i))}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-red-500"
+                        aria-label="Видалити"
+                        data-testid={`string-list-remove-${i}`}
+                    >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                </div>
+            ))}
+            <button
+                type="button"
+                onClick={() => onChange([...items, ""])}
+                className="rounded-full border border-border px-4 py-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:border-accent hover:text-accent"
+                data-testid="string-list-add-button"
+            >
+                + Додати
+            </button>
+        </div>
+    );
+}

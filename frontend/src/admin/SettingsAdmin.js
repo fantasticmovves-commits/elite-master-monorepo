@@ -1,0 +1,248 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Palette, Save, Send, Wallpaper } from "lucide-react";
+import { toast } from "sonner";
+import api, { apiErrorText } from "@/api";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { LangField, StringListField } from "@/admin/fields";
+
+const EMPTY = {
+    brand: {},
+    tagline: {},
+    phones: [],
+    email: "",
+    support_email: "",
+    notify_email: "",
+    telegram_bot_token: "",
+    telegram_chat_id: "",
+    theme_mode: "summer",
+    admin_bg: "light",
+    address: {},
+    hours: {},
+    viber: "",
+    telegram: "",
+};
+
+const THEME_OPTIONS = [
+    {
+        key: "auto",
+        label: "Авто (за сезоном)",
+        hint: "Сам перемикається: весна / літо / осінь / зима",
+        color: "linear-gradient(135deg,#15803D 0%,#0A44CA 35%,#C2410C 70%,#1D4ED8 100%)",
+    },
+    { key: "spring", label: "Весна", hint: "Свіжий зелений акцент", color: "#15803D" },
+    { key: "summer", label: "Літо", hint: "Фірмовий синій", color: "#0A44CA" },
+    { key: "autumn", label: "Осінь", hint: "Терракота", color: "#C2410C" },
+    { key: "winter", label: "Зима", hint: "Сталевий синій", color: "#1D4ED8" },
+];
+
+const ADMIN_BG_OPTIONS = [
+    { key: "light", label: "Світлий", hint: "Класичний чистий", color: "linear-gradient(135deg,#F4F5F7 0%,#FFFFFF 100%)" },
+    { key: "sand", label: "Пісок", hint: "Теплий пастельний", color: "linear-gradient(135deg,#F6F0E4 0%,#E4CFA9 100%)" },
+    { key: "mint", label: "М'ята", hint: "Свіжий спокійний", color: "linear-gradient(135deg,#EEF6F1 0%,#B9DCC9 100%)" },
+    { key: "sky", label: "Небо", hint: "Легкий блакитний", color: "linear-gradient(135deg,#EEF3FB 0%,#B9CDEF 100%)" },
+    { key: "graphite", label: "Графіт", hint: "Темний нейтральний", color: "linear-gradient(135deg,#1B1F27 0%,#2E3440 100%)" },
+    { key: "neon-violet", label: "Неон Фіолет", hint: "Фіолетово-ціанове сяйво", color: "linear-gradient(135deg,#150F24 0%,#8B5CF6 60%,#22D3EE 100%)" },
+    { key: "neon-cyber", label: "Неон Кібер", hint: "Електрична блакить", color: "linear-gradient(135deg,#0A121E 0%,#22D3EE 60%,#3B82F6 100%)" },
+    { key: "neon-lime", label: "Неон Лайм", hint: "Кислотне зелене сяйво", color: "linear-gradient(135deg,#0C1308 0%,#84CC16 60%,#22D3EE 100%)" },
+];
+
+export default function SettingsAdmin() {
+    const qc = useQueryClient();
+    const [form, setForm] = useState(EMPTY);
+    const [dirty, setDirty] = useState(false);
+    const { data } = useQuery({
+        queryKey: ["admin-settings"],
+        queryFn: async () => (await api.get("/admin/settings")).data,
+    });
+
+    useEffect(() => {
+        if (data && !dirty) setForm({ ...EMPTY, ...data });
+    }, [data, dirty]);
+
+    const save = useMutation({
+        mutationFn: () => api.put("/admin/settings", form),
+        onSuccess: () => {
+            toast.success("Налаштування збережено");
+            setDirty(false);
+            qc.setQueryData(["admin-settings"], form);
+            qc.setQueryData(["settings"], form);
+        },
+        onError: (e) => toast.error(apiErrorText(e)),
+    });
+
+    const testTelegram = useMutation({
+        mutationFn: async () => {
+            await api.put("/admin/settings", form);
+            return api.post("/admin/telegram-test");
+        },
+        onSuccess: () => toast.success("Тестове повідомлення надіслано в Telegram"),
+        onError: (e) => toast.error(apiErrorText(e)),
+    });
+
+    const set = (patch) => {
+        setDirty(true);
+        setForm((f) => ({ ...f, ...patch }));
+    };
+
+    return (
+        <div className="mx-auto max-w-3xl" data-testid="admin-settings-page">
+            <div className="admin-subbar -mx-5 flex items-center justify-between px-5 py-3 md:-mx-8 md:px-8">
+                <div>
+                    <div className="admin-accent-bar mb-2.5" aria-hidden="true" />
+                    <h1 className="font-serif text-3xl font-medium tracking-tight">Налаштування сайту</h1>
+                    <p className="mt-1 text-[13.5px] text-muted-foreground">Контакти, сезонна тема, сповіщення та SEO</p>
+                </div>
+                <button
+                    onClick={() => save.mutate()}
+                    disabled={save.isPending}
+                    className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-[14px] font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
+                    data-testid="settings-save-button"
+                >
+                    <Save className="h-4 w-4" aria-hidden="true" />
+                    {save.isPending ? "Зберігаємо…" : "Зберегти"}
+                    {dirty && !save.isPending ? <span className="h-2 w-2 rounded-full bg-amber-300" title="Є незбережені зміни" data-testid="settings-dirty-dot" aria-hidden="true" /> : null}
+                </button>
+            </div>
+
+            <div className="mt-6 space-y-5">
+                <div className="space-y-4 admin-card p-5">
+                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Бренд</p>
+                    <LangField label="Назва компанії" value={form.brand} onChange={(v) => set({ brand: v })} />
+                    <LangField label="Слоган" value={form.tagline} onChange={(v) => set({ tagline: v })} />
+                </div>
+
+                <div className="space-y-4 admin-card p-5" data-testid="theme-card">
+                    <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <Palette className="h-4 w-4" aria-hidden="true" />
+                        Стиль сайту (сезонна тема)
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        {THEME_OPTIONS.map((opt) => {
+                            const active = (form.theme_mode || "summer") === opt.key;
+                            return (
+                                <button
+                                    type="button"
+                                    key={opt.key}
+                                    onClick={() => set({ theme_mode: opt.key })}
+                                    className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
+                                        active ? "border-accent bg-accent/5" : "border-border hover:border-accent/40"
+                                    }`}
+                                    data-testid={`theme-option-${opt.key}`}
+                                >
+                                    <span className="h-9 w-9 shrink-0 rounded-full shadow-inner" style={{ background: opt.color }} />
+                                    <span className="flex-1">
+                                        <span className="flex items-center gap-2 text-[14px] font-semibold">
+                                            {opt.label}
+                                            {active ? <Check className="h-4 w-4 text-accent" aria-hidden="true" /> : null}
+                                        </span>
+                                        <span className="block text-[12px] text-muted-foreground">{opt.hint}</span>
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <p className="text-[12.5px] text-muted-foreground">
+                        Змінюється акцентний колір сайту: кнопки, посилання, іконки. «Авто» сам перемикає тему за календарем — весна: березень–травень, літо: червень–серпень, осінь: вересень–листопад, зима: грудень–лютий.
+                    </p>
+                </div>
+
+                <div className="space-y-4 admin-card p-5" data-testid="admin-bg-card">
+                    <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <Wallpaper className="h-4 w-4" aria-hidden="true" />
+                        Фон адмін-панелі
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        {ADMIN_BG_OPTIONS.map((opt) => {
+                            const active = (form.admin_bg || "light") === opt.key;
+                            return (
+                                <button
+                                    type="button"
+                                    key={opt.key}
+                                    onClick={() => set({ admin_bg: opt.key })}
+                                    className={`overflow-hidden rounded-xl border text-left transition-all ${
+                                        active ? "border-accent ring-2 ring-accent/30" : "border-border hover:border-accent/40"
+                                    }`}
+                                    data-testid={`admin-bg-option-${opt.key}`}
+                                >
+                                    <span className="block h-16 w-full" style={{ background: opt.color }} />
+                                    <span className="block p-3">
+                                        <span className="flex items-center gap-2 text-[13.5px] font-semibold">
+                                            {opt.label}
+                                            {active ? <Check className="h-4 w-4 text-accent" aria-hidden="true" /> : null}
+                                        </span>
+                                        <span className="block text-[11.5px] text-muted-foreground">{opt.hint}</span>
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <p className="text-[12.5px] text-muted-foreground">
+                        Змінюється лише фон вашої адмін-панелі — відвідувачі сайту цього не бачать. Темні й неонові варіанти автоматично адаптують картки та текст для читабельності.
+                    </p>
+                </div>
+
+                <div className="space-y-4 admin-card p-5">
+                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Контакти</p>
+                    <StringListField label="Телефони" items={form.phones} onChange={(v) => set({ phones: v })} placeholder="(044) 466 66 32" />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                            <Label>Email</Label>
+                            <Input value={form.email} onChange={(e) => set({ email: e.target.value })} data-testid="settings-email-input" />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label>Email підтримки</Label>
+                            <Input value={form.support_email} onChange={(e) => set({ support_email: e.target.value })} data-testid="settings-support-email-input" />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label>Viber</Label>
+                            <Input value={form.viber} onChange={(e) => set({ viber: e.target.value })} data-testid="settings-viber-input" />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label>Telegram</Label>
+                            <Input value={form.telegram} onChange={(e) => set({ telegram: e.target.value })} data-testid="settings-telegram-input" />
+                        </div>
+                    </div>
+                    <LangField label="Адреса" value={form.address} onChange={(v) => set({ address: v })} />
+                    <LangField label="Години роботи" value={form.hours} onChange={(v) => set({ hours: v })} />
+                </div>
+
+                <div className="space-y-4 admin-card p-5">
+                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Заявки — email</p>
+                    <div className="space-y-1.5">
+                        <Label>Email для листів про нові заявки та відгуки</Label>
+                        <Input value={form.notify_email} onChange={(e) => set({ notify_email: e.target.value })} placeholder="elite.mastergp@gmail.com" data-testid="settings-notify-email-input" />
+                        <p className="text-[12.5px] text-muted-foreground">На цю адресу приходитиме лист щоразу, коли клієнт залишає заявку чи відгук на сайті. Усе також зберігається в розділі «Заявки».</p>
+                    </div>
+                </div>
+
+                <div className="space-y-4 admin-card p-5">
+                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Заявки — Telegram</p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                            <Label>Токен бота</Label>
+                            <Input value={form.telegram_bot_token} onChange={(e) => set({ telegram_bot_token: e.target.value })} placeholder="123456:ABC-DEF…" data-testid="settings-telegram-token-input" />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label>Chat ID</Label>
+                            <Input value={form.telegram_chat_id} onChange={(e) => set({ telegram_chat_id: e.target.value })} placeholder="123456789" data-testid="settings-telegram-chatid-input" />
+                        </div>
+                    </div>
+                    <p className="text-[12.5px] text-muted-foreground">
+                        Створіть бота через @BotFather у Telegram і вставте токен. Щоб дізнатись chat ID — напишіть боту будь-яке повідомлення і запитайте @userinfobot, або використайте ID групи, куди додано бота. Порожні поля — сповіщення в Telegram вимкнені.
+                    </p>
+                    <button
+                        onClick={() => testTelegram.mutate()}
+                        disabled={testTelegram.isPending}
+                        className="inline-flex items-center gap-2 rounded-full border border-border px-5 py-2.5 text-[14px] font-semibold transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+                        data-testid="settings-telegram-test-button"
+                    >
+                        <Send className="h-4 w-4" aria-hidden="true" />
+                        {testTelegram.isPending ? "Надсилаємо…" : "Надіслати тестове повідомлення"}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}

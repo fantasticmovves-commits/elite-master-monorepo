@@ -1,0 +1,829 @@
+@import url("https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,300..800;1,300..800&family=Unbounded:wght@400..700&family=Play:wght@400;700&display=swap");
+
+/* Elite Master AI: унікальний вигляд чату — глибина, сяйво, думки по всьому екрану */
+
+.em-chat.admin-card {
+    position: relative;
+    background: radial-gradient(120% 90% at 50% 0%, #14246b 0%, #0a1240 45%, #050a24 100%) !important;
+    border: 1px solid rgba(120, 160, 255, 0.25) !important;
+    box-shadow: 0 30px 80px rgba(5, 10, 40, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+    color: #eaf0ff;
+}
+.em-chat > * {
+    position: relative;
+    z-index: 1;
+}
+
+/* повільно пливуть «північні сяйва» і зірки */
+.em-chat::before,
+.em-chat::after {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    z-index: 0;
+    pointer-events: none;
+}
+.em-chat::before {
+    background:
+        radial-gradient(35% 30% at 20% 30%, rgba(47, 107, 255, 0.35) 0%, transparent 70%),
+        radial-gradient(30% 28% at 80% 20%, rgba(140, 90, 255, 0.28) 0%, transparent 70%),
+        radial-gradient(40% 30% at 60% 85%, rgba(0, 200, 255, 0.20) 0%, transparent 70%);
+    filter: blur(20px);
+    animation: em-aurora 18s ease-in-out infinite alternate;
+}
+.em-chat::after {
+    background-image:
+        radial-gradient(1.5px 1.5px at 12% 22%, rgba(255, 255, 255, 0.9) 50%, transparent 51%),
+        radial-gradient(1px 1px at 33% 68%, rgba(255, 255, 255, 0.7) 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 58% 14%, rgba(255, 255, 255, 0.8) 50%, transparent 51%),
+        radial-gradient(1px 1px at 76% 52%, rgba(255, 255, 255, 0.7) 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 90% 80%, rgba(255, 255, 255, 0.85) 50%, transparent 51%),
+        radial-gradient(1px 1px at 45% 90%, rgba(255, 255, 255, 0.6) 50%, transparent 51%),
+        radial-gradient(1px 1px at 68% 33%, rgba(255, 255, 255, 0.6) 50%, transparent 51%);
+    animation: em-twinkle 5s ease-in-out infinite alternate;
+}
+@keyframes em-aurora {
+    from { transform: translate3d(-3%, -2%, 0) rotate(0deg) scale(1); }
+    to { transform: translate3d(4%, 3%, 0) rotate(6deg) scale(1.12); }
+}
+@keyframes em-twinkle {
+    from { opacity: 0.35; }
+    to { opacity: 1; }
+}
+
+/* верхня панель і поле вводу — темне скло */
+.em-chat .em-head,
+.em-chat .em-composer {
+    background: rgba(8, 16, 60, 0.55);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-color: rgba(140, 170, 255, 0.2) !important;
+}
+.em-chat .em-head button,
+.em-chat .em-composer button:not([data-testid="agent-chat-send-button"]) {
+    color: #dbe6ff;
+    border-color: rgba(160, 190, 255, 0.3);
+}
+.em-chat .em-composer .text-muted-foreground {
+    color: #9db4ee;
+}
+.em-chat .em-composer textarea {
+    transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.em-chat .em-composer textarea:focus {
+    box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.35), 0 0 30px rgba(47, 107, 255, 0.35);
+}
+.em-chat [data-testid="agent-chat-send-button"]:not(:disabled) {
+    background: linear-gradient(135deg, #2F6BFF, #8a5bff) !important;
+    box-shadow: 0 0 22px rgba(80, 120, 255, 0.7);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.em-chat [data-testid="agent-chat-send-button"]:not(:disabled):hover {
+    transform: scale(1.08) rotate(-8deg);
+}
+
+/* область переписки: перспектива, щоб повідомлення йшли вглиб */
+.em-chat .em-scroll {
+    perspective: 900px;
+    perspective-origin: 50% 100%;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 160, 255, 0.5) transparent;
+}
+
+.em-msg {
+    transform-origin: 50% 0;
+    --d: 0;
+    transform: scale(calc(1 - var(--d) * 0.02));
+    opacity: max(0.45, calc(1 - var(--d) * 0.09));
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.em-msg:hover {
+    opacity: 1;
+    transform: none;
+}
+
+/* у браузерах із підтримкою scroll-timeline: що вище по екрану, то глибше */
+@supports (animation-timeline: view()) {
+    .em-msg {
+        transform: none;
+        opacity: 1;
+        transition: none;
+        animation: em-recede linear;
+        animation-timeline: view();
+        animation-range: cover 0% cover 100%;
+    }
+    .em-msg:hover {
+        opacity: initial;
+        transform: initial;
+    }
+}
+@keyframes em-recede {
+    0% { opacity: 0; transform: translateY(40px) scale(0.94); }
+    6% { opacity: 1; transform: none; filter: none; }
+    58% { opacity: 1; transform: none; filter: none; }
+    100% {
+        opacity: 0.16;
+        transform: translateY(-34px) translateZ(-280px) rotateX(14deg) scale(0.82);
+        filter: blur(3px);
+    }
+}
+
+/* відповідь агента — світла «скляна» картка */
+.em-bot {
+    position: relative;
+    background: rgba(255, 255, 255, 0.95) !important;
+    border: 1px solid rgba(160, 190, 255, 0.55) !important;
+    box-shadow: 0 14px 40px rgba(2, 8, 40, 0.45), 0 0 0 1px rgba(47, 107, 255, 0.08);
+    overflow: hidden;
+}
+.em-bot::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: linear-gradient(180deg, #2F6BFF, #8a5bff, #00c8ff);
+}
+
+/* повідомлення власника — сяюча градієнтна бульбашка */
+.em-user {
+    background: linear-gradient(135deg, #1c52e6 0%, #6a4bff 100%) !important;
+    box-shadow: 0 10px 30px rgba(60, 90, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* порожній екран */
+.em-chat .em-empty p {
+    color: #eaf0ff;
+}
+.em-chat .em-empty p.text-muted-foreground,
+.em-chat .em-empty .text-muted-foreground {
+    color: #a9bdf0;
+}
+.em-chat .em-empty > span {
+    background: linear-gradient(135deg, rgba(47, 107, 255, 0.35), rgba(138, 91, 255, 0.35)) !important;
+    color: #fff !important;
+    box-shadow: 0 0 40px rgba(80, 120, 255, 0.6);
+    animation: em-float 4s ease-in-out infinite;
+}
+@keyframes em-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+.em-chat .em-empty button {
+    background: rgba(255, 255, 255, 0.06);
+    color: #dbe6ff;
+    border-color: rgba(160, 190, 255, 0.25);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+.em-chat .em-empty button:hover {
+    background: rgba(47, 107, 255, 0.25);
+    border-color: #7aa5ff;
+    color: #fff;
+    transform: translateX(4px);
+}
+.em-chat [data-testid="agent-chat-status"] {
+    color: #bcd0ff;
+}
+
+/* думки агента: спливають у випадкових місцях екрана */
+.em-thoughts {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    overflow: hidden;
+}
+.em-thought {
+    position: absolute;
+    max-width: 260px;
+    padding: 9px 14px 9px 30px;
+    border-radius: 18px 18px 18px 6px;
+    font-size: 13px;
+    line-height: 1.35;
+    color: #fff;
+    background: rgba(14, 30, 100, 0.78);
+    border: 1px solid rgba(150, 185, 255, 0.5);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 34px rgba(30, 70, 220, 0.5), 0 0 24px rgba(100, 140, 255, 0.35);
+    opacity: 0;
+    transform: translate(0, 0) rotate(var(--rot, 0deg));
+    animation: em-thought 5s ease-in-out forwards;
+}
+.em-thought::before {
+    content: "";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: #7fe3ff;
+    box-shadow: 0 0 10px #7fe3ff;
+    animation: em-dot 1.2s ease-in-out infinite;
+}
+@keyframes em-dot {
+    0%, 100% { transform: scale(0.7); opacity: 0.6; }
+    50% { transform: scale(1.2); opacity: 1; }
+}
+@keyframes em-thought {
+    0% { opacity: 0; transform: translate(0, 20px) rotate(var(--rot, 0deg)) scale(0.6); filter: blur(6px); }
+    12% { opacity: 1; transform: translate(0, 0) rotate(var(--rot, 0deg)) scale(1); filter: none; }
+    78% { opacity: 0.95; transform: translate(var(--dx, 0px), -36px) rotate(var(--rot, 0deg)) scale(1); filter: none; }
+    100% { opacity: 0; transform: translate(var(--dx, 0px), -70px) rotate(var(--rot, 0deg)) scale(0.92); filter: blur(5px); }
+}
+
+/* ===== повноекранна космічна симуляція ===== */
+.em-chat > canvas.em-space {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+.em-chat.admin-card.em-full {
+    position: fixed !important;
+    inset: 0;
+    z-index: 100;
+    width: 100vw;
+    height: 100vh !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: radial-gradient(120% 100% at 50% 0%, #0d1850 0%, #060b2e 45%, #02040f 100%) !important;
+}
+/* виньєтка замість статичних зірок: краї темніші, під час роботи агента — синє сяйво */
+.em-chat::after {
+    background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(2, 4, 15, 0.75) 100%);
+    animation: none;
+    transition: background 0.8s ease;
+}
+.em-chat.em-warp::after {
+    background: radial-gradient(ellipse at 50% 50%, rgba(120, 170, 255, 0.1) 0%, transparent 35%, rgba(60, 90, 255, 0.28) 100%);
+}
+.em-chat.em-warp::before {
+    animation-duration: 5s;
+}
+/* дві рухомі «туманності» поверх сяйва */
+.em-chat.em-full::before {
+    background:
+        radial-gradient(35% 30% at 18% 28%, rgba(47, 107, 255, 0.42) 0%, transparent 70%),
+        radial-gradient(32% 28% at 82% 18%, rgba(150, 90, 255, 0.34) 0%, transparent 70%),
+        radial-gradient(40% 30% at 62% 88%, rgba(0, 200, 255, 0.24) 0%, transparent 70%),
+        radial-gradient(26% 22% at 8% 85%, rgba(255, 90, 190, 0.2) 0%, transparent 70%);
+}
+/* контент по центру, щоб на широкому екрані рядки не розтягувались */
+.em-chat.em-full .em-scroll {
+    padding-inline: max(16px, calc((100% - 980px) / 2)) !important;
+    padding-block: 24px !important;
+}
+.em-chat.em-full .em-head,
+.em-chat.em-full .em-composer {
+    padding-inline: max(14px, calc((100% - 980px) / 2));
+}
+.em-chat.em-full .em-head {
+    box-shadow: 0 1px 0 rgba(140, 170, 255, 0.25), 0 10px 40px rgba(20, 40, 160, 0.35);
+}
+.em-chat .em-fs-btn {
+    order: 99;
+    margin-left: auto;
+    background: rgba(47, 107, 255, 0.2);
+    color: #eaf0ff;
+    border-color: rgba(160, 190, 255, 0.4);
+}
+.em-chat .em-fs-btn:hover {
+    background: rgba(47, 107, 255, 0.45);
+    color: #fff;
+}
+/* картки відповідей — трохи прозоріші, щоб було видно космос */
+.em-chat.em-full .em-bot {
+    background: rgba(255, 255, 255, 0.92) !important;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+@media (max-width: 640px) {
+    .em-chat.em-full .em-scroll {
+        padding-inline: 12px !important;
+    }
+}
+
+/* ===== читабельний чорний текст ===== */
+/* поле вводу: чорний текст на білому, чорний курсор */
+.em-chat .em-composer textarea {
+    color: #000 !important;
+    -webkit-text-fill-color: #000;
+    caret-color: #000;
+    background: #fff !important;
+    font-size: 15px;
+    line-height: 1.45;
+}
+.em-chat .em-composer textarea::placeholder {
+    color: #5b6478 !important;
+    -webkit-text-fill-color: #5b6478;
+    opacity: 1;
+}
+/* список діалогів у шапці */
+.em-chat .em-head select {
+    color: #000 !important;
+    background: #fff !important;
+}
+.em-chat .em-head select option {
+    color: #000;
+    background: #fff;
+}
+/* відповіді агента: чорний текст на світній картці */
+.em-chat .em-msg {
+    color: #000;
+}
+.em-chat .em-bot,
+.em-chat .em-bot .rich-text,
+.em-chat .em-bot .rich-text :is(p, li, ul, ol, h1, h2, h3, h4, strong, em, td, th, span, blockquote, code, pre) {
+    color: #000 !important;
+}
+.em-chat .em-bot .rich-text a {
+    color: #1c52e6;
+}
+.em-chat .em-bot,
+.em-chat.em-full .em-bot {
+    background: #fff !important;
+}
+/* ваші повідомлення: світла бульбашка з чорним текстом */
+.em-chat .em-user {
+    background: linear-gradient(135deg, #e6eeff 0%, #efe8ff 100%) !important;
+    color: #000 !important;
+    border: 1px solid rgba(140, 170, 255, 0.6);
+    box-shadow: 0 10px 30px rgba(60, 90, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* ===== вихід із повного екрана: службові смуги адмінки не перекривають кнопку ===== */
+body.em-chat-full [data-testid="admin-content-topbar"],
+body.em-chat-full [data-testid="admin-topbar"] {
+    visibility: hidden;
+}
+.em-chat.admin-card.em-full {
+    width: 100vw !important;
+    max-width: none !important;
+}
+.em-chat.em-full .em-head {
+    position: relative;
+    z-index: 5;
+}
+
+/* ===== зміна розміру вікна ===== */
+.em-chat.admin-card {
+    max-width: 100%;
+}
+.em-chat > .em-resize {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    z-index: 8;
+    width: 18px;
+    height: 18px;
+    cursor: nwse-resize;
+    touch-action: none;
+    border-bottom-right-radius: inherit;
+    background:
+        linear-gradient(135deg, transparent 0 46%, rgba(160, 195, 255, 0.85) 46% 54%, transparent 54% 66%, rgba(160, 195, 255, 0.85) 66% 74%, transparent 74% 86%, rgba(160, 195, 255, 0.85) 86% 94%, transparent 94%);
+    opacity: 0.55;
+    transition: opacity 0.2s ease, filter 0.2s ease;
+}
+.em-chat > .em-resize:hover,
+.em-chat > .em-resize:active {
+    opacity: 1;
+    filter: drop-shadow(0 0 6px rgba(120, 170, 255, 0.9));
+}
+
+/* ===== майже прозорі вікна: темне скло + світлий читабельний текст ===== */
+.em-chat .em-bot,
+.em-chat.em-full .em-bot {
+    background: rgba(8, 16, 60, 0.28) !important;
+    border: 1px solid rgba(160, 190, 255, 0.32) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: 0 10px 34px rgba(2, 8, 40, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.em-chat .em-msg {
+    color: #f4f7ff;
+}
+.em-chat .em-bot,
+.em-chat .em-bot .rich-text,
+.em-chat .em-bot .rich-text :is(p, li, ul, ol, h1, h2, h3, h4, strong, em, td, th, span, blockquote) {
+    color: #f4f7ff !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 12, 0.85);
+}
+.em-chat .em-bot .rich-text a {
+    color: #8fd0ff !important;
+}
+.em-chat .em-bot .rich-text :is(code, pre) {
+    color: #e8f1ff !important;
+    background: rgba(0, 4, 30, 0.45) !important;
+    text-shadow: none;
+}
+.em-chat .em-bot .rich-text :is(td, th) {
+    border-color: rgba(160, 190, 255, 0.3) !important;
+}
+.em-chat .em-user {
+    background: rgba(47, 107, 255, 0.22) !important;
+    color: #fff !important;
+    border: 1px solid rgba(150, 185, 255, 0.45);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 26px rgba(40, 80, 230, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    text-shadow: 0 1px 3px rgba(0, 0, 12, 0.8);
+}
+.em-chat .em-head,
+.em-chat .em-composer {
+    background: rgba(8, 16, 60, 0.3);
+}
+.em-chat .em-composer textarea {
+    background: rgba(8, 16, 60, 0.35) !important;
+    color: #fff !important;
+    -webkit-text-fill-color: #fff;
+    caret-color: #fff;
+    border-color: rgba(160, 190, 255, 0.4) !important;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+.em-chat .em-composer textarea::placeholder {
+    color: #a9bdf0 !important;
+    -webkit-text-fill-color: #a9bdf0;
+    opacity: 1;
+}
+.em-chat .em-head select {
+    background: rgba(8, 16, 60, 0.4) !important;
+    color: #fff !important;
+    border-color: rgba(160, 190, 255, 0.4) !important;
+}
+.em-chat .em-head select option {
+    background: #0a1240;
+    color: #fff;
+}
+
+/* ===== нахил назад із поступовим зникненням (ефект титрів) ===== */
+.em-chat .em-scroll {
+    perspective: 700px;
+    perspective-origin: 50% 100%;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.3) 7%, #000 26%);
+    mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.3) 7%, #000 26%);
+}
+.em-chat .em-msg {
+    transform-origin: 50% 100%;
+    transform-style: preserve-3d;
+}
+@keyframes em-recede {
+    0% { opacity: 0; transform: translateY(40px) scale(0.94); }
+    8% { opacity: 1; transform: none; filter: none; }
+    52% { opacity: 1; transform: none; filter: none; }
+    78% {
+        opacity: 0.55;
+        transform: translateY(-14px) rotateX(32deg) scale(0.93);
+        filter: blur(0.5px);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-30px) translateZ(-160px) rotateX(58deg) scale(0.84);
+        filter: blur(2px);
+    }
+}
+
+/* ===== цікавіший шрифт ===== */
+.em-chat {
+    font-family: "Exo 2", "Segoe UI", system-ui, sans-serif;
+    letter-spacing: 0.01em;
+}
+.em-chat .em-msg,
+.em-chat .em-composer textarea,
+.em-chat .em-head select,
+.em-chat .em-head button,
+.em-chat .em-thought,
+.em-chat .em-empty button {
+    font-family: inherit;
+}
+.em-chat .em-bot .rich-text {
+    font-size: 15px;
+    line-height: 1.6;
+    font-weight: 450;
+}
+.em-chat .em-user {
+    font-size: 15px;
+    font-weight: 500;
+}
+.em-chat .em-bot .rich-text :is(h1, h2, h3, h4) {
+    font-family: "Unbounded", "Exo 2", sans-serif;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+}
+.em-chat .em-bot .rich-text :is(h1, h2) {
+    font-size: 1.12em;
+}
+.em-chat .em-bot .rich-text :is(h3, h4) {
+    font-size: 1em;
+}
+.em-chat .em-bot .rich-text strong {
+    font-weight: 700;
+    text-shadow: 0 0 12px rgba(120, 170, 255, 0.55), 0 1px 3px rgba(0, 0, 12, 0.85);
+}
+.em-chat .em-empty p.font-serif {
+    font-family: "Unbounded", "Exo 2", sans-serif;
+    font-weight: 500;
+    font-size: 1.6rem;
+    letter-spacing: 0.02em;
+    background: linear-gradient(90deg, #ffffff, #9fd0ff 50%, #c4a8ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+}
+
+/* ===== футуристичний шрифт і світіння свіжого тексту ===== */
+.em-chat,
+.em-chat .em-msg,
+.em-chat .em-composer textarea,
+.em-chat .em-head select,
+.em-chat .em-head button,
+.em-chat .em-thought,
+.em-chat .em-empty button {
+    font-family: "Play", "Exo 2", "Segoe UI", system-ui, sans-serif;
+}
+.em-chat .em-bot .rich-text {
+    font-size: 15.5px;
+    line-height: 1.65;
+    font-weight: 400;
+    letter-spacing: 0.025em;
+}
+.em-chat .em-user {
+    font-size: 15.5px;
+    font-weight: 400;
+    letter-spacing: 0.025em;
+}
+/* заголовки у відповідях: Unbounded з холодним градієнтом і сяйвом */
+.em-chat .em-bot .rich-text :is(h1, h2, h3, h4) {
+    background: linear-gradient(90deg, #ffffff 0%, #8fd8ff 55%, #c9a8ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+    filter: drop-shadow(0 0 10px rgba(110, 170, 255, 0.55));
+    letter-spacing: 0.03em;
+}
+/* жирний текст — неонове сяйво */
+.em-chat .em-bot .rich-text strong {
+    text-shadow: 0 0 10px rgba(127, 227, 255, 0.75), 0 0 22px rgba(100, 150, 255, 0.45), 0 1px 3px rgba(0, 0, 12, 0.85);
+}
+/* свіжий текст: кожен абзац проявляється з розмиття, сяє й плавно згасає */
+.em-chat .em-bot .rich-text > * {
+    animation: em-ink 2.2s ease-out backwards;
+}
+.em-chat .em-bot .rich-text > *:nth-child(2) { animation-delay: 0.12s; }
+.em-chat .em-bot .rich-text > *:nth-child(3) { animation-delay: 0.24s; }
+.em-chat .em-bot .rich-text > *:nth-child(4) { animation-delay: 0.36s; }
+.em-chat .em-bot .rich-text > *:nth-child(5) { animation-delay: 0.48s; }
+.em-chat .em-bot .rich-text > *:nth-child(6) { animation-delay: 0.6s; }
+.em-chat .em-bot .rich-text > *:nth-child(7) { animation-delay: 0.72s; }
+.em-chat .em-bot .rich-text > *:nth-child(n+8) { animation-delay: 0.84s; }
+@keyframes em-ink {
+    0% {
+        opacity: 0;
+        transform: translateY(8px);
+        filter: blur(6px);
+        text-shadow: 0 0 24px #7fe3ff, 0 0 48px rgba(110, 160, 255, 0.95);
+    }
+    35% {
+        opacity: 1;
+        transform: none;
+        filter: blur(0);
+        text-shadow: 0 0 14px #7fe3ff, 0 0 32px rgba(110, 160, 255, 0.8);
+    }
+    100% {
+        opacity: 1;
+        transform: none;
+        filter: blur(0);
+        text-shadow: 0 1px 3px rgba(0, 0, 12, 0.85);
+    }
+}
+/* ваше повідомлення — коротка світлова спалах-поява */
+.em-chat .em-user {
+    animation: em-user-glow 1.6s ease-out backwards;
+}
+@keyframes em-user-glow {
+    0% { box-shadow: 0 0 36px rgba(127, 227, 255, 0.9), 0 8px 26px rgba(40, 80, 230, 0.3); }
+    100% { box-shadow: 0 8px 26px rgba(40, 80, 230, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .em-chat .em-bot .rich-text > *,
+    .em-chat .em-user {
+        animation: none;
+    }
+}
+
+/* ===== вільний режим: чат без «вікна», який можна переміщати ===== */
+.em-chat.em-free {
+    position: fixed;
+    z-index: 70;
+    min-width: 320px;
+    min-height: 320px;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0;
+    overflow: visible;
+}
+.em-chat.em-free::before,
+.em-chat.em-free::after {
+    display: none;
+}
+.em-chat .em-free-btn {
+    order: 98;
+    margin-left: auto;
+    background: rgba(47, 107, 255, 0.2);
+    color: #eaf0ff;
+    border-color: rgba(160, 190, 255, 0.4);
+}
+.em-chat .em-free-btn:hover {
+    background: rgba(47, 107, 255, 0.45);
+    color: #fff;
+}
+.em-chat .em-free-btn + .em-fs-btn {
+    margin-left: 0;
+}
+.em-chat .em-grip {
+    display: inline-flex;
+    align-items: center;
+    color: #bcd0ff;
+    opacity: 0.85;
+}
+/* верхня смуга — маленька «таблетка»-ручка */
+.em-chat.em-free .em-head {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    margin-bottom: 8px;
+    padding: 6px 12px;
+    border: 1px solid rgba(160, 190, 255, 0.4) !important;
+    border-radius: 999px;
+    background: rgba(8, 16, 60, 0.82);
+    box-shadow: 0 10px 30px rgba(5, 10, 40, 0.4);
+}
+.em-chat.em-free .em-head:active {
+    cursor: grabbing;
+}
+/* повідомлення — окремі темні «скляні» хмарки, видно на будь-якій сторінці */
+.em-chat.em-free .em-scroll {
+    padding: 4px 2px !important;
+}
+.em-chat.em-free .em-bot {
+    background: rgba(8, 16, 60, 0.88) !important;
+    box-shadow: 0 12px 36px rgba(2, 8, 40, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+.em-chat.em-free .em-user {
+    background: rgba(38, 84, 214, 0.92) !important;
+}
+.em-chat.em-free .em-empty {
+    padding: 24px 20px;
+    border-radius: 24px;
+    border: 1px solid rgba(160, 190, 255, 0.35);
+    background: rgba(8, 16, 60, 0.86);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 12px 36px rgba(2, 8, 40, 0.4);
+}
+.em-chat.em-free [data-testid="agent-chat-status"] {
+    width: fit-content;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(8, 16, 60, 0.86);
+}
+/* поле вводу — окрема плаваюча «таблетка» */
+.em-chat.em-free .em-composer {
+    margin-top: 8px;
+    border: 1px solid rgba(160, 190, 255, 0.4) !important;
+    border-radius: 26px;
+    background: rgba(8, 16, 60, 0.84);
+    box-shadow: 0 12px 36px rgba(5, 10, 40, 0.45);
+}
+.em-chat.em-free > .em-resize {
+    right: -4px;
+    bottom: -4px;
+}
+
+/* ===== прокрутка колесом миші ===== */
+.em-chat .em-scroll {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    pointer-events: auto;
+}
+.em-chat.em-free .em-scroll {
+    scrollbar-width: thin;
+}
+
+/* ===== голосовий ввод: текст з'являється в полі, поки ви говорите ===== */
+.em-chat .em-composer textarea {
+    max-height: 180px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+.em-chat .em-composer textarea[data-listening="1"] {
+    border-color: #7fe3ff !important;
+    animation: em-listen 1.6s ease-in-out infinite;
+}
+@keyframes em-listen {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(127, 227, 255, 0.25), 0 0 18px rgba(127, 227, 255, 0.35); }
+    50% { box-shadow: 0 0 0 3px rgba(127, 227, 255, 0.5), 0 0 34px rgba(127, 227, 255, 0.65); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .em-chat .em-composer textarea[data-listening="1"] {
+        animation: none;
+        box-shadow: 0 0 0 3px rgba(127, 227, 255, 0.5);
+    }
+}
+
+/* ===== прикріплені файли ===== */
+.em-chat .em-chips {
+    padding: 0 2px;
+}
+.em-chat .em-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 260px;
+    padding: 5px 8px 5px 6px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    color: #f4f7ff;
+    background: rgba(8, 16, 60, 0.45);
+    border: 1px solid rgba(160, 190, 255, 0.4);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+.em-chat .em-chip img {
+    width: 30px;
+    height: 30px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+.em-chat .em-chip .em-chip-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.em-chat .em-composer .em-chip button {
+    border: 0;
+    padding: 2px;
+    border-radius: 50%;
+    color: #cfe0ff;
+}
+.em-chat .em-composer .em-chip button:hover {
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+}
+.em-chat .em-att-img {
+    display: block;
+    margin: 2px 0 6px;
+}
+.em-chat .em-att-img img {
+    max-width: 220px;
+    max-height: 160px;
+    border-radius: 12px;
+    border: 1px solid rgba(160, 190, 255, 0.5);
+    object-fit: cover;
+}
+.em-chat .em-att-file {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 2px 0 6px;
+    padding: 4px 10px;
+    border-radius: 10px;
+    font-size: 13px;
+    background: rgba(0, 4, 30, 0.35);
+    border: 1px solid rgba(160, 190, 255, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .em-chat::before,
+    .em-chat::after,
+    .em-chat .em-empty > span,
+    .em-thought::before {
+        animation: none;
+    }
+    .em-msg {
+        animation: none !important;
+        transition: none;
+    }
+    .em-thought {
+        animation: em-thought-soft 4s ease-in-out forwards;
+    }
+    @keyframes em-thought-soft {
+        0%, 100% { opacity: 0; }
+        15%, 85% { opacity: 1; }
+    }
+}
