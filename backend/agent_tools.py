@@ -889,8 +889,8 @@ async def list_code_files(directory: str = "") -> dict:
                         path = item.get("path", "")
                         if item.get("type") == "blob" and any(path.startswith(root + "/") for root in CODE_ROOTS) and path not in existing:
                             files.append({"path": path, "bytes": item.get("size", 0), "source": "github"})
-        except Exception:
-            pass
+        except Exception as e:
+            files.append({"path": f"GITHUB_ERROR: {type(e).__name__}: {e}", "bytes": 0})
 
     return {"files": files[:400], "protected": sorted(PROTECTED_FILES), "note": "Зміни файлів діють після підтвердження. frontend/ пишеться через GitHub."}
 
