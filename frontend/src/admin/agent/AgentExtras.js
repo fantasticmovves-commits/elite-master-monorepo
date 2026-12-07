@@ -20,6 +20,7 @@ export function SeoDataPanel() {
     const [phrase, setPhrase] = useState("");
     const { data } = useQuery({ queryKey: ["agent-seo-data"], queryFn: () => agentApi("get", "/seo-data") });
     const keywords = data?.keywords || [];
+    const gsc = data?.gsc || {};
     const refresh = () => qc.invalidateQueries({ queryKey: ["agent-seo-data"] });
 
     const add = async (e) => {
@@ -42,33 +43,104 @@ export function SeoDataPanel() {
         }
     };
 
+    const statusLabel = (p) => (p.status === "connected" ? "подключён" : "не подключён");
+    const statusCls = (p) =>
+        p.status === "connected"
+            ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800"
+            : "rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700";
+
     return (
         <div className="space-y-5" data-testid="agent-seo-panel">
             <div className="admin-card p-5">
                 <p className="text-[15px] font-semibold">Сервис SEO-данных</p>
                 <p className="mt-1 text-[13px] text-muted-foreground">
-                    Сейчас ничего не подключено и ничего не оплачивается. Ниже — варианты на выбор. Подключение происходит только после вашего согласия: напишите об этом разработчику.
+                    {data?.connected
+                        ? "Google Search Console подключён. Ниже — данные за последние 28 дней и ключевые слова."
+                        : "Сейчас ничего не подключено и ничего не оплачивается. Ниже — варианты на выбор."}
                 </p>
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
                     {(data?.providers || []).map((p) => (
                         <div key={p.key} className="rounded-xl border border-border p-4" data-testid={`agent-seo-provider-${p.key}`}>
                             <div className="flex flex-wrap items-center gap-2">
                                 <p className="text-[14.5px] font-semibold">{p.name}</p>
-                                <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700" data-testid={`agent-seo-provider-status-${p.key}`}>не подключён</span>
+                                <span className={statusCls(p)} data-testid={`agent-seo-provider-status-${p.key}`}>
+                                    {statusLabel(p)}
+                                </span>
                             </div>
                             <p className="mt-1.5 text-[13px] font-semibold text-accent">{p.price}</p>
                             <p className="mt-2 text-[13px]"><span className="font-semibold">Что даёт:</span> {p.gives}</p>
                             <p className="mt-1 text-[13px] text-muted-foreground"><span className="font-semibold">Ограничения:</span> {p.limits}</p>
                             <p className="mt-1 text-[13px] text-muted-foreground"><span className="font-semibold">Что нужно:</span> {p.needs}</p>
+                            {p.error ? <p className="mt-2 text-[12.5px] text-red-600">{p.error}</p> : null}
                         </div>
                     ))}
                 </div>
+
+                {gsc?.connected ? (
+                    <div className="mt-5 rounded-xl border border-border p-4" data-testid="agent-gsc-summary">
+                        <p className="text-[14px] font-semibold">
+                            Google Search Console · {gsc.period?.start} — {gsc.period?.end}
+                        </p>
+                        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div>
+                                <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">Клики</p>
+                                <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.clicks ?? 0}</p>
+                            </div>
+                            <div>
+                                <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">Показы</p>
+                                <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.impressions ?? 0}</p>
+                            </div>
+                            <div>
+                                <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">CTR</p>
+                                <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.ctr ?? 0}%</p>
+                            </div>
+                            <div>
+                                <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">Ср. позиция</p>
+                                <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.position ?? 0}</p>
+                            </div>
+                        </div>
+                        {(gsc.queries || []).length > 0 ? (
+                            <div className="mt-4 overflow-x-auto">
+                                <p className="mb-2 text-[13px] font-semibold">Топ запросов</p>
+                                <table className="w-full min-w-[520px] text-left text-[13px]">
+                                    <thead className="text-[11.5px] uppercase tracking-wide text-muted-foreground">
+                                        <tr>
+                                            <th className="py-2 pr-3 font-semibold">Запрос</th>
+                                            <th className="py-2 pr-3 font-semibold">Клики</th>
+                                            <th className="py-2 pr-3 font-semibold">Показы</th>
+                                            <th className="py-2 pr-3 font-semibold">CTR</th>
+                                            <th className="py-2 font-semibold">Позиция</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {gsc.queries.slice(0, 15).map((q) => (
+                                            <tr key={q.query} className="border-t border-border/60">
+                                                <td className="py-2 pr-3 font-semibold">{q.query}</td>
+                                                <td className="py-2 pr-3">{q.clicks}</td>
+                                                <td className="py-2 pr-3">{q.impressions}</td>
+                                                <td className="py-2 pr-3">{q.ctr}%</td>
+                                                <td className="py-2">{q.position}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : (
+                            <p className="mt-3 text-[13px] text-muted-foreground">
+                                За выбранный период пока нет данных по запросам (сайт новый или трафик ещё не накопился).
+                            </p>
+                        )}
+                    </div>
+                ) : null}
             </div>
 
             <div className="admin-card p-5">
                 <p className="text-[15px] font-semibold">Ключевые слова</p>
                 <p className="mt-1 text-[13px] text-muted-foreground">
-                    Запросы, по которым вы хотите быть в Google. Уже сейчас агент бесплатно показывает, какая ваша страница отвечает на запрос. Колонка «Позиция» заполнится после подключения сервиса.
+                    Запросы, по которым вы хотите быть в Google. Уже сейчас агент бесплатно показывает, какая ваша страница отвечает на запрос.
+                    {gsc?.connected
+                        ? " Позиции из Search Console появятся здесь по мере накопления данных."
+                        : " Колонка «Позиция» заполнится после подключения сервиса."}
                 </p>
                 <form onSubmit={add} className="mt-4 flex flex-wrap gap-3">
                     <input value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="например, ремонт стиральных машин киев" className={`${inputCls} min-w-[220px] flex-1`} data-testid="agent-keyword-input" />
@@ -99,7 +171,7 @@ export function SeoDataPanel() {
                                         <td className="py-2.5 pr-3 font-mono text-[12.5px]">{k.best_page || <span className="font-sans font-semibold text-red-600">нет подходящей страницы</span>}</td>
                                         <td className="py-2.5 pr-3"><YesNo ok={k.in_title} /></td>
                                         <td className="py-2.5 pr-3"><YesNo ok={k.in_text} /></td>
-                                        <td className="py-2.5 pr-3 text-muted-foreground" title="Нужен сервис SEO-данных">—</td>
+                                        <td className="py-2.5 pr-3 text-muted-foreground">{k.position ?? "—"}</td>
                                         <td className="py-2.5 text-right">
                                             <button type="button" onClick={() => remove(k.id)} className="text-muted-foreground transition-colors hover:text-red-600" aria-label={`Убрать ${k.phrase}`} data-testid="agent-keyword-remove-button">
                                                 <Trash2 className="h-4 w-4" aria-hidden="true" />

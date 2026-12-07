@@ -21,6 +21,8 @@ export default function AgentAdmin() {
     const qc = useQueryClient();
     const [tab, setTab] = useState("chat");
     const { data: state } = useQuery({ queryKey: ["agent-state"], queryFn: () => agentApi("get", "/state") });
+    const { data: seoData } = useQuery({ queryKey: ["agent-seo-data"], queryFn: () => agentApi("get", "/seo-data") });
+    const seoConnected = Boolean(seoData?.connected);
 
     const onActivity = useCallback(() => {
         qc.invalidateQueries({ queryKey: ["agent-state"] });
@@ -48,8 +50,13 @@ export default function AgentAdmin() {
                     <span className="rounded-full border border-border px-3 py-1.5 text-[12px] font-semibold text-muted-foreground" data-testid="agent-telegram-badge">
                         Telegram: {state?.telegram_configured ? "подключён" : "не настроен"}
                     </span>
-                    <span className="rounded-full border border-border px-3 py-1.5 text-[12px] font-semibold text-muted-foreground" data-testid="agent-seo-service-badge">
-                        Сервис SEO-данных: не подключён
+                    <span
+                        className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold ${
+                            seoConnected ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-border text-muted-foreground"
+                        }`}
+                        data-testid="agent-seo-service-badge"
+                    >
+                        Сервис SEO-данных: {seoConnected ? "подключён" : "не подключён"}
                     </span>
                 </div>
             </div>
