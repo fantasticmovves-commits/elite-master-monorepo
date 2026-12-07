@@ -13,6 +13,48 @@ function YesNo({ ok }) {
     return ok ? <span className="font-semibold text-emerald-600">да</span> : <span className="font-semibold text-red-600">нет</span>;
 }
 
+function GscTable({ title, rows = [], keyName, keyLabel, empty, compact = false }) {
+    if (!rows || rows.length === 0) {
+        return (
+            <div className="rounded-xl border border-border p-4">
+                <p className="mb-1 text-[13px] font-semibold">{title}</p>
+                <p className="text-[13px] text-muted-foreground">{empty}</p>
+            </div>
+        );
+    }
+    return (
+        <div className="rounded-xl border border-border p-4">
+            <p className="mb-2 text-[13px] font-semibold">{title}</p>
+            <div className="overflow-x-auto">
+                <table className={`w-full text-left text-[13px] ${compact ? "min-w-[360px]" : "min-w-[520px]"}`}>
+                    <thead className="text-[11.5px] uppercase tracking-wide text-muted-foreground">
+                        <tr>
+                            <th className="py-2 pr-3 font-semibold">{keyLabel}</th>
+                            <th className="py-2 pr-3 font-semibold">Клики</th>
+                            <th className="py-2 pr-3 font-semibold">Показы</th>
+                            <th className="py-2 pr-3 font-semibold">CTR</th>
+                            <th className="py-2 font-semibold">Позиция</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.slice(0, compact ? 12 : 25).map((r) => (
+                            <tr key={`${r[keyName]}-${r.clicks}-${r.impressions}`} className="border-t border-border/60">
+                                <td className={`py-2 pr-3 ${keyName === "page" || keyName === "date" ? "font-mono text-[12.5px]" : "font-semibold"}`}>
+                                    {r[keyName]}
+                                </td>
+                                <td className="py-2 pr-3">{r.clicks}</td>
+                                <td className="py-2 pr-3">{r.impressions}</td>
+                                <td className="py-2 pr-3">{r.ctr}%</td>
+                                <td className="py-2">{r.position}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
+
 // ---------------------------------------------------------------- SEO data
 
 export function SeoDataPanel() {
@@ -77,59 +119,134 @@ export function SeoDataPanel() {
                 </div>
 
                 {gsc?.connected ? (
-                    <div className="mt-5 rounded-xl border border-border p-4" data-testid="agent-gsc-summary">
-                        <p className="text-[14px] font-semibold">
-                            Google Search Console · {gsc.period?.start} — {gsc.period?.end}
-                        </p>
-                        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                            <div>
-                                <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">Клики</p>
-                                <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.clicks ?? 0}</p>
-                            </div>
-                            <div>
-                                <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">Показы</p>
-                                <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.impressions ?? 0}</p>
-                            </div>
-                            <div>
-                                <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">CTR</p>
-                                <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.ctr ?? 0}%</p>
-                            </div>
-                            <div>
-                                <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">Ср. позиция</p>
-                                <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.position ?? 0}</p>
+                    <div className="mt-5 space-y-4" data-testid="agent-gsc-summary">
+                        <div className="rounded-xl border border-border p-4">
+                            <p className="text-[14px] font-semibold">
+                                Google Search Console · {gsc.period?.start} — {gsc.period?.end}
+                            </p>
+                            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                <div>
+                                    <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">Клики</p>
+                                    <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.clicks ?? 0}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">Показы</p>
+                                    <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.impressions ?? 0}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">CTR</p>
+                                    <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.ctr ?? 0}%</p>
+                                </div>
+                                <div>
+                                    <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">Ср. позиция</p>
+                                    <p className="mt-1 font-serif text-2xl font-medium">{gsc.totals?.position ?? 0}</p>
+                                </div>
                             </div>
                         </div>
-                        {(gsc.queries || []).length > 0 ? (
-                            <div className="mt-4 overflow-x-auto">
-                                <p className="mb-2 text-[13px] font-semibold">Топ запросов</p>
-                                <table className="w-full min-w-[520px] text-left text-[13px]">
-                                    <thead className="text-[11.5px] uppercase tracking-wide text-muted-foreground">
-                                        <tr>
-                                            <th className="py-2 pr-3 font-semibold">Запрос</th>
-                                            <th className="py-2 pr-3 font-semibold">Клики</th>
-                                            <th className="py-2 pr-3 font-semibold">Показы</th>
-                                            <th className="py-2 pr-3 font-semibold">CTR</th>
-                                            <th className="py-2 font-semibold">Позиция</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {gsc.queries.slice(0, 15).map((q) => (
-                                            <tr key={q.query} className="border-t border-border/60">
-                                                <td className="py-2 pr-3 font-semibold">{q.query}</td>
-                                                <td className="py-2 pr-3">{q.clicks}</td>
-                                                <td className="py-2 pr-3">{q.impressions}</td>
-                                                <td className="py-2 pr-3">{q.ctr}%</td>
-                                                <td className="py-2">{q.position}</td>
+
+                        <GscTable
+                            title="Топ запросов"
+                            rows={gsc.queries}
+                            keyName="query"
+                            keyLabel="Запрос"
+                            empty="Нет данных по запросам за период."
+                        />
+                        <GscTable
+                            title="Топ страниц"
+                            rows={gsc.pages}
+                            keyName="page"
+                            keyLabel="Страница"
+                            empty="Нет данных по страницам за период."
+                        />
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <GscTable
+                                title="Страны"
+                                rows={gsc.countries}
+                                keyName="country"
+                                keyLabel="Страна"
+                                empty="Нет данных по странам."
+                                compact
+                            />
+                            <GscTable
+                                title="Устройства"
+                                rows={gsc.devices}
+                                keyName="device"
+                                keyLabel="Устройство"
+                                empty="Нет данных по устройствам."
+                                compact
+                            />
+                        </div>
+                        <GscTable
+                            title="Тип выдачи (Search Appearance)"
+                            rows={gsc.search_appearance}
+                            keyName="search_appearance"
+                            keyLabel="Тип"
+                            empty="Нет данных по типам выдачи."
+                        />
+                        <GscTable
+                            title="Динамика по дням"
+                            rows={gsc.daily}
+                            keyName="date"
+                            keyLabel="Дата"
+                            empty="Нет дневной статистики."
+                        />
+
+                        <div className="rounded-xl border border-border p-4">
+                            <p className="mb-2 text-[13px] font-semibold">Sitemaps</p>
+                            {(gsc.sitemaps || []).length === 0 ? (
+                                <p className="text-[13px] text-muted-foreground">Sitemap в Search Console не найдены или ещё не добавлены.</p>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full min-w-[560px] text-left text-[13px]">
+                                        <thead className="text-[11.5px] uppercase tracking-wide text-muted-foreground">
+                                            <tr>
+                                                <th className="py-2 pr-3 font-semibold">Path</th>
+                                                <th className="py-2 pr-3 font-semibold">Отправлен</th>
+                                                <th className="py-2 pr-3 font-semibold">Ошибки</th>
+                                                <th className="py-2 font-semibold">Предупреждения</th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        ) : (
-                            <p className="mt-3 text-[13px] text-muted-foreground">
-                                За выбранный период пока нет данных по запросам (сайт новый или трафик ещё не накопился).
-                            </p>
-                        )}
+                                        </thead>
+                                        <tbody>
+                                            {gsc.sitemaps.map((s) => (
+                                                <tr key={s.path} className="border-t border-border/60">
+                                                    <td className="py-2 pr-3 font-mono text-[12.5px]">{s.path}</td>
+                                                    <td className="py-2 pr-3">{s.last_submitted || "—"}</td>
+                                                    <td className="py-2 pr-3">{s.errors}</td>
+                                                    <td className="py-2">{s.warnings}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="rounded-xl border border-border p-4">
+                            <p className="mb-2 text-[13px] font-semibold">URL Inspection (главная + топ страниц)</p>
+                            {(gsc.inspected_urls || []).length === 0 ? (
+                                <p className="text-[13px] text-muted-foreground">Нет результатов проверки URL.</p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {gsc.inspected_urls.map((u) => (
+                                        <div key={u.url} className="rounded-lg border border-border/70 p-3 text-[13px]">
+                                            <p className="font-mono text-[12.5px] font-semibold break-all">{u.url}</p>
+                                            {u.error ? (
+                                                <p className="mt-1 text-red-600">{u.error}</p>
+                                            ) : (
+                                                <div className="mt-2 grid gap-1 sm:grid-cols-2">
+                                                    <p><span className="text-muted-foreground">Coverage:</span> {u.coverage_state || "—"}</p>
+                                                    <p><span className="text-muted-foreground">Indexing:</span> {u.indexing_state || "—"}</p>
+                                                    <p><span className="text-muted-foreground">Robots:</span> {u.robots_txt_state || "—"}</p>
+                                                    <p><span className="text-muted-foreground">Last crawl:</span> {u.last_crawl_time || "—"}</p>
+                                                    <p><span className="text-muted-foreground">Canonical (Google):</span> <span className="break-all">{u.google_canonical || "—"}</span></p>
+                                                    <p><span className="text-muted-foreground">Mobile:</span> {u.mobile_verdict || "—"}</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 ) : null}
             </div>
