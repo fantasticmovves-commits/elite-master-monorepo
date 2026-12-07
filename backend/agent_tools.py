@@ -1151,8 +1151,8 @@ def gsc_site_url() -> str:
     return os.getenv("GSC_SITE_URL", "https://www.elite-master.com.ua/")
 
 
-async def gsc_status_and_data(days: int = 28, row_limit: int = 25) -> dict:
-    """Повертає статус підключення GSC + базову аналітику за період."""
+async def gsc_status_and_data(days: int = 28, row_limit: int = 50) -> dict:
+    """Повний зріз даних Google Search Console, які доступні через API."""
     creds_info = _gsc_credentials()
     site_url = gsc_site_url()
 
@@ -1164,6 +1164,12 @@ async def gsc_status_and_data(days: int = 28, row_limit: int = 25) -> dict:
         "totals": {},
         "queries": [],
         "pages": [],
+        "countries": [],
+        "devices": [],
+        "search_appearance": [],
+        "daily": [],
+        "sitemaps": [],
+        "inspected_urls": [],
     }
 
     if not creds_info:
@@ -1187,18 +1193,33 @@ async def gsc_status_and_data(days: int = 28, row_limit: int = 25) -> dict:
         )
 
         end = date.today() - timedelta(days=1)
-        start = end - timedelta(days=days - 1)
+        start = end - timedelta(days=max(1, days) - 1)
 
-        def run_query(dimensions=None):
+        def run_query(dimensions=None, limit=None):
             body = {
                 "startDate": start.isoformat(),
                 "endDate": end.isoformat(),
-                "rowLimit": row_limit,
+                "rowLimit": limit or row_limit,
                 "dataState": "final",
             }
             if dimensions:
                 body["dimensions"] = dimensions
             return service.searchanalytics().query(siteUrl=site_url, body=body).execute()
+
+        def map_metric_rows(raw, key_names):
+            out = []
+            for r in raw.get("rows") or []:
+                item = {
+                    "clicks": int(r.get("clicks", 0)),
+                    "impressions": int(r.get("impressions", 0)),
+                    "ctr": round(float(r.get("ctr", 0)) * 100, 2),
+                    "position": round(float(r.get("position", 0)), 1),
+                }
+                keys = r.get("keys") or []
+                for i, name in enumerate(key_names):
+                    item[name] = keys[i] if i < len(keys) else ""
+                out.append(item)
+            return out
 
         totals_raw = run_query()
         row = (totals_raw.get("rows") or [{}])[0]
@@ -1209,29 +1230,78 @@ async def gsc_status_and_data(days: int = 28, row_limit: int = 25) -> dict:
             "position": round(float(row.get("position", 0)), 1),
         }
 
-        queries_raw = run_query(["query"])
-        pages_raw = run_query(["page"])
+        queries = map_metric_rows(run_query(["query"], 100), ["query"])
+        pages = map_metric_rows(run_query(["page"], 100), ["page"])
+        countries = map_metric_rows(run_query(["country"], 50), ["country"])
+        devices = map_metric_rows(run_query(["device"], 10), ["device"])
+        search_appearance = map_metric_rows(run_query(["searchAppearance"], 30), ["search_appearance"])
+        daily = map_metric_rows(run_query(["date"], 100), ["date"])
 
-        def map_rows(raw, key_name):
-            out = []
-            for r in raw.get("rows") or []:
-                out.append({
-                    key_name: r["keys"][0],
-                    "clicks": int(r.get("clicks", 0)),
-                    "impressions": int(r.get("impressions", 0)),
-                    "ctr": round(float(r.get("ctr", 0)) * 100, 2),
-                    "position": round(float(r.get("position", 0)), 1),
+        # Sitemaps
+        sitemaps = []
+        try:
+            sm = service.sitemaps().list(siteUrl=site_url).execute()
+            for s in sm.get("sitemap") or []:
+                sitemaps.append({
+                    "path": s.get("path"),
+                    "last_submitted": s.get("lastSubmitted"),
+                    "is_pending": bool(s.get("isPending")),
+                    "is_sitemaps_index": bool(s.get("isSitemapsIndex")),
+                    "last_downloaded": s.get("lastDownloaded"),
+                    "warnings": int(s.get("warnings", 0) or 0),
+                    "errors": int(s.get("errors", 0) or 0),
                 })
-            return out
+        except Exception:
+            sitemaps = []
+
+        # URL Inspection для головної + топ-сторінок (обмежено, щоб не перевищити квоти)
+        inspected_urls = []
+        urls_to_inspect = [site_url.rstrip("/") + "/"]
+        for p in pages[:5]:
+            u = p.get("page") or ""
+            if u and u not in urls_to_inspect:
+                urls_to_inspect.append(u)
+
+        for u in urls_to_inspect[:6]:
+            try:
+                insp = service.urlInspection().index().inspect(
+                    body={"inspectionUrl": u, "siteUrl": site_url}
+                ).execute()
+                result = insp.get("inspectionResult") or {}
+                index_status = result.get("indexStatusResult") or {}
+                mobile = result.get("mobileUsabilityResult") or {}
+                rich = result.get("richResultsResult") or {}
+                inspected_urls.append({
+                    "url": u,
+                    "verdict": index_status.get("verdict"),
+                    "coverage_state": index_status.get("coverageState"),
+                    "robots_txt_state": index_status.get("robotsTxtState"),
+                    "indexing_state": index_status.get("indexingState"),
+                    "last_crawl_time": index_status.get("lastCrawlTime"),
+                    "page_fetch_state": index_status.get("pageFetchState"),
+                    "google_canonical": index_status.get("googleCanonical"),
+                    "user_canonical": index_status.get("userCanonical"),
+                    "crawled_as": index_status.get("crawledAs"),
+                    "mobile_verdict": mobile.get("verdict"),
+                    "rich_results_verdict": rich.get("verdict"),
+                })
+            except Exception as e:
+                inspected_urls.append({"url": u, "error": str(e)[:200]})
 
         return {
             "connected": True,
             "error": None,
             "site_url": site_url,
-            "period": {"start": start.isoformat(), "end": end.isoformat()},
+            "period": {"start": start.isoformat(), "end": end.isoformat(), "days": days},
             "totals": totals,
-            "queries": map_rows(queries_raw, "query"),
-            "pages": map_rows(pages_raw, "page"),
+            "queries": queries,
+            "pages": pages,
+            "countries": countries,
+            "devices": devices,
+            "search_appearance": search_appearance,
+            "daily": daily,
+            "sitemaps": sitemaps,
+            "inspected_urls": inspected_urls,
         }
     except Exception as e:
         empty["error"] = str(e)[:400]

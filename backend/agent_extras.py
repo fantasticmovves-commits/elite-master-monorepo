@@ -86,7 +86,7 @@ class KeywordReq(BaseModel):
 
 @agent_router.get("/seo-data")
 async def seo_data():
-    gsc = await tools.gsc_status_and_data(days=28, row_limit=25)
+    gsc = await tools.gsc_status_and_data(days=28, row_limit=50)
 
     providers = []
     for p in SEO_PROVIDERS_BASE:
