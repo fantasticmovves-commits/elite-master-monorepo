@@ -130,3 +130,5 @@ webencodings==0.6.1
 websockets==17.3
 yarl==1.25.1
 zipp==4.1.2
+google-auth>=2.29.0
+google-api-python-client>=2.127.0
