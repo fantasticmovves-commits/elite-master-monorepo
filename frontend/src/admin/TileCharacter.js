@@ -1,563 +1,189 @@
-
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
-const REDUCED =
-    typeof window !== "undefined" &&
-    Boolean(
-        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    );
+const REDUCED = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
-const CHARACTERS = {
-    blog: {
-        name: "blogger",
-        action: "reading-and-writing",
-        color: "#C084FC",
-    },
-    agent: {
-        name: "ai-developer",
-        action: "generating-code",
-        color: "#22D3EE",
-    },
-    media: {
-        name: "media-girl",
-        action: "listening-to-music",
-        color: "#F472B6",
-    },
-    leads: {
-        name: "master",
-        action: "waiting-for-task",
-        color: "#F59E0B",
-    },
-    reviews: {
-        name: "reviewer",
-        action: "checking-reviews",
-        color: "#FBBF24",
-    },
-    security: {
-        name: "guardian",
-        action: "protecting",
-        color: "#34D399",
-    },
-    settings: {
-        name: "engineer",
-        action: "adjusting-settings",
-        color: "#94A3B8",
-    },
-    default: {
-        name: "assistant",
-        action: "working",
-        color: "#60A5FA",
-    },
-};
+const ACTIONS = ["walk", "jump", "wave", "wash", "eat"];
 
-function getCharacter(key = "") {
-    const value = String(key).toLowerCase();
-
-    if (/blog|article|post|editor|content/.test(value)) {
-        return CHARACTERS.blog;
+function armPose(action) {
+    switch (action) {
+        case "wave":
+            return { rotate: [-150, -110, -150], repeat: Infinity, duration: 0.7 };
+        case "wash":
+            return { rotate: [-45, -75, -45], repeat: Infinity, duration: 0.55 };
+        case "eat":
+            return { rotate: [-10, -125, -10], repeat: Infinity, duration: 1.1 };
+        case "walk":
+            return { rotate: [-25, 25, -25], repeat: Infinity, duration: 0.6 };
+        case "jump":
+            return { rotate: [-140, -140], repeat: 0, duration: 0.3 };
+        default:
+            return { rotate: 0, repeat: 0, duration: 0.3 };
     }
-
-    if (/agent|ai|robot|assistant/.test(value)) {
-        return CHARACTERS.agent;
-    }
-
-    if (/media|photo|video|image|gallery/.test(value)) {
-        return CHARACTERS.media;
-    }
-
-    if (/lead|request|call|application|order/.test(value)) {
-        return CHARACTERS.leads;
-    }
-
-    if (/review|feedback|rating|visitor/.test(value)) {
-        return CHARACTERS.reviews;
-    }
-
-    if (/security|safe|protect/.test(value)) {
-        return CHARACTERS.security;
-    }
-
-    if (/setting|config|option/.test(value)) {
-        return CHARACTERS.settings;
-    }
-
-    return CHARACTERS.default;
 }
 
-const floatTransition = (duration = 2) => ({
-    duration,
-    repeat: Infinity,
-    ease: "easeInOut",
-});
+export default function TileCharacter({ ckey, seed = 0, suit = "#0078D7" }) {
+    const [action, setAction] = useState("idle");
 
-function Sparkle({ x, y, delay = 0, color = "#FDE68A" }) {
-    return (
-        <motion.g
-            initial={{ opacity: 0.3, scale: 0.6 }}
-            animate={
-                REDUCED
-                    ? {}
-                    : {
-                          opacity: [0.3, 1, 0.3],
-                          scale: [0.6, 1.2, 0.6],
-                          rotate: [0, 90, 180],
-                      }
-            }
-            transition={{
-                duration: 2,
-                repeat: Infinity,
-                delay,
-            }}
-            style={{ transformOrigin: `${x}px ${y}px` }}
-        >
-            <path
-                d={`M${x} ${y - 4} L${x + 1.3} ${y - 1.3} L${x + 4} ${y} L${x + 1.3} ${y + 1.3} L${x} ${y + 4} L${x - 1.3} ${y + 1.3} L${x - 4} ${y} L${x - 1.3} ${y - 1.3} Z`}
-                fill={color}
-            />
-        </motion.g>
-    );
-}
+    useEffect(() => {
+        if (REDUCED) {
+            setAction("wave");
+            return undefined;
+        }
+        let i = seed % ACTIONS.length;
+        setAction(ACTIONS[i]);
+        let t;
+        const next = () => {
+            i = (i + 1 + Math.floor(Math.random() * 2)) % ACTIONS.length;
+            setAction(ACTIONS[i]);
+            t = setTimeout(next, 2600 + Math.random() * 2400);
+        };
+        t = setTimeout(next, 900 + seed * 650);
+        return () => clearTimeout(t);
+    }, [seed]);
 
-export default function TileCharacter({
-    ckey,
-    seed = 0,
-    suit = "#0078D7",
-}) {
-    const character = getCharacter(ckey);
-    const type = character.name;
-    const accent = character.color;
-
-    const female = type === "blogger" || type === "media-girl" || type === "guardian";
+    const walking = action === "walk";
+    const jumping = action === "jump";
+    const arm = armPose(action);
 
     return (
         <motion.div
-            className="pointer-events-none absolute right-0.5 top-0 z-10 h-14 w-12 sm:h-16 sm:w-14"
+            className="pointer-events-none absolute right-0.5 top-0 h-11 w-9"
             initial={false}
             animate={
                 REDUCED
                     ? {}
-                    : {
-                          y: [0, -2, 0],
-                          rotate: [-1, 1, -1],
-                      }
+                    : walking
+                      ? { x: [0, -34, 0], y: [0, -1.5, 0] }
+                      : jumping
+                        ? { y: [0, -16, 0, -12, 0], scaleY: [1, 1.06, 0.9, 1.04, 1] }
+                        : { x: 0, y: 0, scaleY: 1 }
             }
-            transition={floatTransition(3)}
+            transition={
+                walking
+                    ? { x: { duration: 3.4, repeat: Infinity, ease: "linear" }, y: { duration: 0.42, repeat: Infinity } }
+                    : jumping
+                      ? { duration: 1.5, repeat: Infinity, ease: "easeOut" }
+                      : { duration: 0.25 }
+            }
             data-testid={`tile-character-${ckey}`}
-            data-action={character.action}
+            data-action={action}
             aria-hidden="true"
         >
-            <svg
-                viewBox="0 0 100 112"
-                className="h-full w-full overflow-visible drop-shadow-[0_3px_4px_rgba(0,0,0,0.35)]"
-            >
-                <defs>
-                    <linearGradient id={`skin-${seed}`} x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stopColor="#FFE3CB" />
-                        <stop offset="100%" stopColor="#EAB58F" />
-                    </linearGradient>
-
-                    <linearGradient id={`cloth-${seed}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={accent} />
-                        <stop offset="100%" stopColor={suit} />
-                    </linearGradient>
-
-                    <linearGradient id={`hair-${seed}`} x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stopColor="#60402F" />
-                        <stop offset="100%" stopColor="#211B24" />
-                    </linearGradient>
-                </defs>
-
-                {/* Ground shadow */}
-                <ellipse cx="50" cy="105" rx="25" ry="4" fill="#000" opacity="0.2" />
-
-                {/* Floating effects: BLOG */}
-                {type === "blogger" && (
-                    <>
-                        <motion.g
-                            animate={REDUCED ? {} : { y: [0, -5, 0], rotate: [-4, 4, -4] }}
-                            transition={floatTransition(2.5)}
-                        >
-                            <rect x="5" y="40" width="22" height="27" rx="3" fill="#F8FAFC" stroke="#C084FC" strokeWidth="2" />
-                            <path d="M10 47 H22 M10 52 H21 M10 57 H19" stroke="#A78BFA" strokeWidth="1.8" strokeLinecap="round" />
-                            <path d="M7 40 L25 40" stroke="#7C3AED" strokeWidth="2" />
-                        </motion.g>
-                        <Sparkle x={15} y={31} delay={0.2} color="#FDE68A" />
-                    </>
-                )}
-
-                {/* Floating effects: AI */}
-                {type === "ai-developer" && (
-                    <>
-                        <motion.g
-                            animate={REDUCED ? {} : { y: [0, -8, 0], opacity: [0.6, 1, 0.6] }}
-                            transition={floatTransition(2)}
-                        >
-                            <rect x="4" y="29" width="27" height="18" rx="5" fill="#083344" stroke="#67E8F9" strokeWidth="1.5" />
-                            <path d="M10 35 L14 38 L10 41 M17 41 H24" fill="none" stroke="#67E8F9" strokeWidth="1.6" strokeLinecap="round" />
-                        </motion.g>
-                        <motion.g
-                            animate={REDUCED ? {} : { y: [0, -10, 0], opacity: [0.5, 1, 0.5] }}
-                            transition={{ ...floatTransition(2.3), delay: 0.5 }}
-                        >
-                            <circle cx="79" cy="35" r="10" fill="#164E63" stroke="#22D3EE" strokeWidth="1.5" />
-                            <path d="M74 35 L78 39 L84 31" fill="none" stroke="#A5F3FC" strokeWidth="1.7" strokeLinecap="round" />
-                        </motion.g>
-                        <Sparkle x={88} y={22} color="#67E8F9" />
-                    </>
-                )}
-
-                {/* Floating effects: MEDIA */}
-                {type === "media-girl" && (
-                    <>
-                        {[0, 1, 2].map((i) => (
-                            <motion.g
-                                key={i}
-                                animate={REDUCED ? {} : { y: [0, -13, -19], opacity: [0, 1, 0], x: [0, i * 3, i * 5] }}
-                                transition={{ duration: 2, repeat: Infinity, delay: i * 0.65 }}
-                            >
-                                <text x={8 + i * 17} y={43} fontSize="13" fill="#FBCFE8">
-                                    {i === 1 ? "♪" : "♫"}
-                                </text>
-                            </motion.g>
-                        ))}
-                        <Sparkle x={88} y={34} color="#F9A8D4" />
-                    </>
-                )}
-
-                {/* Floating effects: LEADS */}
-                {type === "master" && (
-                    <>
-                        <motion.g
-                            animate={REDUCED ? {} : { y: [0, 5, 0], rotate: [0, 12, 0] }}
-                            transition={floatTransition(2.2)}
-                        >
-                            <circle cx="83" cy="40" r="10" fill="#78350F" stroke="#FCD34D" strokeWidth="2" />
-                            <circle cx="83" cy="40" r="6.5" fill="none" stroke="#FDE68A" strokeWidth="1.5" />
-                            <path d="M83 35 V40 L87 43" fill="none" stroke="#FEF3C7" strokeWidth="1.5" strokeLinecap="round" />
-                        </motion.g>
-                        <motion.path
-                            d="M70 27 Q73 21 75 27"
-                            stroke="#67E8F9"
-                            strokeWidth="2"
-                            fill="none"
-                            animate={REDUCED ? {} : { opacity: [0, 1, 0], y: [0, -5, -9] }}
-                            transition={floatTransition(2)}
-                        />
-                    </>
-                )}
-
-                {/* Floating effects: REVIEWS */}
-                {type === "reviewer" && (
-                    <>
-                        {[0, 1, 2].map((i) => (
-                            <motion.g
-                                key={i}
-                                animate={REDUCED ? {} : { y: [0, -12, -18], opacity: [0, 1, 0] }}
-                                transition={{ duration: 2, repeat: Infinity, delay: i * 0.6 }}
-                            >
-                                <path
-                                    d={`M${13 + i * 22} 35 l2 4 4 .5 -3 3 .7 4 -3.7 -2 -3.7 2 .7 -4 -3 -3 4 -.5 Z`}
-                                    fill="#FDE047"
-                                />
-                            </motion.g>
-                        ))}
-                    </>
-                )}
-
-                {/* Floating effects: SECURITY */}
-                {type === "guardian" && (
-                    <>
-                        {[0, 1].map((i) => (
-                            <motion.g
-                                key={i}
-                                animate={REDUCED ? {} : { rotate: [0, 15, -15, 0], scale: [1, 1.08, 1] }}
-                                transition={{ duration: 3, repeat: Infinity, delay: i * 0.8 }}
-                                style={{ transformOrigin: `${12 + i * 76}px 43px` }}
-                            >
-                                <rect x={5 + i * 76} y="35" width="13" height="11" rx="2" fill="#064E3B" stroke="#6EE7B7" strokeWidth="1.5" />
-                                <path d={`M${8 + i * 76} 35 V31 Q${11 + i * 76} 25 ${15 + i * 76} 31 V35`} fill="none" stroke="#A7F3D0" strokeWidth="2" />
-                            </motion.g>
-                        ))}
-                    </>
-                )}
-
-                {/* Floating effects: SETTINGS */}
-                {type === "engineer" && (
-                    <>
-                        <motion.g
-                            animate={REDUCED ? {} : { rotate: [0, 90, 180, 270, 360] }}
-                            transition={{ duration: 5, repeat: Infinity, ease: "linear" }}
-                            style={{ transformOrigin: "16px 39px" }}
-                        >
-                            <circle cx="16" cy="39" r="9" fill="#334155" stroke="#CBD5E1" strokeWidth="2" />
-                            <circle cx="16" cy="39" r="3" fill="#CBD5E1" />
-                            <path d="M16 27 V31 M16 47 V51 M4 39 H8 M24 39 H28" stroke="#E2E8F0" strokeWidth="2.5" strokeLinecap="round" />
-                        </motion.g>
-                        <Sparkle x={85} y={29} color="#E2E8F0" />
-                    </>
-                )}
-
-                {/* Legs */}
-                <motion.g
+            <svg viewBox="0 0 40 48" className="h-full w-full drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)]">
+                {/* cape */}
+                <motion.path
+                    d="M14 16 L26 16 L30 40 L10 40 Z"
+                    fill={suit}
+                    opacity="0.55"
+                    initial={false}
+                    animate={walking || jumping ? { skewX: [-4, 6, -4] } : { skewX: 0 }}
+                    transition={{ duration: 0.8, repeat: walking || jumping ? Infinity : 0 }}
+                    style={{ transformOrigin: "20px 16px" }}
+                />
+                {/* legs */}
+                <motion.rect
+                    x="15"
+                    y="30"
+                    width="4.6"
+                    height="11"
+                    rx="2.3"
+                    fill="#2B3440"
+                    initial={false}
+                    animate={walking ? { rotate: [22, -22, 22] } : jumping ? { rotate: 18 } : { rotate: 0 }}
+                    transition={walking ? { duration: 0.42, repeat: Infinity } : { duration: 0.25 }}
+                    style={{ transformOrigin: "17px 31px" }}
+                />
+                <motion.rect
+                    x="20.5"
+                    y="30"
+                    width="4.6"
+                    height="11"
+                    rx="2.3"
+                    fill="#232B36"
+                    initial={false}
+                    animate={walking ? { rotate: [-22, 22, -22] } : jumping ? { rotate: -14 } : { rotate: 0 }}
+                    transition={walking ? { duration: 0.42, repeat: Infinity } : { duration: 0.25 }}
+                    style={{ transformOrigin: "23px 31px" }}
+                />
+                {/* body */}
+                <rect x="13" y="17" width="14" height="15" rx="6" fill={suit} />
+                <circle cx="20" cy="23.5" r="2.6" fill="rgba(255,255,255,0.85)" />
+                {/* left arm (swings when walking) */}
+                <motion.rect
+                    x="9.5"
+                    y="18"
+                    width="4.2"
+                    height="10"
+                    rx="2.1"
+                    fill={suit}
+                    initial={false}
                     animate={
-                        REDUCED
-                            ? {}
-                            : type === "master"
-                              ? { rotate: [0, 2, 0] }
-                              : { y: [0, 1, 0] }
+                        action === "wash"
+                            ? { rotate: [45, 75, 45] }
+                            : walking
+                              ? { rotate: [25, -25, 25] }
+                              : jumping
+                                ? { rotate: 140 }
+                                : { rotate: 8 }
                     }
-                    transition={floatTransition(0.8)}
-                    style={{ transformOrigin: "50px 85px" }}
-                >
-                    <path d="M39 80 L37 99 Q37 103 42 103 H48 L48 83 Z" fill="#273449" stroke="#172033" strokeWidth="1" />
-                    <path d="M52 83 L52 99 Q52 103 57 103 H64 Q67 101 62 98 L61 80 Z" fill="#34445B" stroke="#172033" strokeWidth="1" />
-                    <path d="M35 101 Q41 98 49 102 L49 106 H34 Q31 104 35 101 Z" fill="#172033" />
-                    <path d="M53 102 Q60 98 66 102 L69 106 H52 Z" fill="#172033" />
-                </motion.g>
-
-                {/* Body */}
-                <motion.g
-                    animate={
-                        REDUCED
-                            ? {}
-                            : {
-                                  y: [0, -1, 0],
-                                  rotate: [-1, 1, -1],
-                              }
-                    }
-                    transition={floatTransition(2.5)}
-                    style={{ transformOrigin: "50px 70px" }}
-                >
-                    <path
-                        d="M34 57 Q36 50 43 50 H57 Q65 50 67 58 L71 82 Q51 91 29 82 Z"
-                        fill={`url(#cloth-${seed})`}
-                        stroke="#FFFFFF"
-                        strokeOpacity="0.2"
-                        strokeWidth="1.5"
+                    transition={action === "wash" ? { duration: 0.55, repeat: Infinity } : walking ? { duration: 0.42, repeat: Infinity } : { duration: 0.25 }}
+                    style={{ transformOrigin: "12px 19px" }}
+                />
+                {/* right arm (main actor) */}
+                <motion.rect
+                    x="26.3"
+                    y="18"
+                    width="4.2"
+                    height="10"
+                    rx="2.1"
+                    fill={suit}
+                    initial={false}
+                    animate={{ rotate: arm.rotate }}
+                    transition={{ duration: arm.duration, repeat: arm.repeat, ease: "easeInOut" }}
+                    style={{ transformOrigin: "28px 19px" }}
+                />
+                {/* food in hand while eating */}
+                {action === "eat" ? (
+                    <motion.circle
+                        cx="30"
+                        cy="16"
+                        r="2.4"
+                        fill="#FDE68A"
+                        stroke="#B45309"
+                        strokeWidth="0.8"
+                        initial={false}
+                        animate={{ cy: [16, 8, 16] }}
+                        transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
                     />
-                    <path d="M43 54 L50 61 L57 54" fill="none" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="2" />
-                    <circle cx="50" cy="69" r="3" fill="#FFFFFF" opacity="0.65" />
-                    <path d="M37 80 Q50 84 64 80" stroke="#FFFFFF" strokeOpacity="0.25" strokeWidth="1.5" fill="none" />
-                </motion.g>
-
-                {/* Left arm */}
-                <motion.g
-                    animate={
-                        REDUCED
-                            ? {}
-                            : type === "blogger"
-                              ? { rotate: [-5, 8, -5] }
-                              : type === "media-girl"
-                                ? { rotate: [-8, 8, -8] }
-                                : type === "master"
-                                  ? { rotate: [-12, 12, -12] }
-                                  : { rotate: [-4, 4, -4] }
-                    }
-                    transition={floatTransition(1.3)}
-                    style={{ transformOrigin: "37px 58px" }}
-                >
-                    <path d="M37 57 Q29 60 27 73 L30 77 Q35 78 39 65 L43 61 Z" fill={`url(#cloth-${seed})`} stroke="#FFFFFF" strokeOpacity="0.15" />
-                    <circle cx="29" cy="76" r="4" fill={`url(#skin-${seed})`} />
-                </motion.g>
-
-                {/* Right arm */}
-                <motion.g
-                    animate={
-                        REDUCED
-                            ? {}
-                            : type === "blogger"
-                              ? { rotate: [0, -7, 0] }
-                              : type === "ai-developer"
-                                ? { rotate: [-10, 8, -10] }
-                                : type === "master"
-                                  ? { rotate: [0, -16, 0] }
-                                  : type === "engineer"
-                                    ? { rotate: [-15, 15, -15] }
-                                    : { rotate: [0, 5, 0] }
-                    }
-                    transition={floatTransition(1.5)}
-                    style={{ transformOrigin: "64px 58px" }}
-                >
-                    <path d="M64 57 Q73 60 75 72 L71 78 Q66 78 63 66 L59 61 Z" fill={`url(#cloth-${seed})`} stroke="#FFFFFF" strokeOpacity="0.15" />
-                    <circle cx="73" cy="76" r="4" fill={`url(#skin-${seed})`} />
-                </motion.g>
-
-                {/* Special props: BLOG BOOK AND PEN */}
-                {type === "blogger" && (
-                    <motion.g
-                        animate={REDUCED ? {} : { rotate: [-3, 3, -3] }}
-                        transition={floatTransition(1.2)}
-                        style={{ transformOrigin: "31px 70px" }}
-                    >
-                        <rect x="15" y="66" width="20" height="15" rx="2" fill="#7C3AED" stroke="#DDD6FE" strokeWidth="1.5" />
-                        <path d="M25 66 V81" stroke="#DDD6FE" strokeWidth="1" />
-                        <path d="M18 70 H23 M27 70 H32 M18 74 H23" stroke="#EDE9FE" strokeWidth="1" />
-                        <path d="M72 67 L79 60" stroke="#FDE68A" strokeWidth="2.5" strokeLinecap="round" />
-                        <path d="M78 60 L80 58" stroke="#FFFFFF" strokeWidth="2" />
-                    </motion.g>
-                )}
-
-                {/* Special props: AI LAPTOP */}
-                {type === "ai-developer" && (
-                    <motion.g
-                        animate={REDUCED ? {} : { y: [0, -1, 0] }}
-                        transition={floatTransition(0.7)}
-                    >
-                        <rect x="26" y="69" width="48" height="24" rx="3" fill="#0F172A" stroke="#67E8F9" strokeWidth="2" />
-                        <rect x="30" y="73" width="40" height="16" rx="1.5" fill="#082F49" />
-                        <path d="M34 78 L38 81 L34 84 M41 84 H51 M55 78 H64" stroke="#67E8F9" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-                        <path d="M22 94 H78 L83 98 H17 Z" fill="#94A3B8" stroke="#CBD5E1" strokeWidth="1" />
-                        <path d="M43 95 H57" stroke="#475569" strokeWidth="1.5" />
-                    </motion.g>
-                )}
-
-                {/* Special props: MEDIA HEADPHONES */}
-                {type === "media-girl" && (
+                ) : null}
+                {/* soap bubbles while washing hands */}
+                {action === "wash" ? (
                     <>
-                        <path d="M32 29 Q29 4 50 5 Q72 5 69 29" fill="none" stroke="#BE185D" strokeWidth="5" strokeLinecap="round" />
-                        <rect x="27" y="22" width="10" height="18" rx="4" fill="#F472B6" stroke="#831843" strokeWidth="2" />
-                        <rect x="63" y="22" width="10" height="18" rx="4" fill="#F472B6" stroke="#831843" strokeWidth="2" />
-                        <motion.g
-                            animate={REDUCED ? {} : { rotate: [-5, 5, -5] }}
-                            transition={floatTransition(0.65)}
-                            style={{ transformOrigin: "50px 32px" }}
-                        >
-                            <path d="M38 17 Q50 23 62 17" fill="none" stroke="#FBCFE8" strokeWidth="1.5" />
-                        </motion.g>
+                        {[0, 1, 2].map((b) => (
+                            <motion.circle
+                                key={b}
+                                cx={14 + b * 5}
+                                cy={30}
+                                r={1.4 + b * 0.3}
+                                fill="rgba(255,255,255,0.9)"
+                                initial={{ opacity: 0, cy: 30 }}
+                                animate={{ opacity: [0, 1, 0], cy: [30, 20 - b * 3] }}
+                                transition={{ duration: 1.2, repeat: Infinity, delay: b * 0.35 }}
+                            />
+                        ))}
                     </>
-                )}
-
-                {/* Special props: MASTER TOOLS */}
-                {type === "master" && (
-                    <motion.g
-                        animate={REDUCED ? {} : { rotate: [-10, 10, -10] }}
-                        transition={floatTransition(1.2)}
-                        style={{ transformOrigin: "75px 73px" }}
-                    >
-                        <path d="M72 68 L84 82" stroke="#CBD5E1" strokeWidth="4" strokeLinecap="round" />
-                        <path d="M68 64 Q75 58 81 64 L77 69 L73 68 L70 73 L65 69 Z" fill="#F59E0B" stroke="#78350F" strokeWidth="1.5" />
-                    </motion.g>
-                )}
-
-                {/* Special props: REVIEW TABLET */}
-                {type === "reviewer" && (
-                    <motion.g
-                        animate={REDUCED ? {} : { rotate: [-2, 2, -2] }}
-                        transition={floatTransition(1.5)}
-                        style={{ transformOrigin: "72px 75px" }}
-                    >
-                        <rect x="65" y="64" width="24" height="30" rx="3" fill="#1E293B" stroke="#FDE68A" strokeWidth="2" />
-                        <rect x="68" y="68" width="18" height="21" rx="1.5" fill="#FEF3C7" />
-                        <path d="M72 74 L74 77 L78 72 M72 82 H82" stroke="#D97706" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-                    </motion.g>
-                )}
-
-                {/* Special props: SECURITY SHIELD */}
-                {type === "guardian" && (
-                    <motion.g
-                        animate={REDUCED ? {} : { y: [0, -2, 0], rotate: [-3, 3, -3] }}
-                        transition={floatTransition(2)}
-                        style={{ transformOrigin: "76px 75px" }}
-                    >
-                        <path d="M73 61 L89 66 V78 Q87 89 80 94 Q73 89 71 78 Z" fill="#065F46" stroke="#6EE7B7" strokeWidth="2" />
-                        <path d="M76 77 L79 81 L85 73" fill="none" stroke="#D1FAE5" strokeWidth="2.5" strokeLinecap="round" />
-                    </motion.g>
-                )}
-
-                {/* Special props: SETTINGS WRENCH */}
-                {type === "engineer" && (
-                    <motion.g
-                        animate={REDUCED ? {} : { rotate: [0, 25, -15, 0] }}
-                        transition={floatTransition(2)}
-                        style={{ transformOrigin: "76px 74px" }}
-                    >
-                        <path d="M72 66 L84 80" stroke="#CBD5E1" strokeWidth="5" strokeLinecap="round" />
-                        <path d="M68 61 Q73 55 79 61 L75 66 L71 66 L68 70 L63 65 Z" fill="#64748B" stroke="#E2E8F0" strokeWidth="1.5" />
-                    </motion.g>
-                )}
-
-                {/* Head and neck */}
-                <rect x="44" y="46" width="12" height="10" rx="4" fill={`url(#skin-${seed})`} />
-
-                <motion.g
-                    animate={
-                        REDUCED
-                            ? {}
-                            : type === "media-girl"
-                              ? { rotate: [-4, 4, -4] }
-                              : { rotate: [-1, 1, -1] }
-                    }
-                    transition={floatTransition(type === "media-girl" ? 0.65 : 3)}
-                    style={{ transformOrigin: "50px 35px" }}
-                >
-                    {/* Hair behind head */}
-                    {female && (
-                        <path
-                            d="M31 28 Q25 7 50 7 Q75 7 69 29 L67 47 Q61 53 60 40 L40 40 Q39 54 33 47 Z"
-                            fill={`url(#hair-${seed})`}
-                        />
-                    )}
-
-                    {/* Head */}
-                    <ellipse cx="50" cy="32" rx="18" ry="21" fill={`url(#skin-${seed})`} stroke="#C98E6C" strokeWidth="0.8" />
-
-                    {/* Hair */}
-                    <path
-                        d={
-                            female
-                                ? "M32 29 Q28 6 50 8 Q73 5 68 29 Q61 20 57 18 Q46 27 33 25 Z"
-                                : "M32 25 Q29 8 49 9 Q69 7 68 26 Q57 16 48 18 Q39 16 32 25 Z"
-                        }
-                        fill={`url(#hair-${seed})`}
-                    />
-
-                    {/* Braids */}
-                    {type === "blogger" && (
-                        <>
-                            <path d="M33 28 Q24 34 30 47 Q24 53 31 58" stroke="#39271F" strokeWidth="5" fill="none" strokeLinecap="round" />
-                            <path d="M67 28 Q76 34 70 47 Q76 53 69 58" stroke="#39271F" strokeWidth="5" fill="none" strokeLinecap="round" />
-                            <circle cx="30" cy="59" r="3" fill="#C084FC" />
-                            <circle cx="70" cy="59" r="3" fill="#C084FC" />
-                        </>
-                    )}
-
-                    {/* Eyes */}
-                    <ellipse cx="43" cy="33" rx="2" ry="2.8" fill="#33251F" />
-                    <ellipse cx="57" cy="33" rx="2" ry="2.8" fill="#33251F" />
-                    <circle cx="43.7" cy="32.2" r="0.7" fill="#FFFFFF" />
-                    <circle cx="57.7" cy="32.2" r="0.7" fill="#FFFFFF" />
-
-                    {/* Glasses for AI */}
-                    {type === "ai-developer" && (
-                        <>
-                            <circle cx="43" cy="33" r="7" fill="none" stroke="#0F172A" strokeWidth="2" />
-                            <circle cx="57" cy="33" r="7" fill="none" stroke="#0F172A" strokeWidth="2" />
-                            <path d="M50 32 H50" stroke="#0F172A" strokeWidth="2" />
-                            <path d="M36 31 L31 29 M64 31 L69 29" stroke="#0F172A" strokeWidth="1.5" />
-                        </>
-                    )}
-
-                    {/* Eyebrows */}
-                    <path d="M39 28 L46 27 M54 27 L61 28" stroke="#69432F" strokeWidth="1.3" strokeLinecap="round" />
-
-                    {/* Nose */}
-                    <path d="M49 35 L48 39 L51 39" stroke="#C98E6C" strokeWidth="1" fill="none" strokeLinecap="round" />
-
-                    {/* Smile */}
-                    <path d="M44 43 Q50 48 56 43" stroke="#985C4A" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-
-                    {/* Blush */}
-                    <ellipse cx="37" cy="40" rx="3" ry="1.5" fill="#FCA5A5" opacity="0.35" />
-                    <ellipse cx="63" cy="40" rx="3" ry="1.5" fill="#FCA5A5" opacity="0.35" />
-                </motion.g>
-
-                {/* Hair accessory */}
-                {type === "blogger" && (
-                    <path d="M38 12 Q43 6 47 12 Q43 17 38 12" fill="#C084FC" stroke="#7E22CE" strokeWidth="1" />
-                )}
-
-                {/* Small animated details */}
-                <Sparkle x={91} y={88} delay={0.8} color={accent} />
+                ) : null}
+                {/* head */}
+                <circle cx="20" cy="10" r="8" fill="#F5D7B8" />
+                {/* mask band */}
+                <path d="M12 8 Q20 4.5 28 8 L28 11 Q20 8.5 12 11 Z" fill={suit} />
+                <circle cx="16.8" cy="9.6" r="1.15" fill="#fff" />
+                <circle cx="23.2" cy="9.6" r="1.15" fill="#fff" />
+                {/* smile */}
+                <path d="M17.5 13.4 Q20 15 22.5 13.4" stroke="#8a5a33" strokeWidth="0.9" fill="none" strokeLinecap="round" />
+                {/* hair tuft */}
+                <path d="M15 4.5 Q20 0.5 25 4.5 Q20 3 15 4.5 Z" fill="#3B2F2F" />
             </svg>
         </motion.div>
     );
