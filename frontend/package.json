@@ -82,8 +82,9 @@
   },
   "scripts": {
     "start": "craco start",
-    "build": "craco build",
-    "test": "craco test"
+    "build": "node scripts/generate-sitemap.js && craco build",
+    "test": "craco test",
+    "generate-sitemap": "node scripts/generate-sitemap.js"
   },
   "browserslist": {
     "production": [
