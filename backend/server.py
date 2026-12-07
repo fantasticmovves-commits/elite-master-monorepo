@@ -104,9 +104,8 @@ async def get_settings():
 async def sitemap(request: Request):
     pages = await db.pages.find({"published": True}, {"_id": 0, "slug": 1, "updated_at": 1}).to_list(500)
     posts = await db.posts.find({"published": True}, {"_id": 0, "slug": 1, "updated_at": 1}).to_list(500)
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or "localhost"
-    proto = request.headers.get("x-forwarded-proto") or "https"
-    base = f"{proto}://{host}".rstrip("/")
+    # Завжди публічний домен сайту (не hostname Railway)
+    base = (os.environ.get("PUBLIC_SITE_URL") or os.environ.get("SITE_URL") or "https://www.elite-master.com.ua").rstrip("/")
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     urls = []
     for p in pages:
