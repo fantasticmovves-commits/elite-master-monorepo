@@ -5,42 +5,63 @@ const REDUCED =
     typeof window !== "undefined" &&
     Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
-const ROLE_ACTIONS = {
-    blog: [
-        { id: "walk", emotion: "joy" },
-        { id: "flip", emotion: "focus" },
-        { id: "write", emotion: "surprised" },
-    ],
-    ai: [
-        { id: "walk", emotion: "focus" },
-        { id: "type", emotion: "surprised" },
-        { id: "generate", emotion: "joy" },
-    ],
-    media: [
-        { id: "walk", emotion: "vibe" },
-        { id: "groove", emotion: "joy" },
-        { id: "drop", emotion: "surprised" },
-    ],
-    requests: [
-        { id: "walk", emotion: "focus" },
-        { id: "wipe", emotion: "tired" },
-        { id: "check", emotion: "surprised" },
-    ],
-    reviews: [
-        { id: "walk", emotion: "joy" },
-        { id: "swipe", emotion: "focus" },
-        { id: "cheer", emotion: "surprised" },
-    ],
-    security: [
-        { id: "walk", emotion: "determined" },
-        { id: "guard", emotion: "focus" },
-        { id: "lock", emotion: "joy" },
-    ],
-    settings: [
-        { id: "walk", emotion: "determined" },
-        { id: "wrench", emotion: "surprised" },
-        { id: "lever", emotion: "joy" },
-    ],
+const ROLE_STYLES = {
+    blog: {
+        mode: "walk-and-write",
+        actions: [
+            { id: "walk", emotion: "joy" },
+            { id: "flip", emotion: "focus" },
+            { id: "write", emotion: "surprised" },
+        ],
+    },
+    ai: {
+        mode: "sit-and-click",
+        actions: [
+            { id: "type", emotion: "focus" },
+            { id: "click", emotion: "surprised" },
+            { id: "generate", emotion: "joy" },
+        ],
+    },
+    media: {
+        mode: "groove-walk",
+        actions: [
+            { id: "walk", emotion: "vibe" },
+            { id: "groove", emotion: "joy" },
+            { id: "drop", emotion: "surprised" },
+        ],
+    },
+    requests: {
+        mode: "pace-and-wipe",
+        actions: [
+            { id: "walk", emotion: "focus" },
+            { id: "wipe", emotion: "tired" },
+            { id: "check", emotion: "surprised" },
+        ],
+    },
+    reviews: {
+        mode: "scroll-and-cheer",
+        actions: [
+            { id: "swipe", emotion: "focus" },
+            { id: "walk", emotion: "joy" },
+            { id: "cheer", emotion: "surprised" },
+        ],
+    },
+    security: {
+        mode: "patrol",
+        actions: [
+            { id: "walk", emotion: "determined" },
+            { id: "guard", emotion: "focus" },
+            { id: "lock", emotion: "joy" },
+        ],
+    },
+    settings: {
+        mode: "tinker",
+        actions: [
+            { id: "wrench", emotion: "determined" },
+            { id: "lever", emotion: "surprised" },
+            { id: "walk", emotion: "joy" },
+        ],
+    },
 };
 
 function resolveRole(ckey = "") {
@@ -69,9 +90,9 @@ function AnimeFace({
     const isDetermined = emotion === "determined";
     const isVibe = emotion === "vibe";
 
-    const eyeRy = isSurprised ? 4.2 : isTired ? 2.3 : 3.6;
-    const irisR = isSurprised ? 1.7 : 2.15;
-    const lookY = isSurprised ? -0.6 : isTired ? 0.8 : 0.35;
+    const eyeRy = isSurprised ? 4.1 : isTired ? 2.3 : 3.5;
+    const irisR = isSurprised ? 1.65 : 2.1;
+    const lookY = isSurprised ? -0.5 : isTired ? 0.7 : 0.3;
 
     const leftBrow = isDetermined
         ? { x1: cxLeft - 3, y1: cy - 5, x2: cxLeft + 2.8, y2: cy - 3.2 }
@@ -91,61 +112,21 @@ function AnimeFace({
 
     return (
         <g>
-            {/* М'який рум'янець і тінь під носом */}
-            <ellipse
-                cx={cxLeft - 1.9}
-                cy={cy + 2.7}
-                rx="2.3"
-                ry="1.25"
-                fill="#FF758F"
-                opacity={isJoy || isVibe ? 0.85 : 0.55}
-            />
-            <ellipse
-                cx={cxRight + 1.9}
-                cy={cy + 2.7}
-                rx="2.3"
-                ry="1.25"
-                fill="#FF758F"
-                opacity={isJoy || isVibe ? 0.85 : 0.55}
-            />
+            <ellipse cx={cxLeft - 1.9} cy={cy + 2.7} rx="2.2" ry="1.2" fill="#FF758F" opacity={isJoy || isVibe ? 0.85 : 0.55} />
+            <ellipse cx={cxRight + 1.9} cy={cy + 2.7} rx="2.2" ry="1.2" fill="#FF758F" opacity={isJoy || isVibe ? 0.85 : 0.55} />
             <path d="M31.6 19.6 L32.2 20.3 L31.5 20.6" stroke="#C68B6B" strokeWidth="0.95" fill="none" strokeLinecap="round" />
 
-            {/* Очі з текстурованою райдужкою та відблисками */}
             {isVibe ? (
                 <>
-                    <path
-                        d={`M${cxLeft - 2.8} ${cy + 0.4} Q${cxLeft} ${cy - 3.2} ${cxLeft + 2.8} ${cy + 0.4}`}
-                        stroke="#1E1B4B"
-                        strokeWidth="1.9"
-                        fill="none"
-                        strokeLinecap="round"
-                    />
-                    <path
-                        d={`M${cxRight - 2.8} ${cy + 0.4} Q${cxRight} ${cy - 3.2} ${cxRight + 2.8} ${cy + 0.4}`}
-                        stroke="#1E1B4B"
-                        strokeWidth="1.9"
-                        fill="none"
-                        strokeLinecap="round"
-                    />
+                    <path d={`M${cxLeft - 2.8} ${cy + 0.4} Q${cxLeft} ${cy - 3.2} ${cxLeft + 2.8} ${cy + 0.4}`} stroke="#1E1B4B" strokeWidth="1.9" fill="none" strokeLinecap="round" />
+                    <path d={`M${cxRight - 2.8} ${cy + 0.4} Q${cxRight} ${cy - 3.2} ${cxRight + 2.8} ${cy + 0.4}`} stroke="#1E1B4B" strokeWidth="1.9" fill="none" strokeLinecap="round" />
                 </>
             ) : (
                 <>
                     <ellipse cx={cxLeft} cy={cy} rx="3" ry={eyeRy} fill="#FFFFFF" />
                     <motion.g
-                        animate={
-                            REDUCED
-                                ? {}
-                                : {
-                                      y: [0, lookY, 0],
-                                      scaleY: [1, 1, 0.08, 1, 1],
-                                  }
-                        }
-                        transition={{
-                            duration: 3.4,
-                            repeat: Infinity,
-                            times: [0, 0.44, 0.48, 0.52, 1],
-                            ease: "easeInOut",
-                        }}
+                        animate={REDUCED ? {} : { y: [0, lookY, 0], scaleY: [1, 1, 0.08, 1, 1] }}
+                        transition={{ duration: 3.4, repeat: Infinity, times: [0, 0.44, 0.48, 0.52, 1], ease: "easeInOut" }}
                         style={{ transformOrigin: `${cxLeft}px ${cy}px` }}
                     >
                         <circle cx={cxLeft} cy={cy + 0.25} r={irisR} fill={`url(#${irisGradId})`} />
@@ -156,20 +137,8 @@ function AnimeFace({
 
                     <ellipse cx={cxRight} cy={cy} rx="3" ry={eyeRy} fill="#FFFFFF" />
                     <motion.g
-                        animate={
-                            REDUCED
-                                ? {}
-                                : {
-                                      y: [0, lookY, 0],
-                                      scaleY: [1, 1, 0.08, 1, 1],
-                                  }
-                        }
-                        transition={{
-                            duration: 3.4,
-                            repeat: Infinity,
-                            times: [0, 0.44, 0.48, 0.52, 1],
-                            ease: "easeInOut",
-                        }}
+                        animate={REDUCED ? {} : { y: [0, lookY, 0], scaleY: [1, 1, 0.08, 1, 1] }}
+                        transition={{ duration: 3.4, repeat: Infinity, times: [0, 0.44, 0.48, 0.52, 1], ease: "easeInOut" }}
                         style={{ transformOrigin: `${cxRight}px ${cy}px` }}
                     >
                         <circle cx={cxRight} cy={cy + 0.25} r={irisR} fill={`url(#${irisGradId})`} />
@@ -178,35 +147,16 @@ function AnimeFace({
                         <circle cx={cxRight + 0.75} cy={cy + 0.9} r="0.45" fill="#E0F2FE" />
                     </motion.g>
 
-                    <path
-                        d={`M${cxLeft - 3} ${cy - 0.6} Q${cxLeft} ${cy - eyeRy - 1} ${cxLeft + 3} ${cy - 0.5}`}
-                        stroke="#1E293B"
-                        strokeWidth="1.4"
-                        fill="none"
-                        strokeLinecap="round"
-                    />
-                    <path
-                        d={`M${cxRight - 3} ${cy - 0.5} Q${cxRight} ${cy - eyeRy - 1} ${cxRight + 3} ${cy - 0.6}`}
-                        stroke="#1E293B"
-                        strokeWidth="1.4"
-                        fill="none"
-                        strokeLinecap="round"
-                    />
+                    <path d={`M${cxLeft - 3} ${cy - 0.6} Q${cxLeft} ${cy - eyeRy - 1} ${cxLeft + 3} ${cy - 0.5}`} stroke="#1E293B" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+                    <path d={`M${cxRight - 3} ${cy - 0.5} Q${cxRight} ${cy - eyeRy - 1} ${cxRight + 3} ${cy - 0.6}`} stroke="#1E293B" strokeWidth="1.4" fill="none" strokeLinecap="round" />
                 </>
             )}
 
-            {/* Брови */}
             <line {...leftBrow} stroke="#334155" strokeWidth="1.4" strokeLinecap="round" />
             <line {...rightBrow} stroke="#334155" strokeWidth="1.4" strokeLinecap="round" />
 
-            {/* Рот */}
             {isJoy || isVibe ? (
-                <path
-                    d={`M29.2 ${mouthY - 0.4} Q32 ${mouthY + 3.4} 34.8 ${mouthY - 0.4} Z`}
-                    fill="#FF758F"
-                    stroke="#9A5B3C"
-                    strokeWidth="1.1"
-                />
+                <path d={`M29.2 ${mouthY - 0.4} Q32 ${mouthY + 3.4} 34.8 ${mouthY - 0.4} Z`} fill="#FF758F" stroke="#9A5B3C" strokeWidth="1.1" />
             ) : isSurprised ? (
                 <motion.ellipse
                     cx="32"
@@ -221,55 +171,72 @@ function AnimeFace({
                     style={{ transformOrigin: `32px ${mouthY + 0.6}px` }}
                 />
             ) : isTired ? (
-                <path
-                    d={`M29.6 ${mouthY + 0.8} Q30.8 ${mouthY - 0.4} 32 ${mouthY + 0.8} Q33.2 ${mouthY + 1.8} 34.4 ${mouthY + 0.6}`}
-                    stroke="#8C5230"
-                    strokeWidth="1.25"
-                    fill="none"
-                    strokeLinecap="round"
-                />
+                <path d={`M29.6 ${mouthY + 0.8} Q30.8 ${mouthY - 0.4} 32 ${mouthY + 0.8} Q33.2 ${mouthY + 1.8} 34.4 ${mouthY + 0.6}`} stroke="#8C5230" strokeWidth="1.25" fill="none" strokeLinecap="round" />
             ) : isDetermined ? (
-                <path
-                    d={`M29.6 ${mouthY + 0.5} Q32 ${mouthY - 0.5} 34.4 ${mouthY + 0.5}`}
-                    stroke="#8C5230"
-                    strokeWidth="1.3"
-                    fill="none"
-                    strokeLinecap="round"
-                />
+                <path d={`M29.6 ${mouthY + 0.5} Q32 ${mouthY - 0.5} 34.4 ${mouthY + 0.5}`} stroke="#8C5230" strokeWidth="1.3" fill="none" strokeLinecap="round" />
             ) : (
-                <path
-                    d={`M29.8 ${mouthY} Q32 ${mouthY + 1.5} 34.2 ${mouthY}`}
-                    stroke="#9A5B3C"
-                    strokeWidth="1.2"
-                    fill="none"
-                    strokeLinecap="round"
-                />
+                <path d={`M29.8 ${mouthY} Q32 ${mouthY + 1.5} 34.2 ${mouthY}`} stroke="#9A5B3C" strokeWidth="1.2" fill="none" strokeLinecap="round" />
             )}
         </g>
     );
 }
 
-function FullBodyLegs({ walking, shoeColor = "#1E293B", pantsColor = "#334155" }) {
+/* Суглобова нога: стегно + гомілка з коліном для плавної ходи без стрибків */
+function ArticulatedLeg({
+    hipX,
+    hipY = 46.5,
+    phase = 0,
+    walking = false,
+    pantsColor = "#334155",
+    shoeColor = "#1E293B",
+}) {
+    const hipSwing = walking
+        ? phase === 0
+            ? [22, -20, 22]
+            : [-20, 22, -20]
+        : phase === 0
+          ? [3, 5, 3]
+          : [-3, -5, -3];
+
+    const kneeBend = walking
+        ? phase === 0
+            ? [12, 34, 12]
+            : [34, 12, 34]
+        : [2, 5, 2];
+
+    return (
+        <motion.g
+            animate={REDUCED ? {} : { rotate: hipSwing }}
+            transition={{ duration: walking ? 0.72 : 1.8, repeat: Infinity, ease: "easeInOut" }}
+            style={{ transformOrigin: `${hipX}px ${hipY}px` }}
+        >
+            {/* Стегно */}
+            <rect x={hipX - 2.3} y={hipY} width="4.6" height="8.2" rx="2.3" fill={pantsColor} />
+            {/* Гомілка + стопа */}
+            <motion.g
+                animate={REDUCED ? {} : { rotate: kneeBend }}
+                transition={{ duration: walking ? 0.72 : 1.8, repeat: Infinity, ease: "easeInOut" }}
+                style={{ transformOrigin: `${hipX}px ${hipY + 7.8}px` }}
+            >
+                <rect x={hipX - 2.1} y={hipY + 7.4} width="4.2" height="8" rx="2.1" fill={pantsColor} />
+                <line x1={hipX} y1={hipY + 8.5} x2={hipX} y2={hipY + 14.5} stroke="rgba(255,255,255,0.16)" strokeWidth="0.85" />
+                <rect x={hipX - 2.5} y={hipY + 14.2} width="6.4" height="3.6" rx="1.6" fill={shoeColor} />
+            </motion.g>
+        </motion.g>
+    );
+}
+
+/* Сидяча поза з ногами на стільці/підлозі */
+function SeatedLegs({ pantsColor = "#1E293B", shoeColor = "#0F172A" }) {
     return (
         <g>
-            <motion.g
-                animate={REDUCED ? {} : walking ? { rotate: [26, -26, 26] } : { rotate: 4 }}
-                transition={{ duration: walking ? 0.55 : 1.5, repeat: Infinity, ease: "easeInOut" }}
-                style={{ transformOrigin: "29.5px 46.5px" }}
-            >
-                <rect x="27.2" y="46.5" width="4.8" height="15.5" rx="2.4" fill={pantsColor} />
-                <line x1="29.6" y1="48" x2="29.6" y2="60" stroke="rgba(255,255,255,0.16)" strokeWidth="0.9" />
-                <rect x="26.5" y="60" width="6.6" height="4" rx="1.8" fill={shoeColor} />
-            </motion.g>
-            <motion.g
-                animate={REDUCED ? {} : walking ? { rotate: [-26, 26, -26] } : { rotate: -4 }}
-                transition={{ duration: walking ? 0.55 : 1.5, repeat: Infinity, ease: "easeInOut" }}
-                style={{ transformOrigin: "34.5px 46.5px" }}
-            >
-                <rect x="32.2" y="46.5" width="4.8" height="15.5" rx="2.4" fill={pantsColor} />
-                <line x1="34.6" y1="48" x2="34.6" y2="60" stroke="rgba(255,255,255,0.16)" strokeWidth="0.9" />
-                <rect x="31.8" y="60" width="6.6" height="4" rx="1.8" fill={shoeColor} />
-            </motion.g>
+            {/* Стілець */}
+            <rect x="21" y="46" width="22" height="3.2" rx="1.4" fill="#475569" />
+            <line x1="24" y1="49.2" x2="22.5" y2="62.5" stroke="#334155" strokeWidth="2.4" strokeLinecap="round" />
+            <line x1="40" y1="49.2" x2="41.5" y2="62.5" stroke="#334155" strokeWidth="2.4" strokeLinecap="round" />
+            {/* Ноги сидячи */}
+            <path d="M26 45.5 L35 45.5 L36.5 60.5" stroke={pantsColor} strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            <rect x="35" y="59.8" width="6.2" height="3.4" rx="1.5" fill={shoeColor} />
         </g>
     );
 }
@@ -280,7 +247,7 @@ function Sparkles({ color = "#FDE047" }) {
             <motion.path
                 d="M11.5 10 L12.5 12.8 L15.3 13.8 L12.5 14.8 L11.5 17.6 L10.5 14.8 L7.7 13.8 L10.5 12.8 Z"
                 fill={color}
-                animate={REDUCED ? { opacity: 0.9 } : { scale: [0.6, 1.25, 0.6], opacity: [0.3, 1, 0.3] }}
+                animate={REDUCED ? { opacity: 0.9 } : { scale: [0.65, 1.25, 0.65], opacity: [0.35, 1, 0.35] }}
                 transition={{ duration: 1.6, repeat: Infinity }}
                 style={{ transformOrigin: "11.5px 13.8px" }}
             />
@@ -289,7 +256,7 @@ function Sparkles({ color = "#FDE047" }) {
                 cy="11.5"
                 r="1.8"
                 fill="#FFFFFF"
-                animate={REDUCED ? { opacity: 0.9 } : { y: [-2.5, 3.5, -2.5], opacity: [0.4, 1, 0.4] }}
+                animate={REDUCED ? { opacity: 0.9 } : { y: [-2.5, 3, -2.5], opacity: [0.4, 1, 0.4] }}
                 transition={{ duration: 1.9, repeat: Infinity }}
             />
         </g>
@@ -302,16 +269,17 @@ function BlogFullGirl({ suit, action, emotion, walking }) {
 
     return (
         <g>
-            <FullBodyLegs walking={walking} pantsColor="#4C1D95" shoeColor="#7C3AED" />
-            {/* Косички з текстурою пасм */}
+            <ArticulatedLeg hipX={29.5} phase={0} walking={walking} pantsColor="#4C1D95" shoeColor="#7C3AED" />
+            <ArticulatedLeg hipX={34.5} phase={1} walking={walking} pantsColor="#4C1D95" shoeColor="#7C3AED" />
+
             <motion.path
                 d="M23.5 15.5 Q15.5 23 18 37"
                 stroke="url(#hairWarm)"
                 strokeWidth="4.5"
                 strokeLinecap="round"
                 fill="none"
-                animate={REDUCED ? {} : { rotate: walking ? [-8, 8, -8] : [-3, 3, -3] }}
-                transition={{ duration: walking ? 0.55 : 2, repeat: Infinity }}
+                animate={REDUCED ? {} : { rotate: walking ? [-7, 7, -7] : [-3, 3, -3] }}
+                transition={{ duration: walking ? 0.72 : 2, repeat: Infinity }}
                 style={{ transformOrigin: "23.5px 15.5px" }}
             />
             <motion.path
@@ -320,102 +288,101 @@ function BlogFullGirl({ suit, action, emotion, walking }) {
                 strokeWidth="4.5"
                 strokeLinecap="round"
                 fill="none"
-                animate={REDUCED ? {} : { rotate: walking ? [8, -8, 8] : [3, -3, 3] }}
-                transition={{ duration: walking ? 0.55 : 2, repeat: Infinity }}
+                animate={REDUCED ? {} : { rotate: walking ? [7, -7, 7] : [3, -3, 3] }}
+                transition={{ duration: walking ? 0.72 : 2, repeat: Infinity }}
                 style={{ transformOrigin: "40.5px 15.5px" }}
             />
-            {/* Бантик */}
             <path d="M22.2 9.2 L17.5 6.8 L18.4 11.5 Z" fill="#60A5FA" />
             <path d="M22.2 9.2 L18 13.4 L20.6 14.6 Z" fill="#93C5FD" />
             <circle cx="22.6" cy="9.6" r="1.7" fill="#2563EB" />
 
-            {/* Сукня з текстурою складок */}
             <path d="M24 28 L40 28 L43.5 48.5 L20.5 48.5 Z" fill={suit} />
             <path d="M28 29 L26.5 48 M32 29 L32 48.5 M36 29 L37.5 48" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
 
-            {/* Голова */}
-            <circle cx="32" cy="17.5" r="9.8" fill="url(#skinAnime)" />
-            <AnimeFace emotion={emotion} irisGradId="irisViolet" />
-            <path
-                d="M22.2 16.3 Q26.4 6.8 32 6.8 Q37.6 6.8 41.8 16.3 Q38 12.2 34.8 16.5 Q32 11.8 29.2 16.5 Q26 12.2 22.2 16.3 Z"
-                fill="url(#hairWarm)"
-            />
-            {/* Хайлайт на волоссі */}
-            <path d="M26.5 10.5 Q32 8.8 37.5 10.5" stroke="rgba(255,255,255,0.45)" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-
-            {/* Книга та блокнот */}
             <motion.g
-                animate={REDUCED ? {} : flipping ? { rotateY: [0, 25, 0], scaleX: [1, 0.85, 1] } : {}}
-                transition={{ duration: 1.1, repeat: Infinity }}
-                style={{ transformOrigin: "26.5px 39px" }}
+                animate={REDUCED ? {} : writing ? { rotate: [2, 6, 2] } : { rotate: [-2, 3, -2] }}
+                transition={{ duration: 2.1, repeat: Infinity }}
+                style={{ transformOrigin: "32px 17.5px" }}
+            >
+                <circle cx="32" cy="17.5" r="9.8" fill="url(#skinAnime)" />
+                <AnimeFace emotion={emotion} irisGradId="irisViolet" />
+                <path d="M22.2 16.3 Q26.4 6.8 32 6.8 Q37.6 6.8 41.8 16.3 Q38 12.2 34.8 16.5 Q32 11.8 29.2 16.5 Q26 12.2 22.2 16.3 Z" fill="url(#hairWarm)" />
+                <path d="M26.5 10.5 Q32 8.8 37.5 10.5" stroke="rgba(255,255,255,0.45)" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+            </motion.g>
+
+            {/* Гортання книги */}
+            <motion.g
+                animate={REDUCED ? {} : flipping ? { scaleX: [1, 0.78, 1], rotate: [-2, 2, -2] } : { rotate: [-1.5, 1.5, -1.5] }}
+                transition={{ duration: flipping ? 0.95 : 2.2, repeat: Infinity }}
+                style={{ transformOrigin: "26.5px 40px" }}
             >
                 <path d="M16.5 35.5 L26.8 34 L26.8 45 L16.5 46.5 Z" fill="#FFFBEB" stroke="#92400E" strokeWidth="1.1" />
                 <path d="M26.8 34 L37.1 35.5 L37.1 46.5 L26.8 45 Z" fill="#FEF3C7" stroke="#92400E" strokeWidth="1.1" />
-                <line x1="18.5" y1="38.5" x2="24.8" y2="37.6" stroke="#D97706" strokeWidth="0.7" opacity="0.6" />
-                <line x1="28.8" y1="37.6" x2="35.1" y2="38.5" stroke="#D97706" strokeWidth="0.7" opacity="0.6" />
             </motion.g>
+
+            {/* Блокнот та ручка з активним рухом */}
             <rect x="38" y="31.5" width="12" height="14" rx="1.9" fill="#FFFFFF" stroke="#2563EB" strokeWidth="1.2" />
-            <motion.line
-                x1="40"
-                y1="34.8"
-                x2="48"
-                y2="34.8"
-                stroke="#EC4899"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                animate={REDUCED ? {} : writing ? { y: [0, 3, 6, 0] } : {}}
-                transition={{ duration: 1.2, repeat: Infinity }}
-            />
+            <motion.g
+                animate={REDUCED ? {} : writing ? { x: [-1.5, 2, -1.5], y: [0, 3, 6, 0] } : { y: [0, -1.2, 0] }}
+                transition={{ duration: writing ? 1.15 : 2, repeat: Infinity }}
+            >
+                <line x1="40" y1="34.8" x2="48" y2="34.8" stroke="#EC4899" strokeWidth="1.8" strokeLinecap="round" />
+            </motion.g>
             <Sparkles color="#93C5FD" />
         </g>
     );
 }
 
-function AiFullGuy({ suit, action, emotion, walking }) {
-    const activeLaptop = action === "type" || action === "generate";
+/* AI-агент: сидить за столом/ноутбуком, клацає по клавіатурі й мишці, генерує код */
+function AiFullGuy({ suit, action, emotion }) {
+    const clicking = action === "click" || action === "generate";
 
     return (
         <g>
-            <FullBodyLegs walking={walking} pantsColor="#1E293B" shoeColor="#0F172A" />
+            <SeatedLegs pantsColor="#1E293B" shoeColor="#0F172A" />
             <path d="M22.2 15.5 Q21.5 6.5 32 6 Q42.5 6.5 41.8 15.5 Z" fill="url(#hairDark)" />
-            <rect x="23" y="28" width="18" height="20" rx="5.5" fill={suit} />
+            <rect x="23" y="28" width="18" height="18.5" rx="5.5" fill={suit} />
             <rect x="26" y="31" width="12" height="2" rx="1" fill="rgba(255,255,255,0.25)" />
 
-            <circle cx="32" cy="17.5" r="9.6" fill="url(#skinAnime)" />
-            <AnimeFace emotion={emotion} irisGradId="irisBlue" />
-            <path d="M22.5 15.2 Q27.2 8.8 32.5 13.8 Q36.8 9.2 41.2 15.2 Q36.5 12.6 32 15.6 Q27.5 12.6 22.5 15.2 Z" fill="url(#hairDark)" />
+            <motion.g
+                animate={REDUCED ? {} : clicking ? { rotate: [-2, 3, -2], y: [0, -0.8, 0] } : { rotate: [0, 2, 0] }}
+                transition={{ duration: 1.4, repeat: Infinity }}
+                style={{ transformOrigin: "32px 17.5px" }}
+            >
+                <circle cx="32" cy="17.5" r="9.6" fill="url(#skinAnime)" />
+                <AnimeFace emotion={emotion} irisGradId="irisBlue" />
+                <path d="M22.5 15.2 Q27.2 8.8 32.5 13.8 Q36.8 9.2 41.2 15.2 Q36.5 12.6 32 15.6 Q27.5 12.6 22.5 15.2 Z" fill="url(#hairDark)" />
+                <rect x="24.5" y="14.5" width="6.4" height="5.2" rx="1.5" fill="#E0F2FE" fillOpacity="0.35" stroke="#0F172A" strokeWidth="1.2" />
+                <rect x="33.1" y="14.5" width="6.4" height="5.2" rx="1.5" fill="#E0F2FE" fillOpacity="0.35" stroke="#0F172A" strokeWidth="1.2" />
+                <line x1="30.9" y1="17.1" x2="33.1" y2="17.1" stroke="#0F172A" strokeWidth="1.2" />
+            </motion.g>
 
-            {/* Окуляри з відблиском */}
-            <rect x="24.5" y="14.5" width="6.4" height="5.2" rx="1.5" fill="#E0F2FE" fillOpacity="0.35" stroke="#0F172A" strokeWidth="1.2" />
-            <rect x="33.1" y="14.5" width="6.4" height="5.2" rx="1.5" fill="#E0F2FE" fillOpacity="0.35" stroke="#0F172A" strokeWidth="1.2" />
-            <line x1="30.9" y1="17.1" x2="33.1" y2="17.1" stroke="#0F172A" strokeWidth="1.2" />
-            <line x1="25.6" y1="15.5" x2="27.2" y2="18.5" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.7" />
+            {/* Стіл та ноутбук */}
+            <rect x="13" y="43.5" width="38" height="2.6" rx="1.3" fill="#64748B" />
+            <path d="M18.5 43.5 L36.5 43.5 L38.5 45.8 L16.5 45.8 Z" fill="#CBD5E1" stroke="#334155" strokeWidth="1" />
+            <rect x="21" y="35.5" width="14.5" height="8" rx="1.3" fill="#0F172A" />
+            <rect x="22.3" y="36.7" width="11.9" height="5.4" rx="0.8" fill="#1E3A8A" opacity="0.7" />
 
-            {/* Ноутбук */}
-            <path d="M21 43.5 L43 43.5 L45.5 48.2 L18.5 48.2 Z" fill="#CBD5E1" stroke="#334155" strokeWidth="1.1" />
-            <rect x="24" y="35" width="16" height="8.5" rx="1.4" fill="#0F172A" />
-            <rect x="25.4" y="36.3" width="13.2" height="5.8" rx="0.8" fill="#1E3A8A" opacity="0.65" />
+            {/* Ліва рука друкує, права клацає мишкою */}
             <motion.circle
-                cx="25.8"
-                cy="41"
-                r="2.4"
+                cx="23.5"
+                cy="41.5"
+                r="2.2"
                 fill="#F8DEC4"
-                animate={REDUCED ? {} : activeLaptop ? { y: [0, -2.5, 0] } : {}}
-                transition={{ duration: 0.35, repeat: Infinity }}
+                animate={REDUCED ? {} : { y: [0, -2.4, 0], x: [0, 1.2, 0] }}
+                transition={{ duration: 0.32, repeat: Infinity }}
             />
-            <motion.circle
-                cx="38.2"
-                cy="41"
-                r="2.4"
-                fill="#F8DEC4"
-                animate={REDUCED ? {} : activeLaptop ? { y: [-2.5, 0, -2.5] } : {}}
-                transition={{ duration: 0.35, repeat: Infinity }}
-            />
+            <motion.g
+                animate={REDUCED ? {} : { y: [0, -1.8, 0], x: [0, 1.5, 0] }}
+                transition={{ duration: 0.45, repeat: Infinity }}
+            >
+                <rect x="41.5" y="40.5" width="5.2" height="3.2" rx="1.5" fill="#E2E8F0" stroke="#475569" strokeWidth="0.9" />
+                <circle cx="42" cy="41.8" r="1.9" fill="#F8DEC4" />
+            </motion.g>
 
-            {/* Бульбашки коду та зірочки */}
             <motion.g
                 animate={REDUCED ? { opacity: 1 } : { y: [2.5, -8.5], opacity: [0, 1, 0] }}
-                transition={{ duration: 2, repeat: Infinity, ease: "easeOut" }}
+                transition={{ duration: 1.9, repeat: Infinity, ease: "easeOut" }}
             >
                 <rect x="13" y="5.5" width="15" height="8" rx="3.2" fill="#EFF6FF" stroke="#3B82F6" strokeWidth="1.1" />
                 <text x="20.5" y="11.2" textAnchor="middle" fontSize="5.2" fontWeight="600" fill="#1D4ED8">{"</>"}</text>
@@ -430,28 +397,44 @@ function MediaFullGirl({ suit, action, emotion, walking }) {
 
     return (
         <g>
-            <FullBodyLegs walking={walking} pantsColor="#831843" shoeColor="#DB2777" />
+            <ArticulatedLeg hipX={29.5} phase={0} walking={walking} pantsColor="#831843" shoeColor="#DB2777" />
+            <ArticulatedLeg hipX={34.5} phase={1} walking={walking} pantsColor="#831843" shoeColor="#DB2777" />
+
             <path d="M22.2 15.5 Q20 30 22.2 44 L41.8 44 Q44 30 41.8 15.5 Z" fill="url(#hairBerry)" />
             <rect x="23" y="28.5" width="18" height="19" rx="6" fill={suit} />
             <path d="M27 30 L26 46.5 M37 30 L38 46.5" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
 
             <motion.g
-                animate={REDUCED ? {} : dancing ? { rotate: [-7, 7, -7], y: [0, -1.6, 0] } : { rotate: [-3, 3, -3] }}
+                animate={REDUCED ? {} : dancing ? { rotate: [-7, 7, -7] } : { rotate: [-3, 3, -3] }}
                 transition={{ duration: dancing ? 0.75 : 1.3, repeat: Infinity, ease: "easeInOut" }}
                 style={{ transformOrigin: "32px 17.5px" }}
             >
                 <circle cx="32" cy="17.5" r="9.6" fill="url(#skinAnime)" />
                 <AnimeFace emotion={emotion} irisGradId="irisPink" />
                 <path d="M22.5 15.5 Q27.2 9.2 32.5 14.2 Q36.8 9.5 41.2 15.5 Q36.5 12.6 32 15.6 Q27.5 12.6 22.5 15.5 Z" fill="url(#hairBerry)" />
-                {/* Великі навушники */}
                 <path d="M21.2 17.5 Q21.2 5.2 32 5.2 Q42.8 5.2 42.8 17.5" stroke="#F472B6" strokeWidth="3.2" fill="none" />
                 <rect x="18.2" y="13.5" width="5" height="9.2" rx="2.5" fill="#EC4899" />
                 <rect x="40.8" y="13.5" width="5" height="9.2" rx="2.5" fill="#EC4899" />
-                <line x1="20.7" y1="15" x2="20.7" y2="21" stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
-                <line x1="43.3" y1="15" x2="43.3" y2="21" stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
             </motion.g>
 
-            {/* Нотки та іконка відтворення */}
+            {/* Руки піднімаються в такт */}
+            <motion.circle
+                cx="19.5"
+                cy="33"
+                r="2.4"
+                fill="#FDE2C8"
+                animate={REDUCED ? {} : { y: [0, -6, 0], rotate: [-10, 10, -10] }}
+                transition={{ duration: 0.75, repeat: Infinity }}
+            />
+            <motion.circle
+                cx="44.5"
+                cy="33"
+                r="2.4"
+                fill="#FDE2C8"
+                animate={REDUCED ? {} : { y: [-6, 0, -6], rotate: [10, -10, 10] }}
+                transition={{ duration: 0.75, repeat: Infinity }}
+            />
+
             <motion.g
                 animate={REDUCED ? { opacity: 1 } : { y: [2.5, -8], opacity: [0, 1, 0] }}
                 transition={{ duration: 1.7, repeat: Infinity, ease: "easeOut" }}
@@ -476,24 +459,29 @@ function RequestsFullGuy({ suit, action, emotion, walking }) {
 
     return (
         <g>
-            <FullBodyLegs walking={walking} pantsColor="#1E3A8A" shoeColor="#1E293B" />
-            <rect x="23" y="28" width="18" height="20" rx="5.5" fill={suit} />
-            <rect x="25" y="34" width="14" height="2" rx="1" fill="rgba(255,255,255,0.22)" />
+            <ArticulatedLeg hipX={29.5} phase={0} walking={walking} pantsColor="#1E3A8A" shoeColor="#1E293B" />
+            <ArticulatedLeg hipX={34.5} phase={1} walking={walking} pantsColor="#1E3A8A" shoeColor="#1E293B" />
+
+            <rect x="23" y="28" width="18" height="19.5" rx="5.5" fill={suit} />
             <circle cx="32" cy="17.5" r="9.5" fill="url(#skinAnime)" />
             <AnimeFace emotion={emotion} irisGradId="irisBlue" />
             <path d="M22.5 15.2 Q32 7.2 41.5 15.2 Z" fill="url(#hairDark)" />
 
-            {/* Викрутка / ключ */}
-            <line x1="41" y1="34" x2="50.5" y2="25" stroke="#E2E8F0" strokeWidth="2.9" strokeLinecap="round" />
-            <circle cx="51.2" cy="24.3" r="2.8" fill="none" stroke="#F8FAFC" strokeWidth="1.7" />
+            <motion.g
+                animate={REDUCED ? {} : { rotate: [-14, 14, -14] }}
+                transition={{ duration: 1.6, repeat: Infinity }}
+                style={{ transformOrigin: "41px 34px" }}
+            >
+                <line x1="41" y1="34" x2="50.5" y2="25" stroke="#E2E8F0" strokeWidth="2.9" strokeLinecap="round" />
+                <circle cx="51.2" cy="24.3" r="2.8" fill="none" stroke="#F8FAFC" strokeWidth="1.7" />
+            </motion.g>
 
-            {/* Рука витирає піт + крапля */}
             <motion.circle
                 cx="24.8"
                 cy="16"
                 r="2.8"
                 fill="#F7DBC0"
-                animate={REDUCED ? {} : wiping ? { x: [0, 4.8, 0], y: [0, -1.2, 0] } : {}}
+                animate={REDUCED ? {} : wiping ? { x: [0, 4.8, 0], y: [0, -1.2, 0] } : { y: [0, 2, 0] }}
                 transition={{ duration: 1.2, repeat: Infinity }}
             />
             <motion.path
@@ -503,9 +491,8 @@ function RequestsFullGuy({ suit, action, emotion, walking }) {
                 transition={{ duration: 1.4, repeat: Infinity, ease: "easeIn" }}
             />
 
-            {/* Годинник */}
             <motion.g
-                animate={REDUCED ? {} : { y: [-2.5, 3.8, -2.5], rotate: [-6, 6, -6] }}
+                animate={REDUCED ? {} : { y: [-2, 3, -2], rotate: [-6, 6, -6] }}
                 transition={{ duration: 2.1, repeat: Infinity }}
                 style={{ transformOrigin: "15.5px 38px" }}
             >
@@ -528,17 +515,20 @@ function RequestsFullGuy({ suit, action, emotion, walking }) {
     );
 }
 
-function ReviewsFullGuy({ suit, emotion, walking }) {
+function ReviewsFullGuy({ suit, action, emotion, walking }) {
+    const swiping = action === "swipe";
+
     return (
         <g>
-            <FullBodyLegs walking={walking} pantsColor="#312E81" shoeColor="#1E293B" />
-            <rect x="23" y="28" width="18" height="20" rx="6" fill={suit} />
+            <ArticulatedLeg hipX={29.5} phase={0} walking={walking} pantsColor="#312E81" shoeColor="#1E293B" />
+            <ArticulatedLeg hipX={34.5} phase={1} walking={walking} pantsColor="#312E81" shoeColor="#1E293B" />
+
+            <rect x="23" y="28" width="18" height="19.5" rx="6" fill={suit} />
             <circle cx="32" cy="17.5" r="9.5" fill="url(#skinAnime)" />
             <AnimeFace emotion={emotion} irisGradId="irisRose" />
             <path d="M22.8 15.2 Q27.2 8.2 32.5 13.8 Q37 8.8 41.2 15.2 Z" fill="url(#hairWarm)" />
 
-            {/* Планшет */}
-            <rect x="24.2" y="33.5" width="15.6" height="18" rx="2.1" fill="#0F172A" stroke="#94A3B8" strokeWidth="1.3" />
+            <rect x="24.2" y="33.5" width="15.6" height="17" rx="2.1" fill="#0F172A" stroke="#94A3B8" strokeWidth="1.3" />
             <motion.rect
                 x="26.2"
                 y="36"
@@ -546,11 +536,18 @@ function ReviewsFullGuy({ suit, emotion, walking }) {
                 height="2.8"
                 rx="1.2"
                 fill="#38BDF8"
-                animate={REDUCED ? {} : { y: [0, 4.5, 9, 0] }}
+                animate={REDUCED ? {} : { y: [0, 4.2, 8.4, 0] }}
                 transition={{ duration: 1.9, repeat: Infinity, ease: "easeInOut" }}
             />
+            <motion.circle
+                cx="36"
+                cy="42"
+                r="2.2"
+                fill="#F8DEC4"
+                animate={REDUCED ? {} : swiping ? { y: [4, -4, 4] } : { y: [0, -2, 0] }}
+                transition={{ duration: 1.1, repeat: Infinity }}
+            />
 
-            {/* Сердечки та зірочки */}
             <motion.path
                 d="M17 16 C17 13.6 20.3 13.6 20.3 16 C20.3 18.3 17 20.1 17 20.1 C17 20.1 13.7 18.3 13.7 16 C13.7 13.6 17 13.6 17 16 Z"
                 fill="#FB7185"
@@ -571,26 +568,26 @@ function ReviewsFullGuy({ suit, emotion, walking }) {
 function SecurityFullGirl({ suit, emotion, walking }) {
     return (
         <g>
-            <FullBodyLegs walking={walking} pantsColor="#1E1B4B" shoeColor="#4338CA" />
+            <ArticulatedLeg hipX={29.5} phase={0} walking={walking} pantsColor="#1E1B4B" shoeColor="#4338CA" />
+            <ArticulatedLeg hipX={34.5} phase={1} walking={walking} pantsColor="#1E1B4B" shoeColor="#4338CA" />
+
             <path d="M22.2 15.5 Q21 30 22.2 43.5 L41.8 43.5 Q43 30 41.8 15.5 Z" fill="url(#hairBerry)" />
-            <rect x="23" y="28" width="18" height="20" rx="6" fill={suit} />
+            <rect x="23" y="28" width="18" height="19.5" rx="6" fill={suit} />
             <circle cx="32" cy="17.5" r="9.5" fill="url(#skinAnime)" />
             <AnimeFace emotion={emotion} irisGradId="irisViolet" />
             <path d="M22.5 15.2 Q27.2 8.2 32.5 13.8 Q37 8.8 41.2 15.2 Z" fill="url(#hairBerry)" />
 
-            {/* Щит з текстурою */}
             <motion.path
                 d="M25.5 34 L38.5 34 L38.5 42.5 Q38.5 48.8 32 52 Q25.5 48.8 25.5 42.5 Z"
                 fill="#E0E7FF"
                 stroke="#4338CA"
                 strokeWidth="1.7"
-                animate={REDUCED ? {} : { scale: [1, 1.05, 1] }}
-                transition={{ duration: 2, repeat: Infinity }}
-                style={{ transformOrigin: "32px 43px" }}
+                animate={REDUCED ? {} : { rotate: [-4, 4, -4] }}
+                transition={{ duration: 1.8, repeat: Infinity }}
+                style={{ transformOrigin: "32px 42px" }}
             />
             <path d="M29.2 41.8 L31.3 43.9 L35 39.8" stroke="#16A34A" strokeWidth="1.9" fill="none" strokeLinecap="round" />
 
-            {/* Замки, що крутяться */}
             <motion.g
                 animate={REDUCED ? {} : { rotate: 360 }}
                 transition={{ duration: 6.5, repeat: Infinity, ease: "linear" }}
@@ -614,13 +611,14 @@ function SettingsFullGuy({ suit, action, emotion, walking }) {
 
     return (
         <g>
-            <FullBodyLegs walking={walking} pantsColor="#0F172A" shoeColor="#334155" />
-            <rect x="23" y="28" width="18" height="20" rx="5.5" fill={suit} />
+            <ArticulatedLeg hipX={29.5} phase={0} walking={walking} pantsColor="#0F172A" shoeColor="#334155" />
+            <ArticulatedLeg hipX={34.5} phase={1} walking={walking} pantsColor="#0F172A" shoeColor="#334155" />
+
+            <rect x="23" y="28" width="18" height="19.5" rx="5.5" fill={suit} />
             <circle cx="32" cy="17.5" r="9.5" fill="url(#skinAnime)" />
             <AnimeFace emotion={emotion} irisGradId="irisBlue" />
             <path d="M22.5 15.2 Q27.2 8.2 32.5 13.8 Q37 8.8 41.2 15.2 Z" fill="url(#hairDark)" />
 
-            {/* Гайковий ключ */}
             <motion.g
                 animate={REDUCED ? {} : { rotate: levering ? [-12, 12, -12] : [-28, 28, -28] }}
                 transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
@@ -630,7 +628,6 @@ function SettingsFullGuy({ suit, action, emotion, walking }) {
                 <circle cx="23.2" cy="32.3" r="3" fill="none" stroke="#F8FAFC" strokeWidth="1.8" />
             </motion.g>
 
-            {/* Важіль */}
             <rect x="39.5" y="40.5" width="11.5" height="7.5" rx="2" fill="#475569" />
             <line x1="41.5" y1="42.5" x2="49" y2="42.5" stroke="#94A3B8" strokeWidth="1" />
             <motion.g
@@ -647,7 +644,8 @@ function SettingsFullGuy({ suit, action, emotion, walking }) {
 
 export default function TileCharacter({ ckey, seed = 0, suit = "#0078D7" }) {
     const role = useMemo(() => resolveRole(ckey), [ckey]);
-    const actions = useMemo(() => ROLE_ACTIONS[role] || ROLE_ACTIONS.ai, [role]);
+    const styleCfg = useMemo(() => ROLE_STYLES[role] || ROLE_STYLES.ai, [role]);
+    const actions = styleCfg.actions;
     const [actionIdx, setActionIdx] = useState(seed % actions.length);
 
     useEffect(() => {
@@ -665,28 +663,27 @@ export default function TileCharacter({ ckey, seed = 0, suit = "#0078D7" }) {
 
     const current = actions[actionIdx] || actions[0];
     const walking = current.id === "walk";
+    const seated = styleCfg.mode === "sit-and-click";
 
     return (
         <motion.div
-            className="pointer-events-none absolute bottom-0 right-1 h-28 w-24"
+            className="pointer-events-none absolute bottom-0 right-1 h-20 w-16"
             initial={false}
             animate={
                 REDUCED
                     ? {}
-                    : walking
-                      ? { x: [0, -28, 0], y: [0, -2, 0] }
-                      : { x: 0, y: [0, -1.2, 0] }
+                    : walking && !seated
+                      ? { x: [0, -22, 0] }
+                      : { x: 0 }
             }
             transition={
-                walking
-                    ? {
-                          x: { duration: 3.4, repeat: Infinity, ease: "easeInOut" },
-                          y: { duration: 0.55, repeat: Infinity, ease: "easeInOut" },
-                      }
-                    : { duration: 2.2, repeat: Infinity, ease: "easeInOut" }
+                walking && !seated
+                    ? { x: { duration: 3.6, repeat: Infinity, ease: "easeInOut" } }
+                    : { duration: 0.4 }
             }
             data-testid={`tile-character-${ckey}`}
             data-role={role}
+            data-mode={styleCfg.mode}
             data-action={current.id}
             data-emotion={current.emotion}
             aria-hidden="true"
@@ -738,14 +735,13 @@ export default function TileCharacter({ ckey, seed = 0, suit = "#0078D7" }) {
                 </defs>
 
                 {role === "blog" && <BlogFullGirl suit={suit} action={current.id} emotion={current.emotion} walking={walking} />}
-                {role === "ai" && <AiFullGuy suit={suit} action={current.id} emotion={current.emotion} walking={walking} />}
+                {role === "ai" && <AiFullGuy suit={suit} action={current.id} emotion={current.emotion} />}
                 {role === "media" && <MediaFullGirl suit={suit} action={current.id} emotion={current.emotion} walking={walking} />}
                 {role === "requests" && <RequestsFullGuy suit={suit} action={current.id} emotion={current.emotion} walking={walking} />}
-                {role === "reviews" && <ReviewsFullGuy suit={suit} emotion={current.emotion} walking={walking} />}
-                {role === "security" && <SecurityFullGirl suit={suit} emotion={current.emotion} walking={walking} />}
+                {role === "reviews" && <ReviewsFullGuy suit={suit} action={current.id} emotion={current.emotion} walking={walking} />}
+                {role === "security" && <SecurityFullGirl suit={suit} action={current.id} emotion={current.emotion} walking={walking} />}
                 {role === "settings" && <SettingsFullGuy suit={suit} action={current.id} emotion={current.emotion} walking={walking} />}
 
-                {/* Легка текстурна сітка поверх сцени */}
                 <rect x="0" y="0" width="64" height="68" fill="url(#animeGrain)" pointerEvents="none" />
             </svg>
         </motion.div>
