@@ -1129,3 +1129,110 @@ async def _revert_full_edit(undo: dict) -> None:
             path.unlink(missing_ok=True)
         else:
             path.write_text(undo["content"], encoding="utf-8")
+
+
+# ---------------------------------------------------------------- Google Search Console
+
+import json
+from datetime import date, timedelta
+
+
+def _gsc_credentials():
+    raw = os.getenv("GOOGLE_SEARCH_CONSOLE_CREDENTIALS", "").strip()
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except Exception:
+        return None
+
+
+def gsc_site_url() -> str:
+    return os.getenv("GSC_SITE_URL", "https://www.elite-master.com.ua/")
+
+
+async def gsc_status_and_data(days: int = 28, row_limit: int = 25) -> dict:
+    """Повертає статус підключення GSC + базову аналітику за період."""
+    creds_info = _gsc_credentials()
+    site_url = gsc_site_url()
+
+    empty = {
+        "connected": False,
+        "error": None,
+        "site_url": site_url,
+        "period": {},
+        "totals": {},
+        "queries": [],
+        "pages": [],
+    }
+
+    if not creds_info:
+        empty["error"] = "GOOGLE_SEARCH_CONSOLE_CREDENTIALS не задані"
+        return empty
+
+    try:
+        from google.oauth2 import service_account
+        from googleapiclient.discovery import build
+    except ImportError:
+        empty["error"] = "Не встановлені пакети google-auth / google-api-python-client"
+        return empty
+
+    try:
+        scopes = ["https://www.googleapis.com/auth/webmasters.readonly"]
+        credentials = service_account.Credentials.from_service_account_info(
+            creds_info, scopes=scopes
+        )
+        service = build(
+            "searchconsole", "v1", credentials=credentials, cache_discovery=False
+        )
+
+        end = date.today() - timedelta(days=1)
+        start = end - timedelta(days=days - 1)
+
+        def run_query(dimensions=None):
+            body = {
+                "startDate": start.isoformat(),
+                "endDate": end.isoformat(),
+                "rowLimit": row_limit,
+                "dataState": "final",
+            }
+            if dimensions:
+                body["dimensions"] = dimensions
+            return service.searchanalytics().query(siteUrl=site_url, body=body).execute()
+
+        totals_raw = run_query()
+        row = (totals_raw.get("rows") or [{}])[0]
+        totals = {
+            "clicks": int(row.get("clicks", 0)),
+            "impressions": int(row.get("impressions", 0)),
+            "ctr": round(float(row.get("ctr", 0)) * 100, 2),
+            "position": round(float(row.get("position", 0)), 1),
+        }
+
+        queries_raw = run_query(["query"])
+        pages_raw = run_query(["page"])
+
+        def map_rows(raw, key_name):
+            out = []
+            for r in raw.get("rows") or []:
+                out.append({
+                    key_name: r["keys"][0],
+                    "clicks": int(r.get("clicks", 0)),
+                    "impressions": int(r.get("impressions", 0)),
+                    "ctr": round(float(r.get("ctr", 0)) * 100, 2),
+                    "position": round(float(r.get("position", 0)), 1),
+                })
+            return out
+
+        return {
+            "connected": True,
+            "error": None,
+            "site_url": site_url,
+            "period": {"start": start.isoformat(), "end": end.isoformat()},
+            "totals": totals,
+            "queries": map_rows(queries_raw, "query"),
+            "pages": map_rows(pages_raw, "page"),
+        }
+    except Exception as e:
+        empty["error"] = str(e)[:400]
+        return empty

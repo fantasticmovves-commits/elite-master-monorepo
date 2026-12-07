@@ -12,8 +12,7 @@ from database import db
 
 track_router = APIRouter(prefix="/api")
 
-# Nothing here is connected or paid for: these are the options shown to the owner.
-SEO_PROVIDERS = [
+SEO_PROVIDERS_BASE = [
     {
         "key": "gsc",
         "name": "Google Search Console",
@@ -21,7 +20,6 @@ SEO_PROVIDERS = [
         "gives": "Реальные позиции, показы и клики вашего сайта по каждому запросу и странице. Данные самого Google.",
         "limits": "Только ваш сайт: позиций конкурентов и обратных ссылок по API нет.",
         "needs": "Привязанный собственный домен, опубликованный сайт и доступ к вашему аккаунту Google.",
-        "status": "not_connected",
     },
     {
         "key": "dataforseo",
@@ -69,7 +67,11 @@ async def telegram_test():
     from telegram import send_telegram
 
     site = await db.settings.find_one({"_key": "site"}) or {}
-    result = await send_telegram(site["telegram_bot_token"], site["telegram_chat_id"], "<b>Elite Master AI агент</b>\n\nТестовое сообщение: уведомления агента в Telegram работают.")
+    result = await send_telegram(
+        site["telegram_bot_token"],
+        site["telegram_chat_id"],
+        "<b>Elite Master AI агент</b>\n\nТестовое сообщение: уведомления агента в Telegram работают.",
+    )
     if not result or not result.get("ok"):
         raise HTTPException(status_code=502, detail="Telegram не принял сообщение. Проверьте токен бота и chat ID")
     await log_event("telegram", "Отправлено тестовое сообщение в Telegram")
@@ -84,7 +86,23 @@ class KeywordReq(BaseModel):
 
 @agent_router.get("/seo-data")
 async def seo_data():
-    return {"providers": SEO_PROVIDERS, "connected": None, "keywords": await tools.keyword_coverage()}
+    gsc = await tools.gsc_status_and_data(days=28, row_limit=25)
+
+    providers = []
+    for p in SEO_PROVIDERS_BASE:
+        item = dict(p)
+        if item["key"] == "gsc":
+            item["status"] = "connected" if gsc.get("connected") else "not_connected"
+            if gsc.get("error"):
+                item["error"] = gsc["error"]
+        providers.append(item)
+
+    return {
+        "providers": providers,
+        "connected": "gsc" if gsc.get("connected") else None,
+        "gsc": gsc,
+        "keywords": await tools.keyword_coverage(),
+    }
 
 
 @agent_router.post("/keywords")
@@ -94,14 +112,22 @@ async def keyword_add(payload: KeywordReq):
         raise HTTPException(status_code=400, detail="Это ключевое слово уже в списке")
     if await db.agent_keywords.count_documents({"removed": {"$ne": True}}) >= 100:
         raise HTTPException(status_code=400, detail="В списке уже 100 ключевых слов")
-    await db.agent_keywords.insert_one({"id": str(uuid.uuid4()), "phrase": phrase, "created_at": tools.now_iso(), "removed": False})
+    await db.agent_keywords.insert_one({
+        "id": str(uuid.uuid4()),
+        "phrase": phrase,
+        "created_at": tools.now_iso(),
+        "removed": False,
+    })
     await log_event("keyword", f"Добавлено ключевое слово «{phrase}»")
     return {"ok": True}
 
 
 @agent_router.delete("/keywords/{keyword_id}")
 async def keyword_remove(keyword_id: str):
-    doc = await db.agent_keywords.find_one_and_update({"id": keyword_id, "removed": {"$ne": True}}, {"$set": {"removed": True}})
+    doc = await db.agent_keywords.find_one_and_update(
+        {"id": keyword_id, "removed": {"$ne": True}},
+        {"$set": {"removed": True}},
+    )
     if not doc:
         raise HTTPException(status_code=404, detail="Ключевое слово не найдено")
     await log_event("keyword", f"Ключевое слово «{doc['phrase']}» убрано из списка")
@@ -122,7 +148,14 @@ async def track_call(payload: CallClick, request: Request, background_tasks: Bac
     ua = request.headers.get("user-agent", "")
     if is_bot(ua) or not payload.path.startswith("/") or payload.path.startswith("/admin"):
         return {"ok": True}
-    background_tasks.add_task(tools.track_call_click, sid=payload.sid, path=payload.path, phone=payload.phone, ua=ua, lang=payload.lang or "")
+    background_tasks.add_task(
+        tools.track_call_click,
+        sid=payload.sid,
+        path=payload.path,
+        phone=payload.phone,
+        ua=ua,
+        lang=payload.lang or "",
+    )
     return {"ok": True}
 
 
