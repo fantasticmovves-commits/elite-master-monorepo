@@ -96,11 +96,29 @@ function StatCard({ label, value, hint }) {
     );
 }
 
-/** Bento span: home ширша, решта — компактні картки */
-function bentoSpan(page, index) {
-    if (page.slug === "home") return "sm:col-span-2 lg:col-span-2 lg:row-span-2";
-    if (page.inNav && page.published && index < 4) return "sm:col-span-1 lg:col-span-1";
-    return "sm:col-span-1";
+/** path сторінки у аналітиці */
+function pagePath(page) {
+    return page.slug === "home" ? "/" : `/${page.slug}`;
+}
+
+/**
+ * Розмір картки від відвідуваності (відносно max серед сторінок).
+ * 3 — топ, 2 — середня, 1 — низька/без даних.
+ */
+function trafficTier(views, maxViews) {
+    if (!maxViews || views <= 0) return 1;
+    const r = views / maxViews;
+    if (r >= 0.55) return 3;
+    if (r >= 0.2) return 2;
+    return 1;
+}
+
+function bentoSpan(tier, page) {
+    // топ-відвідувані — великі; середні — ширші; решта — компактні
+    if (tier >= 3) return "sm:col-span-2 lg:col-span-2 lg:row-span-2 min-h-[240px]";
+    if (tier >= 2) return "sm:col-span-2 lg:col-span-2 min-h-[160px]";
+    if (page.slug === "home" && tier >= 1) return "sm:col-span-2 lg:col-span-1";
+    return "sm:col-span-1 min-h-[140px]";
 }
 
 export default function PagesAdmin() {
@@ -113,6 +131,27 @@ export default function PagesAdmin() {
         queryKey: ["admin-pages"],
         queryFn: async () => (await api.get("/admin/pages")).data,
     });
+
+    const { data: analytics } = useQuery({
+        queryKey: ["analytics-overview"],
+        queryFn: async () => (await api.get("/admin/analytics/overview")).data,
+        staleTime: 60_000,
+        retry: false,
+    });
+
+    const viewsByPath = useMemo(() => {
+        const map = new Map();
+        for (const row of analytics?.top_pages || []) {
+            if (row?.path != null) map.set(row.path, row.count || 0);
+        }
+        return map;
+    }, [analytics]);
+
+    const maxViews = useMemo(() => {
+        let m = 0;
+        for (const v of viewsByPath.values()) if (v > m) m = v;
+        return m;
+    }, [viewsByPath]);
 
     const save = useMutation({
         mutationFn: (page) => api.put(`/admin/pages/${page.id}`, page),
@@ -151,14 +190,17 @@ export default function PagesAdmin() {
                 return title.includes(query);
             });
         }
-        // home first, then by order/title
+        // спочатку найвідвідуваніші
         list.sort((a, b) => {
+            const va = viewsByPath.get(pagePath(a)) || 0;
+            const vb = viewsByPath.get(pagePath(b)) || 0;
+            if (vb !== va) return vb - va;
             if (a.slug === "home") return -1;
             if (b.slug === "home") return 1;
             return (a.order ?? 0) - (b.order ?? 0) || String(pick(a.title)).localeCompare(String(pick(b.title)), "uk");
         });
         return list;
-    }, [pages, filter, q, pick]);
+    }, [pages, filter, q, pick, viewsByPath]);
 
     return (
         <div className="space-y-6" data-testid="admin-pages-page">
@@ -168,7 +210,7 @@ export default function PagesAdmin() {
                     <div className="admin-accent-bar mb-2.5" aria-hidden="true" />
                     <h1 className="font-serif text-3xl font-medium tracking-tight">Матеріали · Сторінки</h1>
                     <p className="mt-1 text-[13.5px] text-muted-foreground">
-                        Картки в bento-сітці: без довгого списку в один ряд
+                        Розмір карток залежить від відвідуваності (аналітика за ~30 днів)
                     </p>
                 </div>
                 <CreatePageDialog />
@@ -226,17 +268,16 @@ export default function PagesAdmin() {
                     className="grid auto-rows-[minmax(140px,auto)] grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                     data-testid="pages-bento-grid"
                 >
-                    {filtered.map((page, index) => {
+                    {filtered.map((page) => {
                         const slugTest = page.slug.replace(/\//g, "-");
-                        const path = page.slug === "home" ? "/" : `/${page.slug}`;
+                        const path = pagePath(page);
                         const isHome = page.slug === "home";
+                        const views = viewsByPath.get(path) || 0;
+                        const tier = trafficTier(views, maxViews);
                         return (
                             <article
                                 key={page.id}
-                                className={`admin-card group relative flex flex-col overflow-hidden p-4 transition-shadow hover:shadow-md sm:p-5 ${bentoSpan(
-                                    page,
-                                    index
-                                )} ${isHome ? "min-h-[220px]" : ""}`}
+                                className={`admin-card group relative flex flex-col overflow-hidden p-4 transition-shadow hover:shadow-md sm:p-5 ${bentoSpan(tier, page)}`}
                                 data-testid={`page-row-${slugTest}`}
                             >
                                 <div className="flex items-start justify-between gap-2">
@@ -258,11 +299,23 @@ export default function PagesAdmin() {
                                                 menu
                                             </span>
                                         ) : null}
+                                        <span
+                                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                                                tier >= 3
+                                                    ? "bg-violet-500/15 text-violet-700 dark:text-violet-300"
+                                                    : tier >= 2
+                                                      ? "bg-indigo-500/12 text-indigo-700 dark:text-indigo-300"
+                                                      : "bg-muted text-muted-foreground"
+                                            }`}
+                                            title="Перегляди за ~30 днів"
+                                        >
+                                            {views > 0 ? `${views} перегл.` : "немає даних"}
+                                        </span>
                                     </div>
                                 </div>
 
                                 <div className={`mt-3 min-w-0 flex-1 ${isHome ? "mt-4" : ""}`}>
-                                    <h2 className={`font-semibold leading-snug ${isHome ? "font-serif text-2xl" : "text-[15px]"}`}>
+                                    <h2 className={`font-semibold leading-snug ${tier >= 3 ? "font-serif text-2xl" : tier >= 2 ? "text-[17px]" : "text-[15px]"}`}>
                                         {pick(page.title) || page.slug}
                                     </h2>
                                     <p
@@ -271,10 +324,13 @@ export default function PagesAdmin() {
                                     >
                                         {path}
                                     </p>
-                                    {isHome ? (
+                                    {tier >= 3 ? (
                                         <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
-                                            Головна сторінка сайту. Тут зазвичай hero, послуги та форма заявки.
+                                            Найвідвідуваніша сторінка за останній місяць
+                                            {views ? ` · ${views} переглядів` : ""}.
                                         </p>
+                                    ) : tier >= 2 ? (
+                                        <p className="mt-2 text-[12.5px] text-muted-foreground">Середня відвідуваність · {views} перегл.</p>
                                     ) : null}
                                 </div>
 
