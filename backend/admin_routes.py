@@ -488,6 +488,3 @@ async def settings_tile_order(payload: TileOrderModel):
     order = [k for k in payload.order if k in VALID_TILE_KEYS]
     await db.settings.update_one({"_key": "site"}, {"$set": {"admin_tile_order": order}}, upsert=True)
     return {"ok": True, "admin_tile_order": order}
-```[cite: 11]
-
-Після деплою бекенду просто ще раз збережи `Custom JS` в адмінці і перевір сторінку — номери мають почати зберігатися й відображатися[cite: 8, 11].
