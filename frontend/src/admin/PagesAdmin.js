@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, FileText, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -26,6 +26,7 @@ function CreatePageDialog() {
         onSuccess: () => {
             qc.invalidateQueries({ queryKey: ["admin-pages"] });
             setOpen(false);
+            setForm({ slug: "", titleUa: "", titleRu: "" });
             toast.success("Сторінку створено");
         },
         onError: (e) => toast.error(apiErrorText(e)),
@@ -52,17 +53,24 @@ function CreatePageDialog() {
                         <Input
                             value={form.slug}
                             onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                            placeholder="remont-pylesosiv"
                             data-testid="create-page-slug-input"
                         />
                     </div>
                     <div className="space-y-1.5">
                         <Label>Заголовок (UA)</Label>
-                        <Input value={form.titleUa} onChange={(e) => setForm({ ...form, titleUa: e.target.value })} data-testid="create-page-title-ua-input" />
+                        <Input
+                            value={form.titleUa}
+                            onChange={(e) => setForm({ ...form, titleUa: e.target.value })}
+                            data-testid="create-page-title-ua-input"
+                        />
                     </div>
                     <div className="space-y-1.5">
                         <Label>Заголовок (RU)</Label>
-                        <Input value={form.titleRu} onChange={(e) => setForm({ ...form, titleRu: e.target.value })} data-testid="create-page-title-ru-input" />
+                        <Input
+                            value={form.titleRu}
+                            onChange={(e) => setForm({ ...form, titleRu: e.target.value })}
+                            data-testid="create-page-title-ru-input"
+                        />
                     </div>
                     <button
                         onClick={() => create.mutate()}
@@ -78,10 +86,30 @@ function CreatePageDialog() {
     );
 }
 
+function StatCard({ label, value, hint }) {
+    return (
+        <div className="admin-card flex flex-col justify-between p-4 sm:p-5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
+            <p className="mt-2 font-serif text-3xl font-medium tracking-tight">{value}</p>
+            {hint ? <p className="mt-1 text-[12.5px] text-muted-foreground">{hint}</p> : null}
+        </div>
+    );
+}
+
+/** Bento span: home ширша, решта — компактні картки */
+function bentoSpan(page, index) {
+    if (page.slug === "home") return "sm:col-span-2 lg:col-span-2 lg:row-span-2";
+    if (page.inNav && page.published && index < 4) return "sm:col-span-1 lg:col-span-1";
+    return "sm:col-span-1";
+}
+
 export default function PagesAdmin() {
     const qc = useQueryClient();
     const { pick } = useLang();
-    const { data: pages = [] } = useQuery({
+    const [q, setQ] = useState("");
+    const [filter, setFilter] = useState("all"); // all | published | draft | nav
+
+    const { data: pages = [], isLoading } = useQuery({
         queryKey: ["admin-pages"],
         queryFn: async () => (await api.get("/admin/pages")).data,
     });
@@ -103,57 +131,211 @@ export default function PagesAdmin() {
 
     const toggle = (page, key) => save.mutate({ ...page, [key]: !page[key] });
 
+    const stats = useMemo(() => {
+        const total = pages.length;
+        const published = pages.filter((p) => p.published).length;
+        const nav = pages.filter((p) => p.inNav).length;
+        const draft = total - published;
+        return { total, published, nav, draft };
+    }, [pages]);
+
+    const filtered = useMemo(() => {
+        let list = [...pages];
+        if (filter === "published") list = list.filter((p) => p.published);
+        if (filter === "draft") list = list.filter((p) => !p.published);
+        if (filter === "nav") list = list.filter((p) => p.inNav);
+        const query = q.trim().toLowerCase();
+        if (query) {
+            list = list.filter((p) => {
+                const title = `${pick(p.title)} ${p.slug}`.toLowerCase();
+                return title.includes(query);
+            });
+        }
+        // home first, then by order/title
+        list.sort((a, b) => {
+            if (a.slug === "home") return -1;
+            if (b.slug === "home") return 1;
+            return (a.order ?? 0) - (b.order ?? 0) || String(pick(a.title)).localeCompare(String(pick(b.title)), "uk");
+        });
+        return list;
+    }, [pages, filter, q, pick]);
+
     return (
-        <div data-testid="admin-pages-page">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-6" data-testid="admin-pages-page">
+            {/* Header / toolbar — як у CMS */}
+            <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <div className="admin-accent-bar mb-2.5" aria-hidden="true" />
-                    <h1 className="font-serif text-3xl font-medium tracking-tight">Сторінки сайту</h1>
-                    <p className="mt-1 text-[13.5px] text-muted-foreground">Блоки, тексти, SEO та видимість у меню</p>
+                    <h1 className="font-serif text-3xl font-medium tracking-tight">Матеріали · Сторінки</h1>
+                    <p className="mt-1 text-[13.5px] text-muted-foreground">
+                        Картки в bento-сітці: без довгого списку в один ряд
+                    </p>
                 </div>
                 <CreatePageDialog />
             </div>
 
-            <div className="mt-6 overflow-hidden admin-card" data-testid="pages-table">
-                {pages.map((page) => (
-                    <div
-                        key={page.id}
-                        className="flex flex-wrap items-center gap-4 border-b border-border/60 px-5 py-4 last:border-0"
-                        data-testid={`page-row-${page.slug.replace(/\//g, "-")}`}
+            {/* Stats row */}
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatCard label="Усього" value={stats.total} hint="усі матеріали" />
+                <StatCard label="Опубліковано" value={stats.published} hint="видимі на сайті" />
+                <StatCard label="Чернетки" value={stats.draft} hint="ще не опубліковані" />
+                <StatCard label="У меню" value={stats.nav} hint="показуються в навігації" />
+            </div>
+
+            {/* Filters */}
+            <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                        value={q}
+                        onChange={(e) => setQ(e.target.value)}
+                        placeholder="Пошук за назвою або slug…"
+                        className="w-full rounded-full border border-border bg-background py-2 pl-9 pr-4 text-[13.5px] outline-none ring-accent focus:ring-2"
+                        data-testid="pages-search-input"
+                    />
+                </div>
+                {[
+                    { id: "all", label: "Усі" },
+                    { id: "published", label: "Опубліковані" },
+                    { id: "draft", label: "Чернетки" },
+                    { id: "nav", label: "У меню" },
+                ].map((f) => (
+                    <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setFilter(f.id)}
+                        className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
+                            filter === f.id
+                                ? "bg-accent text-white"
+                                : "border border-border text-muted-foreground hover:border-accent/40 hover:text-foreground"
+                        }`}
+                        data-testid={`pages-filter-${f.id}`}
                     >
-                        <div className="min-w-0 flex-1 basis-full sm:basis-auto">
-                            <p className="text-[15px] font-semibold leading-snug">{pick(page.title)}</p>
-                            <p className="mt-0.5 truncate text-[13px] text-muted-foreground" data-testid={`page-slug-${page.slug.replace(/\//g, "-")}`}>
-                                /{page.slug === "home" ? "" : page.slug}
-                            </p>
-                        </div>
-                        <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
-                            <Switch checked={page.inNav} onCheckedChange={() => toggle(page, "inNav")} data-testid={`page-innav-switch-${page.slug.replace(/\//g, "-")}`} />
-                            в меню
-                        </label>
-                        <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
-                            <Switch checked={page.published} onCheckedChange={() => toggle(page, "published")} data-testid={`page-published-switch-${page.slug.replace(/\//g, "-")}`} />
-                            опубліковано
-                        </label>
-                        <Link
-                            to={`/admin/pages/${page.id}`}
-                            className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-[13px] font-semibold transition-colors hover:border-accent hover:text-accent"
-                            data-testid={`page-edit-button-${page.slug.replace(/\//g, "-")}`}
-                        >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            Редагувати
-                        </Link>
-                        <button
-                            onClick={() => remove.mutate(page.id)}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-red-300 hover:text-red-500"
-                            aria-label="Видалити сторінку"
-                            data-testid={`page-delete-button-${page.slug.replace(/\//g, "-")}`}
-                        >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                    </div>
+                        {f.label}
+                    </button>
                 ))}
             </div>
+
+            {/* Bento grid of pages */}
+            {isLoading ? (
+                <div className="admin-card p-10 text-center text-[14px] text-muted-foreground">Завантаження…</div>
+            ) : filtered.length === 0 ? (
+                <div className="admin-card p-10 text-center text-[14px] text-muted-foreground">Нічого не знайдено</div>
+            ) : (
+                <div
+                    className="grid auto-rows-[minmax(140px,auto)] grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                    data-testid="pages-bento-grid"
+                >
+                    {filtered.map((page, index) => {
+                        const slugTest = page.slug.replace(/\//g, "-");
+                        const path = page.slug === "home" ? "/" : `/${page.slug}`;
+                        const isHome = page.slug === "home";
+                        return (
+                            <article
+                                key={page.id}
+                                className={`admin-card group relative flex flex-col overflow-hidden p-4 transition-shadow hover:shadow-md sm:p-5 ${bentoSpan(
+                                    page,
+                                    index
+                                )} ${isHome ? "min-h-[220px]" : ""}`}
+                                data-testid={`page-row-${slugTest}`}
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                                        <FileText className="h-4 w-4" aria-hidden="true" />
+                                    </div>
+                                    <div className="flex flex-wrap gap-1">
+                                        <span
+                                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                                                page.published
+                                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                                    : "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                                            }`}
+                                        >
+                                            {page.published ? "live" : "draft"}
+                                        </span>
+                                        {page.inNav ? (
+                                            <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-400">
+                                                menu
+                                            </span>
+                                        ) : null}
+                                    </div>
+                                </div>
+
+                                <div className={`mt-3 min-w-0 flex-1 ${isHome ? "mt-4" : ""}`}>
+                                    <h2 className={`font-semibold leading-snug ${isHome ? "font-serif text-2xl" : "text-[15px]"}`}>
+                                        {pick(page.title) || page.slug}
+                                    </h2>
+                                    <p
+                                        className="mt-1 truncate text-[12.5px] text-muted-foreground"
+                                        data-testid={`page-slug-${slugTest}`}
+                                    >
+                                        {path}
+                                    </p>
+                                    {isHome ? (
+                                        <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
+                                            Головна сторінка сайту. Тут зазвичай hero, послуги та форма заявки.
+                                        </p>
+                                    ) : null}
+                                </div>
+
+                                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/50 pt-3">
+                                    <label className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                                        <Switch
+                                            checked={!!page.inNav}
+                                            onCheckedChange={() => toggle(page, "inNav")}
+                                            data-testid={`page-innav-switch-${slugTest}`}
+                                        />
+                                        в меню
+                                    </label>
+                                    <label className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                                        <Switch
+                                            checked={!!page.published}
+                                            onCheckedChange={() => toggle(page, "published")}
+                                            data-testid={`page-published-switch-${slugTest}`}
+                                        />
+                                        опубл.
+                                    </label>
+                                </div>
+
+                                <div className="mt-3 flex flex-wrap items-center gap-2">
+                                    <Link
+                                        to={`/admin/pages/${page.id}`}
+                                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-foreground px-3 py-2 text-[12.5px] font-semibold text-background transition-opacity hover:opacity-90 sm:flex-none"
+                                        data-testid={`page-edit-button-${slugTest}`}
+                                    >
+                                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                        Редагувати
+                                    </Link>
+                                    <a
+                                        href={path}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-accent hover:text-accent"
+                                        title="Відкрити на сайті"
+                                    >
+                                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </a>
+                                    {!isHome ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (window.confirm(`Видалити «${pick(page.title) || page.slug}»?`)) {
+                                                    remove.mutate(page.id);
+                                                }
+                                            }}
+                                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-red-300 hover:text-red-500"
+                                            aria-label="Видалити сторінку"
+                                            data-testid={`page-delete-button-${slugTest}`}
+                                        >
+                                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                        </button>
+                                    ) : null}
+                                </div>
+                            </article>
+                        );
+                    })}
+                </div>
+            )}
         </div>
     );
 }
