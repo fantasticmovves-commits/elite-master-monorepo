@@ -143,6 +143,7 @@ function MagneticEditButton({ to, testId }) {
                 <span className="pointer-events-none absolute -left-1/3 top-0 h-full w-1/3 skew-x-[-20deg] bg-white/30 opacity-0 transition-all duration-700 group-hover:left-[120%] group-hover:opacity-100" />
                 <Pencil className="relative h-3.5 w-3.5" aria-hidden="true" />
                 <span className="relative">Редагувати</span>
+                <span className="relative text-[14px] leading-none opacity-90">↗</span>
             </Link>
         </div>
     );
@@ -175,13 +176,24 @@ function trafficTier(views, maxViews) {
     return 1;
 }
 
-function bentoSpan(tier, page) {
-    // топ-відвідувані — великі; середні — ширші; решта — компактні
-    if (tier >= 3) return "sm:col-span-2 lg:col-span-2 lg:row-span-2 min-h-[240px]";
-    if (tier >= 2) return "sm:col-span-2 lg:col-span-2 min-h-[160px]";
-    if (page.slug === "home" && tier >= 1) return "sm:col-span-2 lg:col-span-1";
-    return "sm:col-span-1 min-h-[140px]";
+function bentoSpan(tier, page, index) {
+    // хаотичний bento як на референсі цін/послуг
+    if (tier >= 3) return "sm:col-span-2 lg:col-span-2 lg:row-span-2 min-h-[260px]";
+    if (tier >= 2) return index % 3 === 0 ? "sm:col-span-2 lg:col-span-2 min-h-[180px]" : "sm:col-span-1 lg:col-span-1 min-h-[180px]";
+    if (page.slug === "home") return "sm:col-span-2 lg:col-span-2 min-h-[200px]";
+    // чергування для «живої» сітки
+    if (index % 5 === 1) return "sm:col-span-2 lg:col-span-1 min-h-[160px]";
+    return "sm:col-span-1 min-h-[150px]";
 }
+
+const CARD_ACCENTS = [
+    "from-sky-400/20 via-blue-500/10 to-transparent",
+    "from-violet-400/20 via-fuchsia-500/10 to-transparent",
+    "from-emerald-400/20 via-teal-500/10 to-transparent",
+    "from-amber-400/20 via-orange-500/10 to-transparent",
+    "from-rose-400/20 via-pink-500/10 to-transparent",
+    "from-indigo-400/20 via-blue-600/10 to-transparent",
+];
 
 export default function PagesAdmin() {
     const qc = useQueryClient();
@@ -327,111 +339,103 @@ export default function PagesAdmin() {
                 <div className="admin-card p-10 text-center text-[14px] text-muted-foreground">Нічого не знайдено</div>
             ) : (
                 <div
-                    className="grid auto-rows-[minmax(140px,auto)] grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                    className="grid auto-rows-[minmax(150px,auto)] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                     data-testid="pages-bento-grid"
                 >
-                    {filtered.map((page) => {
+                    {filtered.map((page, index) => {
                         const slugTest = page.slug.replace(/\//g, "-");
                         const path = pagePath(page);
                         const isHome = page.slug === "home";
                         const views = viewsByPath.get(path) || 0;
                         const tier = trafficTier(views, maxViews);
+                        const accent = CARD_ACCENTS[index % CARD_ACCENTS.length];
                         return (
                             <article
                                 key={page.id}
-                                className={`admin-card group relative flex flex-col overflow-hidden p-4 transition-shadow hover:shadow-md sm:p-5 ${bentoSpan(tier, page)}`}
+                                className={`group relative flex flex-col overflow-hidden rounded-[22px] border border-white/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_50px_rgba(15,23,42,0.10)] dark:border-white/10 dark:bg-white/[0.04] ${bentoSpan(tier, page, index)}`}
                                 data-testid={`page-row-${slugTest}`}
                             >
-                                <div className="flex items-start justify-between gap-2">
-                                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                                <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${accent}`} aria-hidden="true" />
+                                <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-white/40 blur-2xl dark:bg-white/5" aria-hidden="true" />
+
+                                <div className="relative flex items-start justify-between gap-3">
+                                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-500/25">
                                         <FileText className="h-4 w-4" aria-hidden="true" />
                                     </div>
-                                    <div className="flex flex-wrap gap-1">
+                                    <div className="flex flex-wrap justify-end gap-1.5">
                                         <span
-                                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                                            className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] ${
                                                 page.published
-                                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                                                    : "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                                                    ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30"
+                                                    : "bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-white/10 dark:text-slate-200 dark:ring-white/10"
                                             }`}
                                         >
                                             {page.published ? "live" : "draft"}
                                         </span>
                                         {page.inNav ? (
-                                            <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-400">
+                                            <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-sky-700 ring-1 ring-sky-100 dark:bg-white/10 dark:text-sky-300 dark:ring-white/10">
                                                 menu
                                             </span>
                                         ) : null}
-                                        <span
-                                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                                                tier >= 3
-                                                    ? "bg-violet-500/15 text-violet-700 dark:text-violet-300"
-                                                    : tier >= 2
-                                                      ? "bg-indigo-500/12 text-indigo-700 dark:text-indigo-300"
-                                                      : "bg-muted text-muted-foreground"
-                                            }`}
-                                            title="Перегляди за ~30 днів"
-                                        >
-                                            {views > 0 ? `${views} перегл.` : "немає даних"}
-                                        </span>
+                                        {tier >= 2 ? (
+                                            <span className="rounded-full bg-violet-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white shadow-sm shadow-violet-600/30">
+                                                топ
+                                            </span>
+                                        ) : null}
                                     </div>
                                 </div>
 
-                                <div className={`mt-3 min-w-0 flex-1 ${isHome ? "mt-4" : ""}`}>
-                                    <h2 className={`font-semibold leading-snug ${tier >= 3 ? "font-serif text-2xl" : tier >= 2 ? "text-[17px]" : "text-[15px]"}`}>
+                                <div className="relative mt-4 min-w-0 flex-1">
+                                    <h2
+                                        className={`font-semibold tracking-tight text-slate-800 dark:text-slate-50 ${
+                                            tier >= 3 ? "font-serif text-[1.55rem] leading-snug" : tier >= 2 ? "text-[1.15rem] leading-snug" : "text-[1.02rem] leading-snug"
+                                        }`}
+                                    >
                                         {pick(page.title) || page.slug}
                                     </h2>
-                                    <p
-                                        className="mt-1 truncate text-[12.5px] text-muted-foreground"
-                                        data-testid={`page-slug-${slugTest}`}
-                                    >
+                                    <p className="mt-2 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400" data-testid={`page-slug-${slugTest}`}>
                                         {path}
+                                        {views > 0 ? ` · ${views} перегл./міс` : " · немає даних відвідуваності"}
                                     </p>
-                                    {tier >= 3 ? (
-                                        <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
-                                            Найвідвідуваніша сторінка за останній місяць
-                                            {views ? ` · ${views} переглядів` : ""}.
-                                        </p>
-                                    ) : tier >= 2 ? (
-                                        <p className="mt-2 text-[12.5px] text-muted-foreground">Середня відвідуваність · {views} перегл.</p>
-                                    ) : null}
                                 </div>
 
-                                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/50 pt-3">
-                                    <label className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
-                                        <Switch
-                                            checked={!!page.inNav}
-                                            onCheckedChange={() => toggle(page, "inNav")}
-                                            data-testid={`page-innav-switch-${slugTest}`}
-                                        />
-                                        в меню
-                                    </label>
-                                    <label className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
-                                        <Switch
-                                            checked={!!page.published}
-                                            onCheckedChange={() => toggle(page, "published")}
-                                            data-testid={`page-published-switch-${slugTest}`}
-                                        />
-                                        опубл.
-                                    </label>
+                                <div className="relative mt-5">
+                                    <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+                                        <span className="h-px flex-1 border-t border-dashed border-slate-200 dark:border-white/15" />
+                                        <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+                                    </div>
+                                    <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+                                        <div>
+                                            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">статус</p>
+                                            <p className="mt-0.5 font-serif text-[1.35rem] font-medium text-sky-600 dark:text-sky-400">
+                                                {page.published ? "Опубліковано" : "Чернетка"}
+                                            </p>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <label className="flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1 text-[11px] text-slate-500 ring-1 ring-slate-100 dark:bg-white/5 dark:ring-white/10">
+                                                <Switch checked={!!page.inNav} onCheckedChange={() => toggle(page, "inNav")} data-testid={`page-innav-switch-${slugTest}`} />
+                                                меню
+                                            </label>
+                                            <label className="flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1 text-[11px] text-slate-500 ring-1 ring-slate-100 dark:bg-white/5 dark:ring-white/10">
+                                                <Switch checked={!!page.published} onCheckedChange={() => toggle(page, "published")} data-testid={`page-published-switch-${slugTest}`} />
+                                                live
+                                            </label>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <div className="mt-3 flex flex-wrap items-center gap-2">
-                                    <Link
-                                        to={`/admin/pages/${page.id}`}
-                                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-foreground px-3 py-2 text-[12.5px] font-semibold text-background transition-opacity hover:opacity-90 sm:flex-none"
-                                        data-testid={`page-edit-button-${slugTest}`}
-                                    >
-                                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                                        Редагувати
-                                    </Link>
+                                <div className="relative mt-4 flex flex-wrap items-center gap-2">
+                                    <MagneticEditButton to={`/admin/pages/${page.id}`} testId={`page-edit-button-${slugTest}`} />
                                     <a
                                         href={path}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-accent hover:text-accent"
+                                        className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white px-3.5 py-2 text-[12px] font-semibold text-sky-700 shadow-sm transition-all hover:border-sky-400 hover:bg-sky-50 dark:border-white/15 dark:bg-white/5 dark:text-sky-300"
                                         title="Відкрити на сайті"
                                     >
                                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                        Відкрити
                                     </a>
                                     {!isHome ? (
                                         <button
@@ -441,7 +445,7 @@ export default function PagesAdmin() {
                                                     remove.mutate(page.id);
                                                 }
                                             }}
-                                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-red-300 hover:text-red-500"
+                                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-rose-100 bg-white text-rose-400 shadow-sm transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-white/10 dark:bg-white/5"
                                             aria-label="Видалити сторінку"
                                             data-testid={`page-delete-button-${slugTest}`}
                                         >
@@ -451,6 +455,7 @@ export default function PagesAdmin() {
                                 </div>
                             </article>
                         );
+                    })}
                     })}
                 </div>
             )}
