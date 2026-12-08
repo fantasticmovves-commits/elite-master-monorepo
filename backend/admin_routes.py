@@ -160,6 +160,25 @@ async def admin_update_settings(settings: SettingsModel):
     return {"ok": True}
 
 
+class MenusConfigModel(BaseModel):
+    custom_menus: List[dict] = Field(default_factory=list)
+
+
+@admin_router.put("/menus")
+async def admin_update_menus(payload: MenusConfigModel):
+    """Окреме збереження конструктора меню — не зачіпає інші налаштування."""
+    menus = payload.custom_menus or []
+    # легка санітизація розміру
+    if len(menus) > 20:
+        raise HTTPException(status_code=400, detail="Забагато меню (макс. 20)")
+    await db.settings.update_one(
+        {"_key": "site"},
+        {"$set": {"custom_menus": menus, "updated_at": _now()}},
+        upsert=True,
+    )
+    return {"ok": True, "custom_menus": menus}
+
+
 # ---------- Leads ----------
 
 @admin_router.get("/leads")
@@ -476,7 +495,7 @@ async def analytics_visitor_detail(sid: str):
     return doc
 
 
-VALID_TILE_KEYS = {"leads", "analytics", "pages", "blog", "media", "security", "settings", "agent"}
+VALID_TILE_KEYS = {"leads", "analytics", "pages", "menus", "blog", "media", "security", "settings", "agent"}
 
 
 class TileOrderModel(BaseModel):
