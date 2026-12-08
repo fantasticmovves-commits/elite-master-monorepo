@@ -138,6 +138,8 @@ class SettingsModel(BaseModel):
     theme_mode: str = "summer"
     admin_bg: str = "light"
     admin_nav_glass: bool = False
+    admin_nav_style: str = "classic"
+    admin_nav_bento: bool = False
     address: Dict[str, str] = Field(default_factory=dict)
     hours: Dict[str, str] = Field(default_factory=dict)
     viber: str = ""
