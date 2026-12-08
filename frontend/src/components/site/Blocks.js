@@ -7,12 +7,20 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { AnimatePresence, motion, useScroll, useTransform } from "framer-motion";
 import {
+    Activity,
+    AirVent,
     ArrowRight,
     ArrowUpRight,
     Check,
+    CheckCircle2,
     Clock,
+    CloudSnow,
     Cpu,
+    Disc,
     Droplets,
+    Fan,
+    Filter,
+    Flame,
     Gauge,
     Mail,
     MapPin,
@@ -22,9 +30,12 @@ import {
     Snowflake,
     Sparkles,
     Star,
+    ThermometerSnowflake,
     WashingMachine,
+    Waves,
     Wind,
     Wrench,
+    Zap,
 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import Reveal, { EASE, SectionHead } from "@/components/site/Reveal";
@@ -222,15 +233,152 @@ function ServicesBlock({ b }) {
 
 const ICON_MAP = {
     snowflake: Snowflake,
+    thermometer: ThermometerSnowflake,
     droplets: Droplets,
-    cpu: Cpu,
     gauge: Gauge,
+    fan: Fan,
+    cpu: Cpu,
     washing: WashingMachine,
+    disc: Disc,
+    waves: Waves,
+    flame: Flame,
+    activity: Activity,
     dishwasher: Sparkles,
+    sparkles: Sparkles,
+    filter: Filter,
     wind: Wind,
+    airvent: AirVent,
+    cloudSnow: CloudSnow,
     wrench: Wrench,
     shield: ShieldCheck,
+    zap: Zap,
+    clock: Clock,
+    checkCircle: CheckCircle2,
 };
+
+function getSpectacularIconMotion(iconId) {
+    switch (iconId) {
+        case "snowflake":
+            return {
+                rotate: [0, 180, 360],
+                scale: [1, 1.14, 1],
+                transition: { duration: 7, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "thermometer":
+            return {
+                y: [0, -3, 1, 0],
+                scale: [1, 1.16, 0.96, 1],
+                transition: { duration: 2.2, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "droplets":
+            return {
+                y: [-2, 4, -2],
+                scale: [0.95, 1.15, 0.95],
+                transition: { duration: 1.9, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "gauge":
+            return {
+                rotate: [-18, 22, -12, 18, -18],
+                scale: [1, 1.08, 1],
+                transition: { duration: 2.6, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "fan":
+        case "disc":
+            return {
+                rotate: [0, 360],
+                transition: { duration: 2.1, repeat: Infinity, ease: "linear" },
+            };
+        case "cpu":
+            return {
+                scale: [1, 1.13, 1],
+                boxShadow: [
+                    "0 0 0 0 rgba(10,68,202,0.0)",
+                    "0 0 0 7px rgba(10,68,202,0.16)",
+                    "0 0 0 0 rgba(10,68,202,0.0)",
+                ],
+                transition: { duration: 2.4, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "washing":
+            return {
+                rotate: [-14, 14, -8, 12, -14],
+                y: [0, -2, 1, -1, 0],
+                transition: { duration: 1.8, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "waves":
+            return {
+                x: [-3, 3, -3],
+                y: [0, -2.5, 0],
+                transition: { duration: 2.1, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "flame":
+            return {
+                scale: [1, 1.18, 0.96, 1.14, 1],
+                y: [0, -2.5, 0, -1.5, 0],
+                transition: { duration: 1.7, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "activity":
+            return {
+                scaleX: [1, 1.16, 0.92, 1.1, 1],
+                scaleY: [1, 0.9, 1.14, 0.95, 1],
+                transition: { duration: 1.4, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "dishwasher":
+        case "sparkles":
+            return {
+                rotate: [0, 15, -15, 0],
+                scale: [1, 1.2, 0.95, 1.15, 1],
+                transition: { duration: 2.3, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "filter":
+            return {
+                y: [0, 2.5, -2.5, 0],
+                rotate: [0, -8, 8, 0],
+                transition: { duration: 2.6, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "wind":
+        case "airvent":
+            return {
+                x: [-2, 4, -2],
+                scale: [1, 1.1, 1],
+                transition: { duration: 2.0, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "cloudSnow":
+            return {
+                y: [-2, 2.5, -2],
+                scale: [1, 1.1, 1],
+                transition: { duration: 2.7, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "wrench":
+            return {
+                rotate: [0, -22, 18, -10, 0],
+                scale: [1, 1.12, 1],
+                transition: { duration: 2.5, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "shield":
+            return {
+                scale: [1, 1.12, 1],
+                y: [0, -2, 0],
+                transition: { duration: 2.5, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "zap":
+            return {
+                scale: [1, 1.24, 0.92, 1.18, 1],
+                rotate: [0, -8, 8, 0],
+                transition: { duration: 1.35, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "clock":
+            return {
+                rotate: [0, 360],
+                transition: { duration: 9, repeat: Infinity, ease: "linear" },
+            };
+        case "checkCircle":
+        default:
+            return {
+                scale: [1, 1.12, 1],
+                transition: { duration: 2.4, repeat: Infinity, ease: "easeInOut" },
+            };
+    }
+}
 
 function hexToRgbTuple(hex, fallback = "10, 68, 202") {
     if (!hex || typeof hex !== "string") return fallback;
@@ -244,17 +392,8 @@ function hexToRgbTuple(hex, fallback = "10, 68, 202") {
 
 function AnimatedRepairIcon({ iconId, mode, accentColor }) {
     const IconComp = ICON_MAP[iconId] || Snowflake;
-    const anim =
-        iconId === "snowflake"
-            ? { rotate: [0, 360], transition: { duration: 14, repeat: Infinity, ease: "linear" } }
-            : iconId === "droplets"
-            ? { y: [0, -4, 0], scale: [1, 1.08, 1], transition: { duration: 2.3, repeat: Infinity, ease: "easeInOut" } }
-            : iconId === "wind"
-            ? { x: [0, 3, -2, 0], transition: { duration: 2.6, repeat: Infinity, ease: "easeInOut" } }
-            : iconId === "wrench"
-            ? { rotate: [0, -16, 12, 0], transition: { duration: 3.2, repeat: Infinity, ease: "easeInOut" } }
-            : { scale: [1, 1.09, 1], transition: { duration: 2.8, repeat: Infinity, ease: "easeInOut" } };
-
+    const anim = getSpectacularIconMotion(iconId);
+    const rgb = hexToRgbTuple(accentColor);
     const isNordic = mode === "nordic";
     const isBentoHero = mode === "bento";
 
@@ -266,10 +405,10 @@ function AnimatedRepairIcon({ iconId, mode, accentColor }) {
                     ? { backgroundColor: accentColor, color: "#FFFFFF" }
                     : isNordic
                     ? { backgroundColor: "#F1F5F9", color: accentColor, borderColor: "#E2E8F0" }
-                    : { color: accentColor }
+                    : { color: accentColor, boxShadow: `0 8px 22px rgba(${rgb}, 0.16)` }
             }
-            className={`inline-flex h-12 w-12 shrink-0 items-center justify-center transition-transform duration-300 group-hover:scale-110 ${
-                isNordic ? "rounded-xl border" : "rounded-2xl border border-white/75 bg-white/80 shadow-xs"
+            className={`relative inline-flex h-12 w-12 shrink-0 items-center justify-center transition-transform duration-300 group-hover:scale-110 ${
+                isNordic ? "rounded-xl border" : "rounded-2xl border border-white/80 bg-white/85"
             }`}
             aria-hidden="true"
         >
@@ -308,12 +447,32 @@ function resolveCardMode(blockStyle, itemCardStyle, index) {
     return blockStyle || "bento";
 }
 
+function buildCustomShadow(item, mode, accentColor, defaultRgb) {
+    const style = item.shadowStyle && item.shadowStyle !== "auto" ? item.shadowStyle : mode === "nordic" ? "soft" : "colored";
+    if (style === "flat") return "none";
+
+    const shadowRgb = item.shadowColor ? hexToRgbTuple(item.shadowColor, defaultRgb) : style === "soft" ? "15, 23, 42" : defaultRgb;
+    const alpha = Math.min(Math.max((Number(item.shadowOpacity ?? 12)) / 100, 0), 0.65);
+    const blur = Number(item.shadowBlur ?? 32);
+    const x = Number(item.shadowOffsetX ?? 0);
+    const y = Number(item.shadowOffsetY ?? 14);
+
+    if (style === "glow") {
+        return `0 0 ${Math.max(blur, 24)}px rgba(${shadowRgb}, ${Math.min(alpha + 0.12, 0.7)})`;
+    }
+    if (style === "elevated") {
+        return `${x}px ${Math.max(y + 6, 16)}px ${Math.max(blur + 12, 40)}px rgba(${shadowRgb}, ${Math.min(alpha + 0.06, 0.7)}), 0 4px 12px rgba(15, 23, 42, 0.06)`;
+    }
+    return `${x}px ${y}px ${blur}px rgba(${shadowRgb}, ${alpha})`;
+}
+
 function BentoGlassCard({
     item,
     index,
     total,
     blockStyle,
     tileSize,
+    blockTileScale,
     glassOpacity,
     matteLevel,
     blurPx,
@@ -338,18 +497,36 @@ function BentoGlassCard({
     const matteWhiteMix = Math.min(Math.max(Number(matteLevel) / 100, 0), 1);
     const blurValue = Number(blurPx) || 0;
 
+    const combinedScale = ((Number(blockTileScale) || 100) / 100) * ((Number(item.cardScale) || 100) / 100);
+    const sx = (Number(item.stretchX) || 100) / 100;
+    const sy = (Number(item.stretchY) || 100) / 100;
+    const finalScaleX = Number((combinedScale * sx).toFixed(3));
+    const finalScaleY = Number((combinedScale * sy).toFixed(3));
+    const tiltDeg = Number(item.tiltDeg) || 0;
+
+    const rTL = Number(item.deformTopLeft ?? (mode === "nordic" ? 18 : 24));
+    const rTR = Number(item.deformTopRight ?? (mode === "nordic" ? 18 : 24));
+    const rBR = Number(item.deformBottomRight ?? (mode === "nordic" ? 18 : 24));
+    const rBL = Number(item.deformBottomLeft ?? (mode === "nordic" ? 18 : 24));
+
     const surfaceStyle =
         mode === "nordic"
             ? {
                   backgroundColor: `rgba(255, 255, 255, ${Math.max(opacityAlpha, 0.92)})`,
                   borderColor: featured ? accentColor : "#E2E8F0",
                   backdropFilter: blurValue ? `blur(${Math.min(blurValue, 8)}px)` : undefined,
+                  borderRadius: `${rTL}px ${rTR}px ${rBR}px ${rBL}px`,
+                  boxShadow: buildCustomShadow(item, mode, accentColor, rgb),
+                  transform: `scale(${finalScaleX}, ${finalScaleY}) rotate(${tiltDeg}deg)`,
               }
             : mode === "glass"
             ? {
                   backgroundColor: `rgba(${Math.round(244 + 11 * matteWhiteMix)}, ${Math.round(248 + 7 * matteWhiteMix)}, 255, ${opacityAlpha})`,
                   borderColor: `rgba(${rgb}, ${featured ? 0.45 : 0.2})`,
                   backdropFilter: `blur(${blurValue}px) saturate(${110 + Math.round(matteLevel * 0.4)}%)`,
+                  borderRadius: `${rTL}px ${rTR}px ${rBR}px ${rBL}px`,
+                  boxShadow: buildCustomShadow(item, mode, accentColor, rgb),
+                  transform: `scale(${finalScaleX}, ${finalScaleY}) rotate(${tiltDeg}deg)`,
               }
             : {
                   backgroundColor: featured
@@ -357,6 +534,9 @@ function BentoGlassCard({
                       : `rgba(255, 255, 255, ${Math.max(0.72, opacityAlpha * (0.65 + 0.35 * matteWhiteMix))})`,
                   borderColor: featured ? `rgba(${rgb}, 0.55)` : `rgba(15, 23, 42, 0.1)`,
                   backdropFilter: blurValue ? `blur(${Math.round(blurValue * 0.6)}px)` : undefined,
+                  borderRadius: `${rTL}px ${rTR}px ${rBR}px ${rBL}px`,
+                  boxShadow: buildCustomShadow(item, mode, accentColor, rgb),
+                  transform: `scale(${finalScaleX}, ${finalScaleY}) rotate(${tiltDeg}deg)`,
               };
 
     const handleMove = (e) => {
@@ -366,7 +546,6 @@ function BentoGlassCard({
         setGlow({ x, y, active: true });
     };
 
-    const radiusCls = mode === "nordic" ? "rounded-2xl" : "rounded-3xl";
     const padCls = tileSize === "compact" ? "p-5" : tileSize === "expanded" ? "p-7 md:p-9" : "p-6 md:p-7";
 
     return (
@@ -379,17 +558,13 @@ function BentoGlassCard({
             onMouseMove={handleMove}
             onMouseLeave={() => setGlow((g) => ({ ...g, active: false }))}
             style={surfaceStyle}
-            className={`group relative flex flex-col justify-between overflow-hidden border transition-all duration-300 hover:-translate-y-1 ${radiusCls} ${padCls} ${getCardSpan(
+            className={`group relative flex flex-col justify-between overflow-hidden border transition-all duration-300 hover:-translate-y-1 ${padCls} ${getCardSpan(
                 index,
                 total,
                 mode,
                 tileSize,
                 featured
-            )} ${
-                mode === "nordic"
-                    ? "shadow-[0_4px_20px_rgba(15,23,42,0.04)]"
-                    : "shadow-[0_14px_38px_rgba(15,23,42,0.07)]"
-            }`}
+            )}`}
             data-testid={`price-bento-card-${index}`}
         >
             {mode !== "nordic" ? (
@@ -501,6 +676,7 @@ function PriceBentoBlock({ b }) {
 
     const blockStyle = b.styleVariant || "bento";
     const tileSize = b.tileSize || "auto";
+    const blockTileScale = b.blockTileScale ?? 100;
     const glassOpacity = b.glassOpacity ?? 72;
     const matteLevel = b.matteLevel ?? 55;
     const blurPx = b.blurPx ?? 16;
@@ -581,7 +757,7 @@ function PriceBentoBlock({ b }) {
                 ) : null}
 
                 <Reveal delay={0.14} className="mt-8">
-                    <motion.div layout className="grid grid-cols-1 gap-5 md:grid-cols-12" data-testid="price-bento-grid">
+                    <motion.div layout className="grid grid-cols-1 gap-6 md:grid-cols-12" data-testid="price-bento-grid">
                         <AnimatePresence mode="popLayout">
                             {filteredItems.map((item, i) => (
                                 <BentoGlassCard
@@ -591,6 +767,7 @@ function PriceBentoBlock({ b }) {
                                     total={filteredItems.length}
                                     blockStyle={blockStyle}
                                     tileSize={tileSize}
+                                    blockTileScale={blockTileScale}
                                     glassOpacity={glassOpacity}
                                     matteLevel={matteLevel}
                                     blurPx={blurPx}
