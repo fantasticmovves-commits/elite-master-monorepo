@@ -15,6 +15,7 @@ import {
     PRICE_BLOCK_STYLES,
     ServiceCategoryPicker,
     ServiceIconPicker,
+    SHADOW_STYLE_OPTIONS,
     TILE_SIZE_OPTIONS,
 } from "@/admin/fields";
 
@@ -50,6 +51,20 @@ const EMPTY_ITEM = {
         cardStyle: "auto",
         featured: false,
         link: "#zayavka",
+        cardScale: 100,
+        stretchX: 100,
+        stretchY: 100,
+        deformTopLeft: 24,
+        deformTopRight: 24,
+        deformBottomRight: 24,
+        deformBottomLeft: 24,
+        tiltDeg: 0,
+        shadowStyle: "auto",
+        shadowColor: "",
+        shadowBlur: 32,
+        shadowOffsetX: 0,
+        shadowOffsetY: 14,
+        shadowOpacity: 12,
     },
     stats: { value: "", label: {} },
     steps: { title: {}, text: {} },
@@ -76,23 +91,51 @@ const PRICE_BENTO_PRESETS = [
             cardStyle: "glass",
             featured: true,
             link: "#zayavka",
+            cardScale: 100,
+            stretchX: 100,
+            stretchY: 100,
+            deformTopLeft: 28,
+            deformTopRight: 20,
+            deformBottomRight: 30,
+            deformBottomLeft: 20,
+            tiltDeg: 0,
+            shadowStyle: "colored",
+            shadowColor: "",
+            shadowBlur: 36,
+            shadowOffsetX: 0,
+            shadowOffsetY: 16,
+            shadowOpacity: 18,
         },
     },
     {
-        label: "Ремонт плати керування",
+        label: "Заміна підшипників пральної",
         item: {
-            title: { ua: "Ремонт модуля / плати керування", ru: "Ремонт модуля / платы управления" },
-            price: { ua: "від 900 грн", ru: "от 900 грн" },
-            badge: { ua: "Гарантія", ru: "Гарантия" },
+            title: { ua: "Заміна підшипників та сальника", ru: "Замена подшипников и сальника" },
+            price: { ua: "від 1 100 грн", ru: "от 1 100 грн" },
+            badge: { ua: "Барабан / Тиша", ru: "Барабан / Тишина" },
             text: {
-                ua: "Діагностика ланцюгів живлення, заміна реле, датчиків та відновлення роботи.",
-                ru: "Диагностика цепей питания, замена реле, датчиков и восстановление работы.",
+                ua: "Усунення гулу та вібрації при віджимі, відновлення герметичності вузла.",
+                ru: "Устранение гула и вибрации при отжиме, восстановление герметичности узла.",
             },
-            category: "fridge",
-            icon: "cpu",
+            category: "washer",
+            icon: "washing",
             cardStyle: "bento",
             featured: false,
             link: "#zayavka",
+            cardScale: 100,
+            stretchX: 100,
+            stretchY: 100,
+            deformTopLeft: 24,
+            deformTopRight: 24,
+            deformBottomRight: 24,
+            deformBottomLeft: 24,
+            tiltDeg: 0,
+            shadowStyle: "soft",
+            shadowColor: "",
+            shadowBlur: 30,
+            shadowOffsetX: 0,
+            shadowOffsetY: 12,
+            shadowOpacity: 12,
         },
     },
     {
@@ -110,6 +153,20 @@ const PRICE_BENTO_PRESETS = [
             cardStyle: "nordic",
             featured: false,
             link: "#zayavka",
+            cardScale: 100,
+            stretchX: 100,
+            stretchY: 100,
+            deformTopLeft: 18,
+            deformTopRight: 18,
+            deformBottomRight: 18,
+            deformBottomLeft: 18,
+            tiltDeg: 0,
+            shadowStyle: "soft",
+            shadowColor: "",
+            shadowBlur: 24,
+            shadowOffsetX: 0,
+            shadowOffsetY: 8,
+            shadowOpacity: 8,
         },
     },
 ];
@@ -117,6 +174,7 @@ const PRICE_BENTO_PRESETS = [
 function PriceBentoCustomizer({ block, update }) {
     const styleVariant = block.styleVariant || "bento";
     const tileSize = block.tileSize || "auto";
+    const blockTileScale = block.blockTileScale ?? 100;
     const glassOpacity = block.glassOpacity ?? 72;
     const matteLevel = block.matteLevel ?? 55;
     const blurPx = block.blurPx ?? 16;
@@ -126,7 +184,7 @@ function PriceBentoCustomizer({ block, update }) {
         <div className="space-y-4 rounded-2xl border border-border/80 bg-[#F9F8F6] p-4" data-testid="pricebento-customizer">
             <div className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-foreground">
                 <SlidersHorizontal className="h-4 w-4 text-accent" aria-hidden="true" />
-                Стиль блоку та кастомізація
+                Стиль блоку та загальна кастомізація плиток
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -147,7 +205,7 @@ function PriceBentoCustomizer({ block, update }) {
                 </div>
 
                 <div className="space-y-1.5">
-                    <Label>Розмір плиток у сітці</Label>
+                    <Label>Розмір плиток у сітці (режим)</Label>
                     <select
                         value={tileSize}
                         onChange={(e) => update({ tileSize: e.target.value })}
@@ -161,6 +219,22 @@ function PriceBentoCustomizer({ block, update }) {
                         ))}
                     </select>
                 </div>
+            </div>
+
+            <div className="space-y-1.5">
+                <div className="flex justify-between text-[12px]">
+                    <Label>Повзунок загального розміру плиток</Label>
+                    <span className="font-semibold text-accent">{blockTileScale}%</span>
+                </div>
+                <input
+                    type="range"
+                    min={80}
+                    max={120}
+                    value={blockTileScale}
+                    onChange={(e) => update({ blockTileScale: Number(e.target.value) })}
+                    className="w-full accent-[var(--accent)]"
+                    data-testid="pricebento-block-scale-range"
+                />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
@@ -255,6 +329,285 @@ function PriceBentoCustomizer({ block, update }) {
     );
 }
 
+function IndividualTileStudio({ item, index, onPatch }) {
+    const [open, setOpen] = useState(false);
+
+    const resetShape = () =>
+        onPatch({
+            cardScale: 100,
+            stretchX: 100,
+            stretchY: 100,
+            deformTopLeft: 24,
+            deformTopRight: 24,
+            deformBottomRight: 24,
+            deformBottomLeft: 24,
+            tiltDeg: 0,
+            shadowStyle: "auto",
+            shadowColor: "",
+            shadowBlur: 32,
+            shadowOffsetX: 0,
+            shadowOffsetY: 14,
+            shadowOpacity: 12,
+        });
+
+    return (
+        <div className="rounded-xl border border-border/80 bg-white p-3.5" data-testid={`tile-studio-${index}`}>
+            <div className="flex items-center justify-between gap-2">
+                <button
+                    type="button"
+                    onClick={() => setOpen((o) => !o)}
+                    className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-accent hover:underline"
+                    data-testid={`tile-studio-toggle-${index}`}
+                >
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    {open ? "Сховати індивідуальні розмір, форму та тінь плитки" : "Індивідуальний розмір, деформація форми та тінь плитки"}
+                </button>
+                {open ? (
+                    <button
+                        type="button"
+                        onClick={resetShape}
+                        className="text-[11.5px] font-medium text-muted-foreground hover:text-foreground"
+                        data-testid={`tile-studio-reset-${index}`}
+                    >
+                        Скинути
+                    </button>
+                ) : null}
+            </div>
+
+            {open ? (
+                <div className="mt-4 space-y-4 border-t border-border/60 pt-4">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                        <div className="space-y-1">
+                            <div className="flex justify-between text-[11.5px]">
+                                <Label>Розмір плитки</Label>
+                                <span className="font-semibold">{item.cardScale ?? 100}%</span>
+                            </div>
+                            <input
+                                type="range"
+                                min={75}
+                                max={130}
+                                value={item.cardScale ?? 100}
+                                onChange={(e) => onPatch({ cardScale: Number(e.target.value) })}
+                                className="w-full accent-[var(--accent)]"
+                                data-testid={`tile-scale-range-${index}`}
+                            />
+                        </div>
+
+                        <div className="space-y-1">
+                            <div className="flex justify-between text-[11.5px]">
+                                <Label>Розтяг по ширині (X)</Label>
+                                <span className="font-semibold">{item.stretchX ?? 100}%</span>
+                            </div>
+                            <input
+                                type="range"
+                                min={85}
+                                max={115}
+                                value={item.stretchX ?? 100}
+                                onChange={(e) => onPatch({ stretchX: Number(e.target.value) })}
+                                className="w-full accent-[var(--accent)]"
+                                data-testid={`tile-stretch-x-${index}`}
+                            />
+                        </div>
+
+                        <div className="space-y-1">
+                            <div className="flex justify-between text-[11.5px]">
+                                <Label>Розтяг по висоті (Y)</Label>
+                                <span className="font-semibold">{item.stretchY ?? 100}%</span>
+                            </div>
+                            <input
+                                type="range"
+                                min={85}
+                                max={125}
+                                value={item.stretchY ?? 100}
+                                onChange={(e) => onPatch({ stretchY: Number(e.target.value) })}
+                                className="w-full accent-[var(--accent)]"
+                                data-testid={`tile-stretch-y-${index}`}
+                            />
+                        </div>
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label className="text-[11.5px]">Деформація кутів та нахил (органічна або геометрія)</Label>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                            <div className="space-y-1">
+                                <span className="flex justify-between text-[11px] text-muted-foreground">
+                                    <span>Верх-Л</span>
+                                    <span>{item.deformTopLeft ?? 24}</span>
+                                </span>
+                                <input
+                                    type="range"
+                                    min={4}
+                                    max={72}
+                                    value={item.deformTopLeft ?? 24}
+                                    onChange={(e) => onPatch({ deformTopLeft: Number(e.target.value) })}
+                                    className="w-full accent-[var(--accent)]"
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <span className="flex justify-between text-[11px] text-muted-foreground">
+                                    <span>Верх-П</span>
+                                    <span>{item.deformTopRight ?? 24}</span>
+                                </span>
+                                <input
+                                    type="range"
+                                    min={4}
+                                    max={72}
+                                    value={item.deformTopRight ?? 24}
+                                    onChange={(e) => onPatch({ deformTopRight: Number(e.target.value) })}
+                                    className="w-full accent-[var(--accent)]"
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <span className="flex justify-between text-[11px] text-muted-foreground">
+                                    <span>Низ-П</span>
+                                    <span>{item.deformBottomRight ?? 24}</span>
+                                </span>
+                                <input
+                                    type="range"
+                                    min={4}
+                                    max={72}
+                                    value={item.deformBottomRight ?? 24}
+                                    onChange={(e) => onPatch({ deformBottomRight: Number(e.target.value) })}
+                                    className="w-full accent-[var(--accent)]"
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <span className="flex justify-between text-[11px] text-muted-foreground">
+                                    <span>Низ-Л</span>
+                                    <span>{item.deformBottomLeft ?? 24}</span>
+                                </span>
+                                <input
+                                    type="range"
+                                    min={4}
+                                    max={72}
+                                    value={item.deformBottomLeft ?? 24}
+                                    onChange={(e) => onPatch({ deformBottomLeft: Number(e.target.value) })}
+                                    className="w-full accent-[var(--accent)]"
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <span className="flex justify-between text-[11px] text-muted-foreground">
+                                    <span>Нахил</span>
+                                    <span>{item.tiltDeg ?? 0}°</span>
+                                </span>
+                                <input
+                                    type="range"
+                                    min={-6}
+                                    max={6}
+                                    value={item.tiltDeg ?? 0}
+                                    onChange={(e) => onPatch({ tiltDeg: Number(e.target.value) })}
+                                    className="w-full accent-[var(--accent)]"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="space-y-2 border-t border-border/60 pt-3">
+                        <Label className="text-[11.5px]">Налаштування тіні картки</Label>
+                        <div className="grid gap-3 sm:grid-cols-3">
+                            <div className="space-y-1">
+                                <Label className="text-[11px] text-muted-foreground">Тип тіні</Label>
+                                <select
+                                    value={item.shadowStyle || "auto"}
+                                    onChange={(e) => onPatch({ shadowStyle: e.target.value })}
+                                    className="w-full rounded-lg border border-input bg-white px-2.5 py-1.5 text-[12.5px]"
+                                >
+                                    <option value="auto">Авто (за стилем)</option>
+                                    {SHADOW_STYLE_OPTIONS.map((sh) => (
+                                        <option key={sh.id} value={sh.id}>
+                                            {sh.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div className="space-y-1">
+                                <Label className="text-[11px] text-muted-foreground">Колір тіні (пусто = авто/акцент)</Label>
+                                <div className="flex items-center gap-1.5">
+                                    <input
+                                        type="color"
+                                        value={item.shadowColor || "#0A44CA"}
+                                        onChange={(e) => onPatch({ shadowColor: e.target.value })}
+                                        className="h-8 w-9 cursor-pointer rounded border border-border bg-white p-0.5"
+                                    />
+                                    <Input
+                                        value={item.shadowColor || ""}
+                                        onChange={(e) => onPatch({ shadowColor: e.target.value })}
+                                        placeholder="Авто"
+                                        className="h-8 text-[12px]"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="space-y-1">
+                                <div className="flex justify-between text-[11px] text-muted-foreground">
+                                    <span>Насиченість тіні</span>
+                                    <span>{item.shadowOpacity ?? 12}%</span>
+                                </div>
+                                <input
+                                    type="range"
+                                    min={0}
+                                    max={45}
+                                    value={item.shadowOpacity ?? 12}
+                                    onChange={(e) => onPatch({ shadowOpacity: Number(e.target.value) })}
+                                    className="w-full accent-[var(--accent)]"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-3">
+                            <div className="space-y-1">
+                                <div className="flex justify-between text-[11px] text-muted-foreground">
+                                    <span>Розмиття тіні</span>
+                                    <span>{item.shadowBlur ?? 32}px</span>
+                                </div>
+                                <input
+                                    type="range"
+                                    min={0}
+                                    max={70}
+                                    value={item.shadowBlur ?? 32}
+                                    onChange={(e) => onPatch({ shadowBlur: Number(e.target.value) })}
+                                    className="w-full accent-[var(--accent)]"
+                                />
+                            </div>
+
+                            <div className="space-y-1">
+                                <div className="flex justify-between text-[11px] text-muted-foreground">
+                                    <span>Зсув по X</span>
+                                    <span>{item.shadowOffsetX ?? 0}px</span>
+                                </div>
+                                <input
+                                    type="range"
+                                    min={-28}
+                                    max={28}
+                                    value={item.shadowOffsetX ?? 0}
+                                    onChange={(e) => onPatch({ shadowOffsetX: Number(e.target.value) })}
+                                    className="w-full accent-[var(--accent)]"
+                                />
+                            </div>
+
+                            <div className="space-y-1">
+                                <div className="flex justify-between text-[11px] text-muted-foreground">
+                                    <span>Зсув по Y</span>
+                                    <span>{item.shadowOffsetY ?? 14}px</span>
+                                </div>
+                                <input
+                                    type="range"
+                                    min={-20}
+                                    max={36}
+                                    value={item.shadowOffsetY ?? 14}
+                                    onChange={(e) => onPatch({ shadowOffsetY: Number(e.target.value) })}
+                                    className="w-full accent-[var(--accent)]"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
 export function SeoEditor({ seo = {}, onChange }) {
     const [tab, setTab] = useState("ua");
     const value = seo[tab] || {};
@@ -289,7 +642,7 @@ export function SeoEditor({ seo = {}, onChange }) {
     );
 }
 
-function ItemList({ label, items = [], onChange, fields, addDefault = {}, allowDuplicate = false, presets = [] }) {
+function ItemList({ label, items = [], onChange, fields, addDefault = {}, allowDuplicate = false, presets = [], tileStudio = false }) {
     const move = (i, d) => {
         const next = [...items];
         [next[i], next[i + d]] = [next[i + d], next[i]];
@@ -334,6 +687,7 @@ function ItemList({ label, items = [], onChange, fields, addDefault = {}, allowD
                         <span className="text-[12px] font-semibold text-muted-foreground">
                             #{i + 1} {item.featured ? "• Виділена плитка" : ""}{" "}
                             {item.cardStyle && item.cardStyle !== "auto" ? `• ${item.cardStyle}` : ""}
+                            {item.cardScale && item.cardScale !== 100 ? ` • ${item.cardScale}%` : ""}
                         </span>
                         <div className="flex gap-1">
                             {allowDuplicate ? (
@@ -424,6 +778,13 @@ function ItemList({ label, items = [], onChange, fields, addDefault = {}, allowD
                             </div>
                         )
                     )}
+                    {tileStudio ? (
+                        <IndividualTileStudio
+                            item={item}
+                            index={i}
+                            onPatch={(patch) => onChange(items.map((it, j) => (j === i ? { ...it, ...patch } : it)))}
+                        />
+                    ) : null}
                 </div>
             ))}
         </div>
@@ -492,6 +853,7 @@ function BlockBody({ block, update }) {
                         onChange={(items) => u({ items })}
                         addDefault={EMPTY_ITEM.priceBento}
                         allowDuplicate
+                        tileStudio
                         presets={PRICE_BENTO_PRESETS}
                         fields={[
                             { key: "title", label: "Назва послуги / роботи", lang: true },
