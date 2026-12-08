@@ -210,7 +210,9 @@ export function MediaPickerDialog({ onPick }) {
                     <DialogTitle className="font-serif text-2xl">Медіабібліотека</DialogTitle>
                 </DialogHeader>
                 {media.length === 0 ? (
-                    <p className="py-8 text-center text-[14px] text-muted-foreground">Бібліотека порожня — завантажте зображення кнопкою нижче.</p>
+                    <p className="py-8 text-center text-[14px] text-muted-foreground">
+                        Бібліотека порожня — завантажте зображення кнопкою нижче.
+                    </p>
                 ) : (
                     <div className="grid max-h-[420px] grid-cols-3 gap-3 overflow-y-auto sm:grid-cols-4">
                         {media.map((m) => (
@@ -224,8 +226,14 @@ export function MediaPickerDialog({ onPick }) {
                                 className="group overflow-hidden rounded-xl border border-border transition-colors hover:border-accent"
                                 data-testid={`media-pick-${m.id}`}
                             >
-                                <img src={imgSrc(`/api/media/file/${m.id}`)} alt={m.original_filename} className="aspect-square w-full object-cover" />
-                                <span className="block truncate px-2 py-1.5 text-[11px] text-muted-foreground">{m.original_filename}</span>
+                                <img
+                                    src={imgSrc(`/api/media/file/${m.id}`)}
+                                    alt={m.original_filename}
+                                    className="aspect-square w-full object-cover"
+                                />
+                                <span className="block truncate px-2 py-1.5 text-[11px] text-muted-foreground">
+                                    {m.original_filename}
+                                </span>
                             </button>
                         ))}
                     </div>
@@ -263,11 +271,16 @@ export function ImageField({ value, onChange, label = "Зображення" }) 
             <div className="flex items-start gap-4">
                 {value ? (
                     <div className="relative">
-                        <img src={imgSrc(value)} alt="" className="h-20 w-28 rounded-lg border border-border object-cover" data-testid="image-field-preview" />
+                        <img
+                            src={imgSrc(value)}
+                            alt=""
+                            className="h-20 w-28 rounded-lg border border-border object-cover"
+                            data-testid="image-field-preview"
+                        />
                         <button
                             type="button"
                             onClick={() => onChange("")}
-                            className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white border border-border text-muted-foreground hover:text-red-500"
+                            className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-white text-muted-foreground hover:text-red-500"
                             aria-label="Прибрати зображення"
                             data-testid="image-field-clear-button"
                         >
@@ -293,4 +306,53 @@ export function ImageField({ value, onChange, label = "Зображення" }) 
                             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                             {busy ? "Завантажуємо…" : "Завантажити"}
                         </button>
-                        <MediaPickerDialog onPick={on
+                        <MediaPickerDialog onPick={onChange} />
+                    </div>
+                    <input
+                        ref={fileRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={upload}
+                        data-testid="image-field-file-input"
+                    />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export function StringListField({ label, items = [], onChange, placeholder }) {
+    return (
+        <div className="space-y-2">
+            <Label>{label}</Label>
+            {items.map((item, i) => (
+                <div key={i} className="flex items-center gap-2">
+                    <Input
+                        value={item}
+                        onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
+                        placeholder={placeholder}
+                        data-testid={`string-list-item-${i}`}
+                    />
+                    <button
+                        type="button"
+                        onClick={() => onChange(items.filter((_, j) => j !== i))}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-red-500"
+                        aria-label="Видалити"
+                        data-testid={`string-list-remove-${i}`}
+                    >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                </div>
+            ))}
+            <button
+                type="button"
+                onClick={() => onChange([...items, ""])}
+                className="rounded-full border border-border px-4 py-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:border-accent hover:text-accent"
+                data-testid="string-list-add-button"
+            >
+                + Додати
+            </button>
+        </div>
+    );
+}
