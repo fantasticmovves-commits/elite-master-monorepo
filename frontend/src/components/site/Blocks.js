@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import api from "@/api";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
@@ -22,6 +22,7 @@ import {
     Filter,
     Flame,
     Gauge,
+    Hand,
     Mail,
     MapPin,
     MessageCircle,
@@ -45,7 +46,7 @@ import { LeadForm, FormContainer } from "@/components/site/LeadForm";
 import { STR } from "@/i18n";
 import { useLang } from "@/context/LangContext";
 import { phoneToTel, useSettings } from "@/hooks/useSiteData";
-import { REPAIR_CATEGORIES } from "@/admin/fields";
+import { imgSrc, REPAIR_CATEGORIES } from "@/admin/fields";
 
 const CONTAINER = "mx-auto max-w-[1200px] px-6 md:px-10";
 
@@ -380,6 +381,34 @@ function getSpectacularIconMotion(iconId) {
     }
 }
 
+function getCustomIconMotion(animType) {
+    switch (animType) {
+        case "static":
+            return {};
+        case "spin":
+            return {
+                rotate: [0, 360],
+                transition: { duration: 4.5, repeat: Infinity, ease: "linear" },
+            };
+        case "float":
+            return {
+                y: [-3, 3, -3],
+                transition: { duration: 2.4, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "wiggle":
+            return {
+                rotate: [-10, 10, -7, 8, -10],
+                transition: { duration: 1.9, repeat: Infinity, ease: "easeInOut" },
+            };
+        case "pulse":
+        default:
+            return {
+                scale: [1, 1.15, 0.97, 1.12, 1],
+                transition: { duration: 2.1, repeat: Infinity, ease: "easeInOut" },
+            };
+    }
+}
+
 function hexToRgbTuple(hex, fallback = "10, 68, 202") {
     if (!hex || typeof hex !== "string") return fallback;
     const clean = hex.trim().replace("#", "");
@@ -390,12 +419,28 @@ function hexToRgbTuple(hex, fallback = "10, 68, 202") {
     return `${r}, ${g}, ${b}`;
 }
 
-function AnimatedRepairIcon({ iconId, mode, accentColor }) {
-    const IconComp = ICON_MAP[iconId] || Snowflake;
-    const anim = getSpectacularIconMotion(iconId);
+function AnimatedRepairIcon({ iconId, customIconUrl, customIconAnim, mode, accentColor }) {
     const rgb = hexToRgbTuple(accentColor);
     const isNordic = mode === "nordic";
     const isBentoHero = mode === "bento";
+
+    if (customIconUrl) {
+        return (
+            <motion.span
+                animate={getCustomIconMotion(customIconAnim)}
+                style={{ boxShadow: `0 8px 22px rgba(${rgb}, 0.16)` }}
+                className={`relative inline-flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden transition-transform duration-300 group-hover:scale-110 ${
+                    isNordic ? "rounded-xl border border-slate-200 bg-white" : "rounded-2xl border border-white/80 bg-white/90"
+                }`}
+                aria-hidden="true"
+            >
+                <img src={imgSrc(customIconUrl)} alt="" className="h-8 w-8 object-contain" />
+            </motion.span>
+        );
+    }
+
+    const IconComp = ICON_MAP[iconId] || Snowflake;
+    const anim = getSpectacularIconMotion(iconId);
 
     return (
         <motion.span
@@ -481,11 +526,21 @@ function BentoGlassCard({
     defaultLink,
     lang,
     pick,
-    onAction,
+    onNavigateTarget,
 }) {
     const [glow, setGlow] = useState({ x: 50, y: 20, active: false });
+    const [tearing, setTearing] = useState(false);
+    const tearTimerRef = useRef(null);
+
+    useEffect(() => {
+        return () => {
+            if (tearTimerRef.current) clearTimeout(tearTimerRef.current);
+        };
+    }, []);
+
     const mode = resolveCardMode(blockStyle, item.cardStyle, index);
     const featured = Boolean(item.featured);
+    const isPromo = Boolean(item.isPromo);
     const badge = pick(item.badge);
     const price = pick(item.price);
     const desc = pick(item.text);
@@ -509,35 +564,41 @@ function BentoGlassCard({
     const rBR = Number(item.deformBottomRight ?? (mode === "nordic" ? 18 : 24));
     const rBL = Number(item.deformBottomLeft ?? (mode === "nordic" ? 18 : 24));
 
-    const surfaceStyle =
-        mode === "nordic"
-            ? {
-                  backgroundColor: `rgba(255, 255, 255, ${Math.max(opacityAlpha, 0.92)})`,
-                  borderColor: featured ? accentColor : "#E2E8F0",
-                  backdropFilter: blurValue ? `blur(${Math.min(blurValue, 8)}px)` : undefined,
-                  borderRadius: `${rTL}px ${rTR}px ${rBR}px ${rBL}px`,
-                  boxShadow: buildCustomShadow(item, mode, accentColor, rgb),
-                  transform: `scale(${finalScaleX}, ${finalScaleY}) rotate(${tiltDeg}deg)`,
-              }
-            : mode === "glass"
-            ? {
-                  backgroundColor: `rgba(${Math.round(244 + 11 * matteWhiteMix)}, ${Math.round(248 + 7 * matteWhiteMix)}, 255, ${opacityAlpha})`,
-                  borderColor: `rgba(${rgb}, ${featured ? 0.45 : 0.2})`,
-                  backdropFilter: `blur(${blurValue}px) saturate(${110 + Math.round(matteLevel * 0.4)}%)`,
-                  borderRadius: `${rTL}px ${rTR}px ${rBR}px ${rBL}px`,
-                  boxShadow: buildCustomShadow(item, mode, accentColor, rgb),
-                  transform: `scale(${finalScaleX}, ${finalScaleY}) rotate(${tiltDeg}deg)`,
-              }
-            : {
-                  backgroundColor: featured
-                      ? `rgba(${rgb}, ${0.05 + 0.05 * (1 - matteWhiteMix)})`
-                      : `rgba(255, 255, 255, ${Math.max(0.72, opacityAlpha * (0.65 + 0.35 * matteWhiteMix))})`,
-                  borderColor: featured ? `rgba(${rgb}, 0.55)` : `rgba(15, 23, 42, 0.1)`,
-                  backdropFilter: blurValue ? `blur(${Math.round(blurValue * 0.6)}px)` : undefined,
-                  borderRadius: `${rTL}px ${rTR}px ${rBR}px ${rBL}px`,
-                  boxShadow: buildCustomShadow(item, mode, accentColor, rgb),
-                  transform: `scale(${finalScaleX}, ${finalScaleY}) rotate(${tiltDeg}deg)`,
-              };
+    const hasCustomHue = typeof item.bgHue === "number" && item.bgHue >= 0;
+    const sat = Number(item.bgSaturation ?? 65);
+    const light = Number(item.bgLightness ?? 95);
+
+    const baseBg = hasCustomHue
+        ? `hsla(${item.bgHue}, ${sat}%, ${light}%, ${opacityAlpha})`
+        : mode === "nordic"
+        ? `rgba(255, 255, 255, ${Math.max(opacityAlpha, 0.92)})`
+        : mode === "glass"
+        ? `rgba(${Math.round(244 + 11 * matteWhiteMix)}, ${Math.round(248 + 7 * matteWhiteMix)}, 255, ${opacityAlpha})`
+        : featured
+        ? `rgba(${rgb}, ${0.05 + 0.05 * (1 - matteWhiteMix)})`
+        : `rgba(255, 255, 255, ${Math.max(0.72, opacityAlpha * (0.65 + 0.35 * matteWhiteMix))})`;
+
+    const promoPulseAnimate = isPromo
+        ? {
+              scale: [1, 1.018, 1],
+              backgroundColor: [
+                  baseBg,
+                  hasCustomHue ? `hsla(${(item.bgHue + 38) % 360}, ${Math.min(sat + 15, 100)}%, ${Math.max(light - 6, 72)}%, ${opacityAlpha})` : `rgba(${rgb}, 0.14)`,
+                  hasCustomHue ? `hsla(${(item.bgHue + 330) % 360}, ${Math.min(sat + 12, 100)}%, ${Math.max(light - 4, 74)}%, ${opacityAlpha})` : "rgba(251, 191, 36, 0.14)",
+                  baseBg,
+              ],
+              transition: { duration: 3.2, repeat: Infinity, ease: "easeInOut" },
+          }
+        : undefined;
+
+    const surfaceStyle = {
+        backgroundColor: baseBg,
+        borderColor: isPromo ? accentColor : featured ? (mode === "nordic" ? accentColor : `rgba(${rgb}, 0.55)`) : mode === "nordic" ? "#E2E8F0" : `rgba(${rgb}, 0.2)`,
+        backdropFilter: mode === "glass" ? `blur(${blurValue}px) saturate(${110 + Math.round(matteLevel * 0.4)}%)` : blurValue ? `blur(${Math.round(blurValue * 0.6)}px)` : undefined,
+        borderRadius: `${rTL}px ${rTR}px ${rBR}px ${rBL}px`,
+        boxShadow: buildCustomShadow(item, mode, accentColor, rgb),
+        transform: `scale(${finalScaleX}, ${finalScaleY}) rotate(${tiltDeg}deg)`,
+    };
 
     const handleMove = (e) => {
         const rect = e.currentTarget.getBoundingClientRect();
@@ -546,13 +607,22 @@ function BentoGlassCard({
         setGlow({ x, y, active: true });
     };
 
+    const handleTearAndGo = (e) => {
+        e.preventDefault();
+        if (tearing) return;
+        setTearing(true);
+        tearTimerRef.current = setTimeout(() => {
+            onNavigateTarget(target);
+        }, 780);
+    };
+
     const padCls = tileSize === "compact" ? "p-5" : tileSize === "expanded" ? "p-7 md:p-9" : "p-6 md:p-7";
 
     return (
         <motion.article
             layout
             initial={{ opacity: 0, y: 14, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
+            animate={promoPulseAnimate || { opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
             transition={{ duration: 0.28, ease: EASE }}
             onMouseMove={handleMove}
@@ -580,8 +650,24 @@ function BentoGlassCard({
 
             <div className="relative">
                 <div className="flex items-start justify-between gap-4">
-                    <AnimatedRepairIcon iconId={item.icon || "snowflake"} mode={mode} accentColor={accentColor} />
+                    <AnimatedRepairIcon
+                        iconId={item.icon || "snowflake"}
+                        customIconUrl={item.customIconUrl}
+                        customIconAnim={item.customIconAnim || "pulse"}
+                        mode={mode}
+                        accentColor={accentColor}
+                    />
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {isPromo ? (
+                            <motion.span
+                                animate={{ scale: [1, 1.08, 1] }}
+                                transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+                                style={{ backgroundColor: accentColor, color: "#FFFFFF" }}
+                                className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider shadow-xs"
+                            >
+                                {lang === "ru" ? "Акция" : "Акція"}
+                            </motion.span>
+                        ) : null}
                         {blockStyle === "mix" ? (
                             <span className="rounded-full border border-border/70 bg-white/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                                 {mode}
@@ -615,54 +701,95 @@ function BentoGlassCard({
                 {desc ? <p className="mt-2.5 text-[14px] leading-relaxed text-muted-foreground">{desc}</p> : null}
             </div>
 
-            <div className="relative mt-7 flex flex-wrap items-end justify-between gap-4 border-t border-border/60 pt-5">
-                <div>
-                    <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                        {lang === "ru" ? "Стоимость" : "Вартість"}
-                    </span>
-                    <p
-                        style={{ color: accentColor }}
-                        className="mt-0.5 font-serif text-2xl font-semibold tracking-tight md:text-3xl"
-                        data-testid={`price-bento-value-${index}`}
-                    >
-                        {price}
-                    </p>
+            {/* Зона ціни з лінією відриву та анімацією руки */}
+            <div className="relative mt-7 pt-5">
+                <div
+                    className="pointer-events-none absolute left-0 right-0 top-0 flex items-center"
+                    aria-hidden="true"
+                >
+                    <span className="h-2.5 w-2.5 -translate-x-1 rounded-full border border-border/80 bg-white" />
+                    <span className="flex-1 border-t-2 border-dashed border-foreground/25" />
+                    <span className="h-2.5 w-2.5 translate-x-1 rounded-full border border-border/80 bg-white" />
                 </div>
 
-                {target.startsWith("#") || target.startsWith("http") || target.startsWith("tel:") ? (
-                    <a
-                        href={target}
-                        onClick={(e) => onAction(e, target)}
+                {tearing ? (
+                    <motion.div
+                        initial={{ scaleX: 0, opacity: 0.9 }}
+                        animate={{ scaleX: 1, opacity: 1 }}
+                        transition={{ duration: 0.42, ease: "easeInOut" }}
+                        style={{ backgroundColor: accentColor, transformOrigin: "left center" }}
+                        className="pointer-events-none absolute left-1 right-1 top-0 z-20 h-[2px]"
+                        aria-hidden="true"
+                    />
+                ) : null}
+
+                <AnimatePresence>
+                    {tearing ? (
+                        <motion.div
+                            initial={{ x: "-18%", y: 18, rotate: -26, opacity: 0, scale: 0.85 }}
+                            animate={{
+                                x: ["0%", "55%", "105%"],
+                                y: [14, -6, -26],
+                                rotate: [-22, -8, 12],
+                                opacity: [1, 1, 0],
+                                scale: [1, 1.08, 0.96],
+                            }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.72, ease: "easeInOut" }}
+                            style={{ backgroundColor: accentColor }}
+                            className="pointer-events-none absolute -top-4 left-2 z-30 flex h-9 w-9 items-center justify-center rounded-full text-white shadow-lg"
+                            aria-hidden="true"
+                        >
+                            <Hand className="h-4 w-4" />
+                        </motion.div>
+                    ) : null}
+                </AnimatePresence>
+
+                <div className="relative flex flex-wrap items-end justify-between gap-4">
+                    <motion.div
+                        animate={
+                            tearing
+                                ? {
+                                      y: -18,
+                                      x: 16,
+                                      rotate: 11,
+                                      opacity: 0,
+                                      scale: 0.94,
+                                      transition: { duration: 0.58, delay: 0.14, ease: "easeIn" },
+                                  }
+                                : { y: 0, x: 0, rotate: 0, opacity: 1, scale: 1 }
+                        }
+                    >
+                        <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                            {lang === "ru" ? "Стоимость" : "Вартість"}
+                        </span>
+                        <p
+                            style={{ color: accentColor }}
+                            className="mt-0.5 font-serif text-2xl font-semibold tracking-tight md:text-3xl"
+                            data-testid={`price-bento-value-${index}`}
+                        >
+                            {price}
+                        </p>
+                    </motion.div>
+
+                    <button
+                        type="button"
+                        onClick={handleTearAndGo}
+                        disabled={tearing}
                         style={
                             featured || mode === "bento"
                                 ? { backgroundColor: accentColor, color: "#FFFFFF" }
                                 : { borderColor: `rgba(${rgb}, 0.3)` }
                         }
-                        className={`inline-flex items-center gap-2 px-5 py-2.5 text-[13.5px] font-semibold transition-all ${
+                        className={`inline-flex items-center gap-2 px-5 py-2.5 text-[13.5px] font-semibold transition-all disabled:opacity-80 ${
                             mode === "nordic" ? "rounded-xl" : "rounded-full"
                         } ${featured || mode === "bento" ? "hover:opacity-90" : "border bg-white/90 text-foreground hover:opacity-95"}`}
                         data-testid={`price-bento-cta-${index}`}
                     >
                         {ctaText}
                         <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
-                    </a>
-                ) : (
-                    <Link
-                        to={target}
-                        style={
-                            featured || mode === "bento"
-                                ? { backgroundColor: accentColor, color: "#FFFFFF" }
-                                : { borderColor: `rgba(${rgb}, 0.3)` }
-                        }
-                        className={`inline-flex items-center gap-2 px-5 py-2.5 text-[13.5px] font-semibold transition-all ${
-                            mode === "nordic" ? "rounded-xl" : "rounded-full"
-                        } ${featured || mode === "bento" ? "hover:opacity-90" : "border bg-white/90 text-foreground hover:opacity-95"}`}
-                        data-testid={`price-bento-cta-${index}`}
-                    >
-                        {ctaText}
-                        <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
-                    </Link>
-                )}
+                    </button>
+                </div>
             </div>
         </motion.article>
     );
@@ -670,6 +797,7 @@ function BentoGlassCard({
 
 function PriceBentoBlock({ b }) {
     const { pick, lang } = useLang();
+    const navigate = useNavigate();
     const [activeCat, setActiveCat] = useState("all");
     const items = b.items || [];
     if (!items.length) return null;
@@ -698,11 +826,14 @@ function PriceBentoBlock({ b }) {
     const ctaText = pick(b.ctaLabel) || defaultCta;
     const defaultLink = b.ctaLink || "#zayavka";
 
-    const handleAction = (e, target) => {
+    const handleNavigateTarget = (target) => {
         const href = target || defaultLink;
         if (href.startsWith("#")) {
-            e.preventDefault();
             scrollToHash(href);
+        } else if (/^https?:\/\//i.test(href) || href.startsWith("tel:") || href.startsWith("mailto:")) {
+            window.location.href = href;
+        } else {
+            navigate(href);
         }
     };
 
@@ -776,7 +907,7 @@ function PriceBentoBlock({ b }) {
                                     defaultLink={defaultLink}
                                     lang={lang}
                                     pick={pick}
-                                    onAction={handleAction}
+                                    onNavigateTarget={handleNavigateTarget}
                                 />
                             ))}
                         </AnimatePresence>
