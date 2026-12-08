@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, FileText, Pencil, Plus, Search, Trash2 } from "lucide-react";
@@ -83,6 +83,68 @@ function CreatePageDialog() {
                 </div>
             </DialogContent>
         </Dialog>
+    );
+}
+
+
+function MagneticEditButton({ to, testId }) {
+    const ref = useRef(null);
+    const [pos, setPos] = useState({ x: 0, y: 0 });
+    const [hot, setHot] = useState(false);
+
+    const onMove = (e) => {
+        const el = ref.current;
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const dx = e.clientX - cx;
+        const dy = e.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        const radius = 120;
+        if (dist < radius) {
+            const pull = (1 - dist / radius) * 14;
+            setPos({ x: (dx / (dist || 1)) * pull, y: (dy / (dist || 1)) * pull });
+            setHot(dist < 56);
+        } else {
+            setPos({ x: 0, y: 0 });
+            setHot(false);
+        }
+    };
+    const onLeave = () => {
+        setPos({ x: 0, y: 0 });
+        setHot(false);
+    };
+
+    return (
+        <div className="relative flex-1 sm:flex-none" onMouseMove={onMove} onMouseLeave={onLeave}>
+            <Link
+                ref={ref}
+                to={to}
+                data-testid={testId}
+                className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-full px-4 py-2.5 text-[12.5px] font-bold tracking-wide text-white transition-shadow duration-300 sm:w-auto"
+                style={{
+                    transform: `translate(${pos.x}px, ${pos.y}px) scale(${hot ? 1.06 : 1})`,
+                    transition: hot ? "transform 80ms ease-out" : "transform 400ms cubic-bezier(0.22,1,0.36,1)",
+                    background: "linear-gradient(135deg, #6366f1 0%, #a855f7 45%, #ec4899 100%)",
+                    boxShadow: hot
+                        ? "0 0 0 4px rgba(168,85,247,0.25), 0 12px 28px rgba(99,102,241,0.45)"
+                        : "0 8px 20px rgba(99,102,241,0.28)",
+                }}
+            >
+                <span
+                    className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                    style={{
+                        background:
+                            "radial-gradient(120px circle at var(--mx,50%) var(--my,50%), rgba(255,255,255,0.45), transparent 55%)",
+                    }}
+                    aria-hidden="true"
+                />
+                <span className="pointer-events-none absolute -left-1/3 top-0 h-full w-1/3 skew-x-[-20deg] bg-white/30 opacity-0 transition-all duration-700 group-hover:left-[120%] group-hover:opacity-100" />
+                <Pencil className="relative h-3.5 w-3.5" aria-hidden="true" />
+                <span className="relative">Редагувати</span>
+            </Link>
+        </div>
     );
 }
 

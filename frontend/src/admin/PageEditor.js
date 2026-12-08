@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Plus, Save, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, Layers, Plus, Save, Settings2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import { Input } from "@/components/ui/input";
@@ -1250,110 +1250,223 @@ export default function PageEditor() {
         set({ blocks: next });
     };
 
+    const blocks = page.blocks || [];
+    const published = !!page.published;
+    const inNav = !!page.inNav;
+
     return (
-        <div className="mx-auto max-w-3xl" data-testid="page-editor">
-            <div className="admin-subbar -mx-5 flex flex-wrap items-center justify-between gap-4 px-5 py-3 md:-mx-8 md:px-8">
-                <div>
-                    <Link to="/admin/pages" className="inline-flex items-center gap-2 text-[13px] font-semibold text-muted-foreground hover:text-accent" data-testid="editor-back-link">
-                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                        До списку сторінок
-                    </Link>
-                    <h1 className="mt-2 font-serif text-3xl font-medium tracking-tight">/{page.slug}</h1>
+        <div className="pb-16" data-testid="page-editor">
+            {/* Sticky command bar */}
+            <div className="admin-subbar sticky top-0 z-30 -mx-5 mb-6 border-b border-border/60 px-5 py-3 backdrop-blur-xl md:-mx-8 md:px-8">
+                <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <Link
+                            to="/admin/pages"
+                            className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-muted-foreground transition-colors hover:text-accent"
+                            data-testid="editor-back-link"
+                        >
+                            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                            Матеріали
+                        </Link>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <h1 className="truncate font-serif text-2xl font-medium tracking-tight md:text-3xl">
+                                {page.title?.ua || page.title?.ru || page.slug}
+                            </h1>
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                                /{page.slug === "home" ? "" : page.slug}
+                            </span>
+                            <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                                    published
+                                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                        : "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                                }`}
+                            >
+                                {published ? "live" : "draft"}
+                            </span>
+                        </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <a
+                            href={page.slug === "home" ? "/" : `/${page.slug}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-2 text-[12.5px] font-semibold text-muted-foreground transition-colors hover:border-accent hover:text-accent"
+                        >
+                            <Eye className="h-3.5 w-3.5" />
+                            Перегляд
+                        </a>
+                        <button
+                            onClick={() => save.mutate()}
+                            disabled={save.isPending}
+                            className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-[13.5px] font-bold text-white shadow-lg shadow-indigo-500/25 transition-transform hover:scale-[1.02] disabled:opacity-60"
+                            style={{ background: "linear-gradient(135deg,#4f46e5,#7c3aed 50%,#db2777)" }}
+                            data-testid="editor-save-button"
+                        >
+                            <span className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
+                            <Save className="relative h-4 w-4" aria-hidden="true" />
+                            <span className="relative">{save.isPending ? "Збереження…" : "Зберегти"}</span>
+                        </button>
+                    </div>
                 </div>
-                <button
-                    onClick={() => save.mutate()}
-                    disabled={save.isPending}
-                    className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-[14px] font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
-                    data-testid="editor-save-button"
-                >
-                    <Save className="h-4 w-4" aria-hidden="true" />
-                    {save.isPending ? "Зберігаємо…" : "Зберегти"}
-                </button>
             </div>
 
-            <div className="mt-6 space-y-5">
-                <div className="space-y-4 admin-card p-5">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                            <Label>URL (slug)</Label>
-                            <Input value={page.slug} onChange={(e) => set({ slug: e.target.value })} data-testid="editor-slug-input" />
+            <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_240px]">
+                {/* Main column */}
+                <div className="space-y-5">
+                    {/* Section: Meta */}
+                    <section className="admin-card overflow-hidden">
+                        <div className="flex items-center gap-2 border-b border-border/60 bg-gradient-to-r from-indigo-500/10 via-fuchsia-500/5 to-transparent px-5 py-3">
+                            <Settings2 className="h-4 w-4 text-indigo-500" />
+                            <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">1 · Параметри сторінки</h2>
                         </div>
-                        <div className="space-y-1.5">
-                            <Label>Порядок у меню</Label>
-                            <Input type="number" value={page.order ?? 0} onChange={(e) => set({ order: Number(e.target.value) })} data-testid="editor-order-input" />
+                        <div className="space-y-4 p-5">
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label>URL (slug)</Label>
+                                    <Input value={page.slug || ""} onChange={(e) => set({ slug: e.target.value })} data-testid="editor-slug-input" />
+                                </div>
+                                <div className="flex flex-wrap items-end gap-6 pb-1">
+                                    <label className="flex items-center gap-2 text-[13px]">
+                                        <Switch checked={inNav} onCheckedChange={() => set({ inNav: !inNav })} data-testid="editor-innav-switch" />
+                                        У меню
+                                    </label>
+                                    <label className="flex items-center gap-2 text-[13px]">
+                                        <Switch checked={published} onCheckedChange={() => set({ published: !published })} data-testid="editor-published-switch" />
+                                        Опубліковано
+                                    </label>
+                                </div>
+                            </div>
+                            <LangField label="Заголовок сторінки" value={page.title || {}} onChange={(v) => set({ title: v })} />
+                            <LangField label="Назва в меню" value={page.navLabel || {}} onChange={(v) => set({ navLabel: v })} />
                         </div>
-                    </div>
-                    <LangField label="Заголовок сторінки" value={page.title || {}} onChange={(v) => set({ title: v })} />
-                    <LangField label="Назва в меню" value={page.navLabel || {}} onChange={(v) => set({ navLabel: v })} />
-                    <div className="flex gap-8">
-                        <label className="flex items-center gap-2 text-[14px]">
-                            <Switch checked={page.inNav} onCheckedChange={(v) => set({ inNav: v })} data-testid="editor-innav-switch" />
-                            Показувати в меню
-                        </label>
-                        <label className="flex items-center gap-2 text-[14px]">
-                            <Switch checked={page.published} onCheckedChange={(v) => set({ published: v })} data-testid="editor-published-switch" />
-                            Опубліковано
-                        </label>
-                    </div>
-                </div>
+                    </section>
 
-                <SeoEditor seo={page.seo || {}} onChange={(v) => set({ seo: v })} />
+                    {/* Section: SEO */}
+                    <section className="admin-card overflow-hidden">
+                        <div className="flex items-center gap-2 border-b border-border/60 bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-transparent px-5 py-3">
+                            <Sparkles className="h-4 w-4 text-emerald-600" />
+                            <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">2 · SEO</h2>
+                        </div>
+                        <div className="p-5">
+                            <SeoEditor seo={page.seo} onChange={(v) => set({ seo: v })} />
+                        </div>
+                    </section>
 
-                {(page.blocks || []).map((block, idx) => (
-                    <div key={block.id || idx} className="admin-card p-5" data-testid={`block-card-${block.type}-${idx}`}>
-                        <div className="flex items-center justify-between">
-                            <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
-                                {BLOCK_TYPES[block.type] || block.type}
-                            </p>
-                            <div className="flex gap-1">
-                                <button type="button" onClick={() => moveBlock(idx, -1)} disabled={idx === 0} className="flex h-8 w-8 items-center justify-center rounded-full border border-border disabled:opacity-30" aria-label="Вгору" data-testid={`block-up-${idx}`}>
-                                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                                <button type="button" onClick={() => moveBlock(idx, 1)} disabled={idx === page.blocks.length - 1} className="flex h-8 w-8 items-center justify-center rounded-full border border-border disabled:opacity-30" aria-label="Вниз" data-testid={`block-down-${idx}`}>
-                                    <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                                <button type="button" onClick={() => set({ blocks: page.blocks.filter((_, i) => i !== idx) })} className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-red-500" aria-label="Видалити блок" data-testid={`block-remove-${idx}`}>
-                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    {/* Section: Blocks */}
+                    <section className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                            <div className="flex items-center gap-2">
+                                <Layers className="h-4 w-4 text-violet-500" />
+                                <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                                    3 · Контент-блоки · {blocks.length}
+                                </h2>
+                            </div>
+                        </div>
+
+                        {blocks.map((block, idx) => (
+                            <div
+                                key={block.id || idx}
+                                id={`block-${idx}`}
+                                className="admin-card group relative overflow-hidden p-0"
+                                data-testid={`block-card-${block.type}-${idx}`}
+                            >
+                                <div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-indigo-500 via-fuchsia-500 to-pink-500 opacity-80" aria-hidden="true" />
+                                <div className="flex items-center justify-between gap-3 border-b border-border/50 px-5 py-3 pl-6">
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-[12px] font-bold text-muted-foreground">
+                                            {idx + 1}
+                                        </span>
+                                        <div className="min-w-0">
+                                            <p className="truncate text-[14px] font-semibold">
+                                                {BLOCK_TYPES[block.type] || block.type}
+                                            </p>
+                                            <p className="text-[11px] text-muted-foreground">{block.type}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex shrink-0 gap-1">
+                                        <button type="button" onClick={() => moveBlock(idx, -1)} disabled={idx === 0} className="flex h-8 w-8 items-center justify-center rounded-full border border-border disabled:opacity-30" aria-label="Вгору" data-testid={`block-up-${idx}`}>
+                                            <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                                        </button>
+                                        <button type="button" onClick={() => moveBlock(idx, 1)} disabled={idx === blocks.length - 1} className="flex h-8 w-8 items-center justify-center rounded-full border border-border disabled:opacity-30" aria-label="Вниз" data-testid={`block-down-${idx}`}>
+                                            <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                                        </button>
+                                        <button type="button" onClick={() => set({ blocks: blocks.filter((_, i) => i !== idx) })} className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-red-500" aria-label="Видалити блок" data-testid={`block-remove-${idx}`}>
+                                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                        </button>
+                                    </div>
+                                </div>
+                                <div className="p-5 pl-6">
+                                    <BlockBody block={block} update={(patch) => updateBlock(idx, patch)} />
+                                </div>
+                            </div>
+                        ))}
+
+                        <div className="rounded-2xl border border-dashed border-violet-300/50 bg-gradient-to-br from-violet-500/5 via-transparent to-fuchsia-500/5 p-5">
+                            <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Додати блок</p>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <select
+                                    value={addType}
+                                    onChange={(e) => setAddType(e.target.value)}
+                                    className="rounded-xl border border-input bg-background px-4 py-2.5 text-[14px]"
+                                    data-testid="add-block-type-select"
+                                >
+                                    {Object.entries(BLOCK_TYPES).map(([k, v]) => (
+                                        <option key={k} value={k}>
+                                            {v}
+                                        </option>
+                                    ))}
+                                </select>
+                                <button
+                                    onClick={() => set({ blocks: [...blocks, { id: crypto.randomUUID(), type: addType }] })}
+                                    className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[14px] font-bold text-white shadow-md shadow-violet-500/20"
+                                    style={{ background: "linear-gradient(135deg,#7c3aed,#db2777)" }}
+                                    data-testid="add-block-button"
+                                >
+                                    <Plus className="h-4 w-4" aria-hidden="true" />
+                                    Додати блок
                                 </button>
                             </div>
                         </div>
-                        <div className="mt-4">
-                            <BlockBody block={block} update={(patch) => updateBlock(idx, patch)} />
-                        </div>
-                    </div>
-                ))}
 
-                <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border bg-white p-5">
-                    <Label>Додати блок:</Label>
-                    <select
-                        value={addType}
-                        onChange={(e) => setAddType(e.target.value)}
-                        className="rounded-xl border border-input bg-white px-4 py-2.5 text-[14px]"
-                        data-testid="add-block-type-select"
-                    >
-                        {Object.entries(BLOCK_TYPES).map(([k, v]) => (
-                            <option key={k} value={k}>
-                                {v}
-                            </option>
-                        ))}
-                    </select>
-                    <button
-                        onClick={() => set({ blocks: [...(page.blocks || []), { id: crypto.randomUUID(), type: addType }] })}
-                        className="inline-flex items-center gap-2 rounded-full border border-border px-5 py-2.5 text-[14px] font-semibold transition-colors hover:border-accent hover:text-accent"
-                        data-testid="add-block-button"
-                    >
-                        <Plus className="h-4 w-4" aria-hidden="true" />
-                        Додати
-                    </button>
+                        <button
+                            onClick={() => {
+                                if (window.confirm("Видалити сторінку назавжди?")) removePage.mutate();
+                            }}
+                            className="text-[13px] font-semibold text-red-500 hover:underline"
+                            data-testid="editor-delete-page-button"
+                        >
+                            Видалити сторінку назавжди
+                        </button>
+                    </section>
                 </div>
 
-                <button
-                    onClick={() => removePage.mutate()}
-                    className="text-[13px] font-semibold text-red-500 hover:underline"
-                    data-testid="editor-delete-page-button"
-                >
-                    Видалити сторінку назавжди
-                </button>
+                {/* Outline sidebar */}
+                <aside className="hidden lg:block">
+                    <div className="admin-card sticky top-24 space-y-3 p-4">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Структура</p>
+                        <nav className="space-y-1">
+                            <a href="#block-0" className="block rounded-lg px-2 py-1.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground" onClick={(e) => { e.preventDefault(); document.getElementById("block-0")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+                                Параметри · SEO
+                            </a>
+                            {blocks.map((b, idx) => (
+                                <button
+                                    key={b.id || idx}
+                                    type="button"
+                                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                    onClick={() => document.getElementById(`block-${idx}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                                >
+                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-bold">{idx + 1}</span>
+                                    <span className="truncate">{BLOCK_TYPES[b.type] || b.type}</span>
+                                </button>
+                            ))}
+                        </nav>
+                        <div className="border-t border-border/60 pt-3 text-[11.5px] leading-relaxed text-muted-foreground">
+                            {blocks.length} блоків · {published ? "опубліковано" : "чернетка"}
+                            {inNav ? " · в меню" : ""}
+                        </div>
+                    </div>
+                </aside>
             </div>
         </div>
     );
