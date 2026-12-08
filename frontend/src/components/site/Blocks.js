@@ -600,6 +600,10 @@ function BentoGlassCard({
         transform: `scale(${finalScaleX}, ${finalScaleY}) rotate(${tiltDeg}deg)`,
     };
 
+    const bgUrl = item.bgImageUrl ? imgSrc(item.bgImageUrl) : "";
+    const bgFit = item.bgImageFit || "cover";
+    const bgImgAlpha = Math.min(Math.max((Number(item.bgImageOpacity ?? 28)) / 100, 0.05), 1);
+
     const handleMove = (e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
@@ -637,6 +641,32 @@ function BentoGlassCard({
             )}`}
             data-testid={`price-bento-card-${index}`}
         >
+            {bgUrl ? (
+                bgFit === "tile" ? (
+                    <div
+                        className="pointer-events-none absolute inset-0 transition-transform duration-500 group-hover:scale-105"
+                        style={{
+                            opacity: bgImgAlpha,
+                            backgroundImage: `url("${bgUrl}")`,
+                            backgroundRepeat: "repeat",
+                            backgroundSize: "120px 120px",
+                        }}
+                        aria-hidden="true"
+                    />
+                ) : (
+                    <img
+                        src={bgUrl}
+                        alt=""
+                        loading="lazy"
+                        style={{ opacity: bgImgAlpha }}
+                        className={`pointer-events-none absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-105 ${
+                            bgFit === "contain" ? "object-contain p-4" : "object-cover"
+                        }`}
+                        aria-hidden="true"
+                    />
+                )
+            ) : null}
+
             {mode !== "nordic" ? (
                 <div
                     className="pointer-events-none absolute inset-0 transition-opacity duration-300"
