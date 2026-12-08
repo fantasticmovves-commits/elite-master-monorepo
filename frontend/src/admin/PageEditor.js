@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import {
     ACCENT_COLOR_PRESETS,
     CARD_STYLE_OVERRIDES,
+    CUSTOM_ICON_ANIMATIONS,
     ImageField,
     LangField,
     PRICE_BLOCK_STYLES,
@@ -48,8 +49,14 @@ const EMPTY_ITEM = {
         badge: {},
         category: "fridge",
         icon: "snowflake",
+        customIconUrl: "",
+        customIconAnim: "pulse",
         cardStyle: "auto",
         featured: false,
+        isPromo: false,
+        bgHue: -1,
+        bgSaturation: 65,
+        bgLightness: 95,
         link: "#zayavka",
         cardScale: 100,
         stretchX: 100,
@@ -88,8 +95,14 @@ const PRICE_BENTO_PRESETS = [
             },
             category: "fridge",
             icon: "droplets",
+            customIconUrl: "",
+            customIconAnim: "pulse",
             cardStyle: "glass",
             featured: true,
+            isPromo: true,
+            bgHue: 205,
+            bgSaturation: 78,
+            bgLightness: 94,
             link: "#zayavka",
             cardScale: 100,
             stretchX: 100,
@@ -119,8 +132,14 @@ const PRICE_BENTO_PRESETS = [
             },
             category: "washer",
             icon: "washing",
+            customIconUrl: "",
+            customIconAnim: "wiggle",
             cardStyle: "bento",
             featured: false,
+            isPromo: false,
+            bgHue: -1,
+            bgSaturation: 65,
+            bgLightness: 95,
             link: "#zayavka",
             cardScale: 100,
             stretchX: 100,
@@ -150,8 +169,14 @@ const PRICE_BENTO_PRESETS = [
             },
             category: "diagnostic",
             icon: "wrench",
+            customIconUrl: "",
+            customIconAnim: "float",
             cardStyle: "nordic",
             featured: false,
+            isPromo: false,
+            bgHue: -1,
+            bgSaturation: 65,
+            bgLightness: 95,
             link: "#zayavka",
             cardScale: 100,
             stretchX: 100,
@@ -331,9 +356,15 @@ function PriceBentoCustomizer({ block, update }) {
 
 function IndividualTileStudio({ item, index, onPatch }) {
     const [open, setOpen] = useState(false);
+    const bgHue = item.bgHue ?? -1;
+    const bgSaturation = item.bgSaturation ?? 65;
+    const bgLightness = item.bgLightness ?? 95;
 
     const resetShape = () =>
         onPatch({
+            bgHue: -1,
+            bgSaturation: 65,
+            bgLightness: 95,
             cardScale: 100,
             stretchX: 100,
             stretchY: 100,
@@ -360,7 +391,7 @@ function IndividualTileStudio({ item, index, onPatch }) {
                     data-testid={`tile-studio-toggle-${index}`}
                 >
                     <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                    {open ? "Сховати індивідуальні розмір, форму та тінь плитки" : "Індивідуальний розмір, деформація форми та тінь плитки"}
+                    {open ? "Сховати індивідуальні колір фону, розмір, форму та тінь" : "Колір фону плитки, розмір, деформація форми та тінь"}
                 </button>
                 {open ? (
                     <button
@@ -376,6 +407,77 @@ function IndividualTileStudio({ item, index, onPatch }) {
 
             {open ? (
                 <div className="mt-4 space-y-4 border-t border-border/60 pt-4">
+                    <div className="space-y-2 rounded-xl bg-[#F9F8F6] p-3">
+                        <div className="flex items-center justify-between gap-2">
+                            <Label className="text-[11.5px] font-semibold">Колір бекграунду плитки (повзунок відтінку)</Label>
+                            <div className="flex items-center gap-2">
+                                {bgHue >= 0 ? (
+                                    <>
+                                        <span
+                                            className="h-4 w-4 rounded-full border border-black/15"
+                                            style={{ backgroundColor: `hsl(${bgHue}, ${bgSaturation}%, ${bgLightness}%)` }}
+                                        />
+                                        <span className="text-[11px] font-semibold">{bgHue}°</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => onPatch({ bgHue: -1 })}
+                                            className="text-[11px] text-accent hover:underline"
+                                        >
+                                            Авто
+                                        </button>
+                                    </>
+                                ) : (
+                                    <span className="text-[11px] text-muted-foreground">Авто (посуньте повзунок)</span>
+                                )}
+                            </div>
+                        </div>
+                        <input
+                            type="range"
+                            min={0}
+                            max={360}
+                            value={bgHue >= 0 ? bgHue : 210}
+                            onChange={(e) => onPatch({ bgHue: Number(e.target.value) })}
+                            className="h-2.5 w-full cursor-pointer appearance-none rounded-full"
+                            style={{
+                                background:
+                                    "linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%)",
+                            }}
+                            data-testid={`tile-bg-hue-${index}`}
+                        />
+                        {bgHue >= 0 ? (
+                            <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                                <div className="space-y-1">
+                                    <span className="flex justify-between text-[11px] text-muted-foreground">
+                                        <span>Насиченість фону</span>
+                                        <span>{bgSaturation}%</span>
+                                    </span>
+                                    <input
+                                        type="range"
+                                        min={10}
+                                        max={100}
+                                        value={bgSaturation}
+                                        onChange={(e) => onPatch({ bgSaturation: Number(e.target.value) })}
+                                        className="w-full accent-[var(--accent)]"
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <span className="flex justify-between text-[11px] text-muted-foreground">
+                                        <span>Світлість фону</span>
+                                        <span>{bgLightness}%</span>
+                                    </span>
+                                    <input
+                                        type="range"
+                                        min={45}
+                                        max={98}
+                                        value={bgLightness}
+                                        onChange={(e) => onPatch({ bgLightness: Number(e.target.value) })}
+                                        className="w-full accent-[var(--accent)]"
+                                    />
+                                </div>
+                            </div>
+                        ) : null}
+                    </div>
+
                     <div className="grid gap-3 sm:grid-cols-3">
                         <div className="space-y-1">
                             <div className="flex justify-between text-[11.5px]">
@@ -685,7 +787,7 @@ function ItemList({ label, items = [], onChange, fields, addDefault = {}, allowD
                 <div key={i} className="space-y-3 rounded-xl border border-border/60 bg-[#F9F8F6] p-4" data-testid={`item-row-${i}`}>
                     <div className="flex items-center justify-between">
                         <span className="text-[12px] font-semibold text-muted-foreground">
-                            #{i + 1} {item.featured ? "• Виділена плитка" : ""}{" "}
+                            #{i + 1} {item.isPromo ? "• АКЦІЯ (пульс)" : ""} {item.featured ? "• Виділена плитка" : ""}{" "}
                             {item.cardStyle && item.cardStyle !== "auto" ? `• ${item.cardStyle}` : ""}
                             {item.cardScale && item.cardScale !== 100 ? ` • ${item.cardScale}%` : ""}
                         </span>
@@ -726,6 +828,7 @@ function ItemList({ label, items = [], onChange, fields, addDefault = {}, allowD
                         ) : f.image ? (
                             <ImageField
                                 key={f.key}
+                                label={f.label || "Зображення"}
                                 value={item[f.key] || ""}
                                 onChange={(v) => onChange(items.map((it, j) => (j === i ? { ...it, [f.key]: v } : it)))}
                             />
@@ -735,6 +838,22 @@ function ItemList({ label, items = [], onChange, fields, addDefault = {}, allowD
                                 value={item[f.key] || "snowflake"}
                                 onChange={(v) => onChange(items.map((it, j) => (j === i ? { ...it, [f.key]: v } : it)))}
                             />
+                        ) : f.customIconAnimPicker ? (
+                            <div key={f.key} className="space-y-1.5">
+                                <Label>{f.label}</Label>
+                                <select
+                                    value={item[f.key] || "pulse"}
+                                    onChange={(e) => onChange(items.map((it, j) => (j === i ? { ...it, [f.key]: e.target.value } : it)))}
+                                    className="w-full rounded-xl border border-input bg-white px-4 py-2.5 text-[14px]"
+                                    data-testid={`custom-icon-anim-${i}`}
+                                >
+                                    {CUSTOM_ICON_ANIMATIONS.map((an) => (
+                                        <option key={an.id} value={an.id}>
+                                            {an.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                         ) : f.categoryPicker ? (
                             <ServiceCategoryPicker
                                 key={f.key}
@@ -862,9 +981,12 @@ function BlockBody({ block, update }) {
                             { key: "text", label: "Що входить у вартість", lang: true, textarea: true },
                             { key: "category", label: "Категорія", categoryPicker: true },
                             { key: "icon", label: "Іконка", iconPicker: true },
+                            { key: "customIconUrl", label: "Власна іконка плитки (статична або GIF/WEBP анімація)", image: true },
+                            { key: "customIconAnim", label: "Анімація власної іконки", customIconAnimPicker: true },
                             { key: "cardStyle", label: "Стиль окремої плитки", cardStylePicker: true },
+                            { key: "isPromo", label: "Акція (плитка пульсуючи змінює колір)", toggle: true },
                             { key: "featured", label: "Акцентне виділення картки", toggle: true },
-                            { key: "link", label: "Посилання (за замовчуванням #zayavka)" },
+                            { key: "link", label: "Посилання кнопки (за замовчуванням #zayavka)" },
                         ]}
                     />
                 </div>

@@ -43,6 +43,14 @@ export const REPAIR_ICONS = [
     { id: "checkCircle", ua: "[Нейтральна] Перевірка якості / Готово", ru: "[Нейтральная] Проверка качества / Готово" },
 ];
 
+export const CUSTOM_ICON_ANIMATIONS = [
+    { id: "static", label: "Статична (без руху)" },
+    { id: "pulse", label: "Пульсація" },
+    { id: "float", label: "Плавне ширяння" },
+    { id: "spin", label: "Обертання" },
+    { id: "wiggle", label: "Живе коливання" },
+];
+
 export const REPAIR_CATEGORIES = [
     { id: "fridge", ua: "Холодильники", ru: "Холодильники" },
     { id: "washer", ua: "Пральні машини", ru: "Стиральные машины" },
@@ -227,7 +235,7 @@ export function MediaPickerDialog({ onPick }) {
     );
 }
 
-export function ImageField({ value, onChange }) {
+export function ImageField({ value, onChange, label = "Зображення" }) {
     const fileRef = useRef(null);
     const [busy, setBusy] = useState(false);
 
@@ -251,7 +259,7 @@ export function ImageField({ value, onChange }) {
 
     return (
         <div className="space-y-2">
-            <Label>Зображення</Label>
+            <Label>{label}</Label>
             <div className="flex items-start gap-4">
                 {value ? (
                     <div className="relative">
@@ -271,7 +279,7 @@ export function ImageField({ value, onChange }) {
                     <Input
                         value={value || ""}
                         onChange={(e) => onChange(e.target.value)}
-                        placeholder="URL зображення або завантажте файл"
+                        placeholder="URL зображення (PNG/JPG/WEBP/GIF/SVG) або завантажте файл"
                         data-testid="image-field-url-input"
                     />
                     <div className="flex flex-wrap gap-2">
@@ -285,46 +293,4 @@ export function ImageField({ value, onChange }) {
                             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                             {busy ? "Завантажуємо…" : "Завантажити"}
                         </button>
-                        <MediaPickerDialog onPick={onChange} />
-                    </div>
-                    <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={upload} data-testid="image-field-file-input" />
-                </div>
-            </div>
-        </div>
-    );
-}
-
-export function StringListField({ label, items = [], onChange, placeholder }) {
-    return (
-        <div className="space-y-2">
-            <Label>{label}</Label>
-            {items.map((item, i) => (
-                <div key={i} className="flex items-center gap-2">
-                    <Input
-                        value={item}
-                        onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
-                        placeholder={placeholder}
-                        data-testid={`string-list-item-${i}`}
-                    />
-                    <button
-                        type="button"
-                        onClick={() => onChange(items.filter((_, j) => j !== i))}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-red-500"
-                        aria-label="Видалити"
-                        data-testid={`string-list-remove-${i}`}
-                    >
-                        <X className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                </div>
-            ))}
-            <button
-                type="button"
-                onClick={() => onChange([...items, ""])}
-                className="rounded-full border border-border px-4 py-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:border-accent hover:text-accent"
-                data-testid="string-list-add-button"
-            >
-                + Додати
-            </button>
-        </div>
-    );
-}
+                        <MediaPickerDialog onPick={on
