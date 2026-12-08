@@ -17,6 +17,7 @@ import {
     ServiceCategoryPicker,
     ServiceIconPicker,
     SHADOW_STYLE_OPTIONS,
+    TILE_BG_FIT_OPTIONS,
     TILE_SIZE_OPTIONS,
 } from "@/admin/fields";
 
@@ -51,6 +52,9 @@ const EMPTY_ITEM = {
         icon: "snowflake",
         customIconUrl: "",
         customIconAnim: "pulse",
+        bgImageUrl: "",
+        bgImageFit: "cover",
+        bgImageOpacity: 28,
         cardStyle: "auto",
         featured: false,
         isPromo: false,
@@ -97,6 +101,9 @@ const PRICE_BENTO_PRESETS = [
             icon: "droplets",
             customIconUrl: "",
             customIconAnim: "pulse",
+            bgImageUrl: "",
+            bgImageFit: "cover",
+            bgImageOpacity: 28,
             cardStyle: "glass",
             featured: true,
             isPromo: true,
@@ -134,6 +141,9 @@ const PRICE_BENTO_PRESETS = [
             icon: "washing",
             customIconUrl: "",
             customIconAnim: "wiggle",
+            bgImageUrl: "",
+            bgImageFit: "cover",
+            bgImageOpacity: 28,
             cardStyle: "bento",
             featured: false,
             isPromo: false,
@@ -171,6 +181,9 @@ const PRICE_BENTO_PRESETS = [
             icon: "wrench",
             customIconUrl: "",
             customIconAnim: "float",
+            bgImageUrl: "",
+            bgImageFit: "cover",
+            bgImageOpacity: 28,
             cardStyle: "nordic",
             featured: false,
             isPromo: false,
@@ -362,6 +375,9 @@ function IndividualTileStudio({ item, index, onPatch }) {
 
     const resetShape = () =>
         onPatch({
+            bgImageUrl: "",
+            bgImageFit: "cover",
+            bgImageOpacity: 28,
             bgHue: -1,
             bgSaturation: 65,
             bgLightness: 95,
@@ -391,7 +407,9 @@ function IndividualTileStudio({ item, index, onPatch }) {
                     data-testid={`tile-studio-toggle-${index}`}
                 >
                     <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                    {open ? "Сховати індивідуальні колір фону, розмір, форму та тінь" : "Колір фону плитки, розмір, деформація форми та тінь"}
+                    {open
+                        ? "Сховати бекграунд-картинку, колір, розмір, форму та тінь"
+                        : "Бекграунд-картинка/анімація, колір фону, розмір, форма та тінь"}
                 </button>
                 {open ? (
                     <button
@@ -407,6 +425,48 @@ function IndividualTileStudio({ item, index, onPatch }) {
 
             {open ? (
                 <div className="mt-4 space-y-4 border-t border-border/60 pt-4">
+                    <div className="space-y-3 rounded-xl bg-[#F9F8F6] p-3">
+                        <ImageField
+                            label="Картинка або анімація на бекграунд плитки (GIF/WEBP/PNG/JPG)"
+                            value={item.bgImageUrl || ""}
+                            onChange={(v) => onPatch({ bgImageUrl: v })}
+                        />
+                        {item.bgImageUrl ? (
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="space-y-1">
+                                    <Label className="text-[11.5px]">Режим бекграунд-картинки</Label>
+                                    <select
+                                        value={item.bgImageFit || "cover"}
+                                        onChange={(e) => onPatch({ bgImageFit: e.target.value })}
+                                        className="w-full rounded-lg border border-input bg-white px-2.5 py-1.5 text-[12.5px]"
+                                        data-testid={`tile-bg-fit-${index}`}
+                                    >
+                                        {TILE_BG_FIT_OPTIONS.map((ft) => (
+                                            <option key={ft.id} value={ft.id}>
+                                                {ft.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="space-y-1">
+                                    <div className="flex justify-between text-[11.5px]">
+                                        <Label>Видимість бекграунд-картинки</Label>
+                                        <span className="font-semibold">{item.bgImageOpacity ?? 28}%</span>
+                                    </div>
+                                    <input
+                                        type="range"
+                                        min={5}
+                                        max={100}
+                                        value={item.bgImageOpacity ?? 28}
+                                        onChange={(e) => onPatch({ bgImageOpacity: Number(e.target.value) })}
+                                        className="w-full accent-[var(--accent)]"
+                                        data-testid={`tile-bg-opacity-${index}`}
+                                    />
+                                </div>
+                            </div>
+                        ) : null}
+                    </div>
+
                     <div className="space-y-2 rounded-xl bg-[#F9F8F6] p-3">
                         <div className="flex items-center justify-between gap-2">
                             <Label className="text-[11.5px] font-semibold">Колір бекграунду плитки (повзунок відтінку)</Label>

@@ -51,6 +51,12 @@ export const CUSTOM_ICON_ANIMATIONS = [
     { id: "wiggle", label: "Живе коливання" },
 ];
 
+export const TILE_BG_FIT_OPTIONS = [
+    { id: "cover", label: "Заповнити всю плитку (cover)" },
+    { id: "contain", label: "Вмістити повністю (contain)" },
+    { id: "tile", label: "Повторювати як патерн (tile)" },
+];
+
 export const REPAIR_CATEGORIES = [
     { id: "fridge", ua: "Холодильники", ru: "Холодильники" },
     { id: "washer", ua: "Пральні машини", ru: "Стиральные машины" },
