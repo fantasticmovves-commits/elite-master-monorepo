@@ -232,7 +232,17 @@ const ICON_MAP = {
     shield: ShieldCheck,
 };
 
-function AnimatedRepairIcon({ iconId, featured }) {
+function hexToRgbTuple(hex, fallback = "10, 68, 202") {
+    if (!hex || typeof hex !== "string") return fallback;
+    const clean = hex.trim().replace("#", "");
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return fallback;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `${r}, ${g}, ${b}`;
+}
+
+function AnimatedRepairIcon({ iconId, mode, accentColor }) {
     const IconComp = ICON_MAP[iconId] || Snowflake;
     const anim =
         iconId === "snowflake"
@@ -245,13 +255,21 @@ function AnimatedRepairIcon({ iconId, featured }) {
             ? { rotate: [0, -16, 12, 0], transition: { duration: 3.2, repeat: Infinity, ease: "easeInOut" } }
             : { scale: [1, 1.09, 1], transition: { duration: 2.8, repeat: Infinity, ease: "easeInOut" } };
 
+    const isNordic = mode === "nordic";
+    const isBentoHero = mode === "bento";
+
     return (
         <motion.span
             animate={anim}
-            className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110 ${
-                featured
-                    ? "bg-accent text-white shadow-[0_10px_24px_rgba(10,68,202,0.28)]"
-                    : "border border-white/80 bg-white/75 text-accent shadow-[0_8px_24px_rgba(10,68,202,0.10)] backdrop-blur-md"
+            style={
+                isBentoHero
+                    ? { backgroundColor: accentColor, color: "#FFFFFF" }
+                    : isNordic
+                    ? { backgroundColor: "#F1F5F9", color: accentColor, borderColor: "#E2E8F0" }
+                    : { color: accentColor }
+            }
+            className={`inline-flex h-12 w-12 shrink-0 items-center justify-center transition-transform duration-300 group-hover:scale-110 ${
+                isNordic ? "rounded-xl border" : "rounded-2xl border border-white/75 bg-white/80 shadow-xs"
             }`}
             aria-hidden="true"
         >
@@ -260,14 +278,54 @@ function AnimatedRepairIcon({ iconId, featured }) {
     );
 }
 
-function getBentoSpan(index, total, featured) {
+function getCardSpan(index, total, effectiveMode, tileSize, featured) {
+    if (tileSize === "compact") return "md:col-span-6 lg:col-span-4";
+    if (tileSize === "expanded") return featured ? "md:col-span-12 lg:col-span-6" : "md:col-span-6 lg:col-span-6";
+    if (tileSize === "balanced") return "md:col-span-6 lg:col-span-4";
+
+    if (effectiveMode === "nordic") {
+        return featured ? "md:col-span-6 lg:col-span-6" : "md:col-span-6 lg:col-span-4";
+    }
+    if (effectiveMode === "glass") {
+        if (featured) return "md:col-span-6 lg:col-span-6";
+        if (total >= 4 && index % 3 === 0) return "md:col-span-6 lg:col-span-7";
+        if (total >= 4 && index % 3 === 1) return "md:col-span-6 lg:col-span-5";
+        return "md:col-span-6 lg:col-span-4";
+    }
     if (featured) return "md:col-span-6 lg:col-span-6";
     if (total >= 5 && index === 0) return "md:col-span-6 lg:col-span-6";
+    if (total >= 6 && index === 3) return "md:col-span-6 lg:col-span-5";
+    if (total >= 6 && index === 4) return "md:col-span-6 lg:col-span-7";
     return "md:col-span-6 lg:col-span-4";
 }
 
-function BentoGlassCard({ item, index, total, ctaText, defaultLink, lang, pick, onAction }) {
+function resolveCardMode(blockStyle, itemCardStyle, index) {
+    if (itemCardStyle && itemCardStyle !== "auto") return itemCardStyle;
+    if (blockStyle === "mix") {
+        const cycle = ["bento", "glass", "nordic"];
+        return cycle[index % cycle.length];
+    }
+    return blockStyle || "bento";
+}
+
+function BentoGlassCard({
+    item,
+    index,
+    total,
+    blockStyle,
+    tileSize,
+    glassOpacity,
+    matteLevel,
+    blurPx,
+    accentColor,
+    ctaText,
+    defaultLink,
+    lang,
+    pick,
+    onAction,
+}) {
     const [glow, setGlow] = useState({ x: 50, y: 20, active: false });
+    const mode = resolveCardMode(blockStyle, item.cardStyle, index);
     const featured = Boolean(item.featured);
     const badge = pick(item.badge);
     const price = pick(item.price);
@@ -275,12 +333,41 @@ function BentoGlassCard({ item, index, total, ctaText, defaultLink, lang, pick, 
     const title = pick(item.title);
     const target = item.link || defaultLink;
 
+    const rgb = hexToRgbTuple(accentColor);
+    const opacityAlpha = Math.min(Math.max(Number(glassOpacity) / 100, 0.15), 1);
+    const matteWhiteMix = Math.min(Math.max(Number(matteLevel) / 100, 0), 1);
+    const blurValue = Number(blurPx) || 0;
+
+    const surfaceStyle =
+        mode === "nordic"
+            ? {
+                  backgroundColor: `rgba(255, 255, 255, ${Math.max(opacityAlpha, 0.92)})`,
+                  borderColor: featured ? accentColor : "#E2E8F0",
+                  backdropFilter: blurValue ? `blur(${Math.min(blurValue, 8)}px)` : undefined,
+              }
+            : mode === "glass"
+            ? {
+                  backgroundColor: `rgba(${Math.round(244 + 11 * matteWhiteMix)}, ${Math.round(248 + 7 * matteWhiteMix)}, 255, ${opacityAlpha})`,
+                  borderColor: `rgba(${rgb}, ${featured ? 0.45 : 0.2})`,
+                  backdropFilter: `blur(${blurValue}px) saturate(${110 + Math.round(matteLevel * 0.4)}%)`,
+              }
+            : {
+                  backgroundColor: featured
+                      ? `rgba(${rgb}, ${0.05 + 0.05 * (1 - matteWhiteMix)})`
+                      : `rgba(255, 255, 255, ${Math.max(0.72, opacityAlpha * (0.65 + 0.35 * matteWhiteMix))})`,
+                  borderColor: featured ? `rgba(${rgb}, 0.55)` : `rgba(15, 23, 42, 0.1)`,
+                  backdropFilter: blurValue ? `blur(${Math.round(blurValue * 0.6)}px)` : undefined,
+              };
+
     const handleMove = (e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
         const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
         setGlow({ x, y, active: true });
     };
+
+    const radiusCls = mode === "nordic" ? "rounded-2xl" : "rounded-3xl";
+    const padCls = tileSize === "compact" ? "p-5" : tileSize === "expanded" ? "p-7 md:p-9" : "p-6 md:p-7";
 
     return (
         <motion.article
@@ -291,44 +378,62 @@ function BentoGlassCard({ item, index, total, ctaText, defaultLink, lang, pick, 
             transition={{ duration: 0.28, ease: EASE }}
             onMouseMove={handleMove}
             onMouseLeave={() => setGlow((g) => ({ ...g, active: false }))}
-            className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl p-6 transition-all duration-300 md:p-7 ${getBentoSpan(
+            style={surfaceStyle}
+            className={`group relative flex flex-col justify-between overflow-hidden border transition-all duration-300 hover:-translate-y-1 ${radiusCls} ${padCls} ${getCardSpan(
                 index,
                 total,
+                mode,
+                tileSize,
                 featured
             )} ${
-                featured
-                    ? "border-2 border-accent/45 bg-[#F4F7FC] shadow-[0_20px_50px_rgba(10,68,202,0.12)] hover:-translate-y-1 hover:border-accent"
-                    : "border border-white/80 bg-white/65 shadow-[0_12px_36px_rgba(10,68,202,0.07)] backdrop-blur-xl hover:-translate-y-1 hover:border-accent/35 hover:bg-white/85"
+                mode === "nordic"
+                    ? "shadow-[0_4px_20px_rgba(15,23,42,0.04)]"
+                    : "shadow-[0_14px_38px_rgba(15,23,42,0.07)]"
             }`}
             data-testid={`price-bento-card-${index}`}
         >
-            {/* Інтерактивний скляний відблиск за курсором */}
-            <div
-                className="pointer-events-none absolute inset-0 transition-opacity duration-300"
-                style={{
-                    opacity: glow.active ? 1 : 0,
-                    background: `radial-gradient(240px circle at ${glow.x}% ${glow.y}%, rgba(255,255,255,0.75), rgba(10,68,202,0.08) 45%, transparent 75%)`,
-                }}
-                aria-hidden="true"
-            />
+            {mode !== "nordic" ? (
+                <div
+                    className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+                    style={{
+                        opacity: glow.active ? 1 : 0,
+                        background: `radial-gradient(250px circle at ${glow.x}% ${glow.y}%, rgba(255,255,255,0.78), rgba(${rgb}, 0.12) 45%, transparent 75%)`,
+                    }}
+                    aria-hidden="true"
+                />
+            ) : null}
 
             <div className="relative">
                 <div className="flex items-start justify-between gap-4">
-                    <AnimatedRepairIcon iconId={item.icon || "snowflake"} featured={featured} />
-                    {badge ? (
-                        <span
-                            className={`rounded-full px-3.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${
-                                featured
-                                    ? "bg-accent text-white shadow-[0_6px_18px_rgba(10,68,202,0.25)]"
-                                    : "border border-accent/20 bg-white/85 text-accent"
-                            }`}
-                        >
-                            {badge}
-                        </span>
-                    ) : null}
+                    <AnimatedRepairIcon iconId={item.icon || "snowflake"} mode={mode} accentColor={accentColor} />
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {blockStyle === "mix" ? (
+                            <span className="rounded-full border border-border/70 bg-white/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                {mode}
+                            </span>
+                        ) : null}
+                        {badge ? (
+                            <span
+                                style={
+                                    featured
+                                        ? { backgroundColor: accentColor, color: "#FFFFFF" }
+                                        : { color: accentColor, borderColor: `rgba(${rgb}, 0.25)` }
+                                }
+                                className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${
+                                    featured ? "" : "border bg-white/85"
+                                }`}
+                            >
+                                {badge}
+                            </span>
+                        ) : null}
+                    </div>
                 </div>
 
-                <h3 className="mt-5 font-serif text-2xl font-medium leading-snug text-foreground md:text-[26px]">
+                <h3
+                    className={`mt-5 font-medium leading-snug text-foreground ${
+                        mode === "nordic" ? "font-sans text-xl md:text-2xl tracking-tight" : "font-serif text-2xl md:text-[26px]"
+                    }`}
+                >
                     {title}
                 </h3>
 
@@ -341,7 +446,8 @@ function BentoGlassCard({ item, index, total, ctaText, defaultLink, lang, pick, 
                         {lang === "ru" ? "Стоимость" : "Вартість"}
                     </span>
                     <p
-                        className="mt-0.5 font-serif text-2xl font-semibold tracking-tight text-accent md:text-3xl"
+                        style={{ color: accentColor }}
+                        className="mt-0.5 font-serif text-2xl font-semibold tracking-tight md:text-3xl"
                         data-testid={`price-bento-value-${index}`}
                     >
                         {price}
@@ -352,11 +458,14 @@ function BentoGlassCard({ item, index, total, ctaText, defaultLink, lang, pick, 
                     <a
                         href={target}
                         onClick={(e) => onAction(e, target)}
-                        className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] font-semibold transition-all ${
-                            featured
-                                ? "bg-accent text-white hover:bg-accent-hover"
-                                : "border border-border bg-white/90 text-foreground hover:border-accent hover:text-accent"
-                        }`}
+                        style={
+                            featured || mode === "bento"
+                                ? { backgroundColor: accentColor, color: "#FFFFFF" }
+                                : { borderColor: `rgba(${rgb}, 0.3)` }
+                        }
+                        className={`inline-flex items-center gap-2 px-5 py-2.5 text-[13.5px] font-semibold transition-all ${
+                            mode === "nordic" ? "rounded-xl" : "rounded-full"
+                        } ${featured || mode === "bento" ? "hover:opacity-90" : "border bg-white/90 text-foreground hover:opacity-95"}`}
                         data-testid={`price-bento-cta-${index}`}
                     >
                         {ctaText}
@@ -365,11 +474,14 @@ function BentoGlassCard({ item, index, total, ctaText, defaultLink, lang, pick, 
                 ) : (
                     <Link
                         to={target}
-                        className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] font-semibold transition-all ${
-                            featured
-                                ? "bg-accent text-white hover:bg-accent-hover"
-                                : "border border-border bg-white/90 text-foreground hover:border-accent hover:text-accent"
-                        }`}
+                        style={
+                            featured || mode === "bento"
+                                ? { backgroundColor: accentColor, color: "#FFFFFF" }
+                                : { borderColor: `rgba(${rgb}, 0.3)` }
+                        }
+                        className={`inline-flex items-center gap-2 px-5 py-2.5 text-[13.5px] font-semibold transition-all ${
+                            mode === "nordic" ? "rounded-xl" : "rounded-full"
+                        } ${featured || mode === "bento" ? "hover:opacity-90" : "border bg-white/90 text-foreground hover:opacity-95"}`}
                         data-testid={`price-bento-cta-${index}`}
                     >
                         {ctaText}
@@ -387,6 +499,14 @@ function PriceBentoBlock({ b }) {
     const items = b.items || [];
     if (!items.length) return null;
 
+    const blockStyle = b.styleVariant || "bento";
+    const tileSize = b.tileSize || "auto";
+    const glassOpacity = b.glassOpacity ?? 72;
+    const matteLevel = b.matteLevel ?? 55;
+    const blurPx = b.blurPx ?? 16;
+    const accentColor = b.accentColor || "#0A44CA";
+    const rgb = hexToRgbTuple(accentColor);
+
     const presentCats = new Set(items.map((it) => it.category).filter(Boolean));
     const filterOptions = [
         { id: "all", label: lang === "ru" ? "Все услуги" : "Усі послуги" },
@@ -396,8 +516,7 @@ function PriceBentoBlock({ b }) {
         })),
     ];
 
-    const filteredItems =
-        activeCat === "all" ? items : items.filter((it) => (it.category || "fridge") === activeCat);
+    const filteredItems = activeCat === "all" ? items : items.filter((it) => (it.category || "fridge") === activeCat);
 
     const defaultCta = lang === "ru" ? "Заказать ремонт" : "Замовити ремонт";
     const ctaText = pick(b.ctaLabel) || defaultCta;
@@ -412,11 +531,19 @@ function PriceBentoBlock({ b }) {
     };
 
     return (
-        <section className="relative overflow-hidden py-16 md:py-24" data-testid="price-bento-section">
-            <div
-                className="pointer-events-none absolute -top-24 left-1/2 h-[340px] w-[780px] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl"
-                aria-hidden="true"
-            />
+        <section
+            style={{ "--accent": accentColor }}
+            className={`relative overflow-hidden py-16 md:py-24 ${blockStyle === "nordic" ? "bg-[#FAFBFD]" : ""}`}
+            data-testid="price-bento-section"
+        >
+            {blockStyle !== "nordic" ? (
+                <div
+                    className="pointer-events-none absolute -top-24 left-1/2 h-[340px] w-[780px] -translate-x-1/2 rounded-full blur-3xl"
+                    style={{ backgroundColor: `rgba(${rgb}, 0.12)` }}
+                    aria-hidden="true"
+                />
+            ) : null}
+
             <div className={`${CONTAINER} relative`}>
                 <SectionHead title={pick(b.title)} />
                 {pick(b.subtitle) ? (
@@ -436,10 +563,13 @@ function PriceBentoBlock({ b }) {
                                     role="tab"
                                     aria-selected={active}
                                     onClick={() => setActiveCat(opt.id)}
-                                    className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-all ${
+                                    style={active ? { backgroundColor: accentColor, color: "#FFFFFF" } : undefined}
+                                    className={`px-4 py-2 text-[13px] font-semibold transition-all ${
+                                        blockStyle === "nordic" ? "rounded-xl" : "rounded-full"
+                                    } ${
                                         active
-                                            ? "bg-accent text-white shadow-[0_8px_20px_rgba(10,68,202,0.22)]"
-                                            : "border border-border bg-white/80 text-muted-foreground backdrop-blur-md hover:border-accent/40 hover:text-foreground"
+                                            ? "shadow-xs"
+                                            : "border border-border bg-white/85 text-muted-foreground hover:text-foreground"
                                     }`}
                                     data-testid={`price-bento-filter-${opt.id}`}
                                 >
@@ -459,6 +589,12 @@ function PriceBentoBlock({ b }) {
                                     item={item}
                                     index={i}
                                     total={filteredItems.length}
+                                    blockStyle={blockStyle}
+                                    tileSize={tileSize}
+                                    glassOpacity={glassOpacity}
+                                    matteLevel={matteLevel}
+                                    blurPx={blurPx}
+                                    accentColor={accentColor}
                                     ctaText={ctaText}
                                     defaultLink={defaultLink}
                                     lang={lang}
