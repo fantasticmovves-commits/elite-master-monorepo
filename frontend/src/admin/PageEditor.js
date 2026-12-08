@@ -1,19 +1,28 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Plus, Save, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, Plus, Save, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { ImageField, LangField, ServiceCategoryPicker, ServiceIconPicker } from "@/admin/fields";
+import {
+    ACCENT_COLOR_PRESETS,
+    CARD_STYLE_OVERRIDES,
+    ImageField,
+    LangField,
+    PRICE_BLOCK_STYLES,
+    ServiceCategoryPicker,
+    ServiceIconPicker,
+    TILE_SIZE_OPTIONS,
+} from "@/admin/fields";
 
 const BLOCK_TYPES = {
     hero: "Головний екран (hero)",
     marquee: "Біжучий рядок (бренди)",
     services: "Послуги (бенто-сітка)",
-    priceBento: "Ціни — Bento & Glass",
+    priceBento: "Ціни — Bento / Glass / Скандинавський / Мікс",
     stats: "Цифри",
     steps: "Кроки",
     text: "Текст",
@@ -38,6 +47,7 @@ const EMPTY_ITEM = {
         badge: {},
         category: "fridge",
         icon: "snowflake",
+        cardStyle: "auto",
         featured: false,
         link: "#zayavka",
     },
@@ -63,6 +73,7 @@ const PRICE_BENTO_PRESETS = [
             },
             category: "fridge",
             icon: "droplets",
+            cardStyle: "glass",
             featured: true,
             link: "#zayavka",
         },
@@ -79,6 +90,7 @@ const PRICE_BENTO_PRESETS = [
             },
             category: "fridge",
             icon: "cpu",
+            cardStyle: "bento",
             featured: false,
             link: "#zayavka",
         },
@@ -88,18 +100,160 @@ const PRICE_BENTO_PRESETS = [
         item: {
             title: { ua: "Комплексна діагностика несправності", ru: "Комплексная диагностика неисправности" },
             price: { ua: "від 300 грн", ru: "от 300 грн" },
-            badge: { ua: "Швидко", ru: "Быстро" },
+            badge: { ua: "Скандинавський стандарт", ru: "Скандинавский стандарт" },
             text: {
                 ua: "Точне визначення причини поломки та прозора оцінка вартості до ремонту.",
                 ru: "Точное определение причины поломки и прозрачная оценка стоимости до ремонта.",
             },
             category: "diagnostic",
             icon: "wrench",
+            cardStyle: "nordic",
             featured: false,
             link: "#zayavka",
         },
     },
 ];
+
+function PriceBentoCustomizer({ block, update }) {
+    const styleVariant = block.styleVariant || "bento";
+    const tileSize = block.tileSize || "auto";
+    const glassOpacity = block.glassOpacity ?? 72;
+    const matteLevel = block.matteLevel ?? 55;
+    const blurPx = block.blurPx ?? 16;
+    const accentColor = block.accentColor || "#0A44CA";
+
+    return (
+        <div className="space-y-4 rounded-2xl border border-border/80 bg-[#F9F8F6] p-4" data-testid="pricebento-customizer">
+            <div className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-foreground">
+                <SlidersHorizontal className="h-4 w-4 text-accent" aria-hidden="true" />
+                Стиль блоку та кастомізація
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                    <Label>Стиль оформлення блоку</Label>
+                    <select
+                        value={styleVariant}
+                        onChange={(e) => update({ styleVariant: e.target.value })}
+                        className="w-full rounded-xl border border-input bg-white px-3.5 py-2.5 text-[14px]"
+                        data-testid="pricebento-style-select"
+                    >
+                        {PRICE_BLOCK_STYLES.map((st) => (
+                            <option key={st.id} value={st.id}>
+                                {st.label}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
+                <div className="space-y-1.5">
+                    <Label>Розмір плиток у сітці</Label>
+                    <select
+                        value={tileSize}
+                        onChange={(e) => update({ tileSize: e.target.value })}
+                        className="w-full rounded-xl border border-input bg-white px-3.5 py-2.5 text-[14px]"
+                        data-testid="pricebento-tilesize-select"
+                    >
+                        {TILE_SIZE_OPTIONS.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                                {opt.label}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                    <div className="flex justify-between text-[12px]">
+                        <Label>Прозорість карток</Label>
+                        <span className="font-semibold text-muted-foreground">{glassOpacity}%</span>
+                    </div>
+                    <input
+                        type="range"
+                        min={15}
+                        max={100}
+                        value={glassOpacity}
+                        onChange={(e) => update({ glassOpacity: Number(e.target.value) })}
+                        className="w-full accent-[var(--accent)]"
+                        data-testid="pricebento-opacity-range"
+                    />
+                </div>
+
+                <div className="space-y-1.5">
+                    <div className="flex justify-between text-[12px]">
+                        <Label>Матовість поверхні</Label>
+                        <span className="font-semibold text-muted-foreground">{matteLevel}%</span>
+                    </div>
+                    <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={matteLevel}
+                        onChange={(e) => update({ matteLevel: Number(e.target.value) })}
+                        className="w-full accent-[var(--accent)]"
+                        data-testid="pricebento-matte-range"
+                    />
+                </div>
+
+                <div className="space-y-1.5">
+                    <div className="flex justify-between text-[12px]">
+                        <Label>Розмиття фону (blur)</Label>
+                        <span className="font-semibold text-muted-foreground">{blurPx}px</span>
+                    </div>
+                    <input
+                        type="range"
+                        min={0}
+                        max={32}
+                        value={blurPx}
+                        onChange={(e) => update({ blurPx: Number(e.target.value) })}
+                        className="w-full accent-[var(--accent)]"
+                        data-testid="pricebento-blur-range"
+                    />
+                </div>
+            </div>
+
+            <div className="space-y-2">
+                <Label>Акцентний колір блоку та іконок</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                    {ACCENT_COLOR_PRESETS.map((preset) => (
+                        <button
+                            key={preset.value}
+                            type="button"
+                            onClick={() => update({ accentColor: preset.value })}
+                            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[12px] font-medium transition-all ${
+                                accentColor.toLowerCase() === preset.value.toLowerCase()
+                                    ? "border-foreground bg-white font-semibold shadow-xs"
+                                    : "border-border bg-white/80 text-muted-foreground hover:text-foreground"
+                            }`}
+                            data-testid={`pricebento-color-${preset.value.replace("#", "")}`}
+                        >
+                            <span className="h-3.5 w-3.5 rounded-full border border-black/10" style={{ backgroundColor: preset.value }} />
+                            {preset.name}
+                        </button>
+                    ))}
+                    <div className="flex items-center gap-2">
+                        <input
+                            type="color"
+                            value={accentColor}
+                            onChange={(e) => update({ accentColor: e.target.value })}
+                            className="h-8 w-10 cursor-pointer rounded-lg border border-border bg-white p-0.5"
+                            aria-label="Обрати свій колір"
+                            data-testid="pricebento-color-picker"
+                        />
+                        <Input
+                            value={accentColor}
+                            onChange={(e) => update({ accentColor: e.target.value })}
+                            className="h-8 w-28 bg-white text-[12px]"
+                            placeholder="#0A44CA"
+                            data-testid="pricebento-color-input"
+                        />
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
 
 export function SeoEditor({ seo = {}, onChange }) {
     const [tab, setTab] = useState("ua");
@@ -178,7 +332,8 @@ function ItemList({ label, items = [], onChange, fields, addDefault = {}, allowD
                 <div key={i} className="space-y-3 rounded-xl border border-border/60 bg-[#F9F8F6] p-4" data-testid={`item-row-${i}`}>
                     <div className="flex items-center justify-between">
                         <span className="text-[12px] font-semibold text-muted-foreground">
-                            #{i + 1} {item.featured ? "• Скандинавський акцент" : ""}
+                            #{i + 1} {item.featured ? "• Виділена плитка" : ""}{" "}
+                            {item.cardStyle && item.cardStyle !== "auto" ? `• ${item.cardStyle}` : ""}
                         </span>
                         <div className="flex gap-1">
                             {allowDuplicate ? (
@@ -232,6 +387,22 @@ function ItemList({ label, items = [], onChange, fields, addDefault = {}, allowD
                                 value={item[f.key] || "fridge"}
                                 onChange={(v) => onChange(items.map((it, j) => (j === i ? { ...it, [f.key]: v } : it)))}
                             />
+                        ) : f.cardStylePicker ? (
+                            <div key={f.key} className="space-y-1.5">
+                                <Label>{f.label}</Label>
+                                <select
+                                    value={item[f.key] || "auto"}
+                                    onChange={(e) => onChange(items.map((it, j) => (j === i ? { ...it, [f.key]: e.target.value } : it)))}
+                                    className="w-full rounded-xl border border-input bg-white px-4 py-2.5 text-[14px]"
+                                    data-testid={`card-style-select-${i}`}
+                                >
+                                    {CARD_STYLE_OVERRIDES.map((cs) => (
+                                        <option key={cs.id} value={cs.id}>
+                                            {cs.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                         ) : f.toggle ? (
                             <label key={f.key} className="flex items-center gap-2.5 pt-1 text-[14px] font-medium">
                                 <Switch
@@ -305,6 +476,7 @@ function BlockBody({ block, update }) {
         case "priceBento":
             return (
                 <div className="space-y-4">
+                    <PriceBentoCustomizer block={block} update={u} />
                     <LangField label="Заголовок блоку" value={block.title || {}} onChange={(v) => u({ title: v })} />
                     <LangField label="Короткий підзаголовок" value={block.subtitle || {}} onChange={(v) => u({ subtitle: v })} textarea />
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -315,7 +487,7 @@ function BlockBody({ block, update }) {
                         </div>
                     </div>
                     <ItemList
-                        label="Позиції цін (Bento & Glass)"
+                        label="Позиції цін"
                         items={block.items || []}
                         onChange={(items) => u({ items })}
                         addDefault={EMPTY_ITEM.priceBento}
@@ -328,7 +500,8 @@ function BlockBody({ block, update }) {
                             { key: "text", label: "Що входить у вартість", lang: true, textarea: true },
                             { key: "category", label: "Категорія", categoryPicker: true },
                             { key: "icon", label: "Іконка", iconPicker: true },
-                            { key: "featured", label: "Скандинавське виділення послуги (акцентна плитка)", toggle: true },
+                            { key: "cardStyle", label: "Стиль окремої плитки", cardStylePicker: true },
+                            { key: "featured", label: "Акцентне виділення картки", toggle: true },
                             { key: "link", label: "Посилання (за замовчуванням #zayavka)" },
                         ]}
                     />

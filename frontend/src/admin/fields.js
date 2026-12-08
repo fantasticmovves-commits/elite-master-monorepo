@@ -29,6 +29,35 @@ export const REPAIR_CATEGORIES = [
     { id: "diagnostic", ua: "Діагностика", ru: "Диагностика" },
 ];
 
+export const PRICE_BLOCK_STYLES = [
+    { id: "bento", label: "1. Bento — плитки різного розміру, сучасна сітка" },
+    { id: "glass", label: "2. Glass — напівматові скляні плитки різного розміру" },
+    { id: "nordic", label: "3. Чисто скандинавський — світлий мінімалізм та простір" },
+    { id: "mix", label: "4. Мікс (Bento + Glass + Скандинавський) з кастомізацією" },
+];
+
+export const TILE_SIZE_OPTIONS = [
+    { id: "auto", label: "Авто (різні розміри у сітці)" },
+    { id: "balanced", label: "Рівномірні середні картки" },
+    { id: "compact", label: "Компактні плитки" },
+    { id: "expanded", label: "Збільшені картки з акцентом" },
+];
+
+export const CARD_STYLE_OVERRIDES = [
+    { id: "auto", label: "За стилем блоку / авто" },
+    { id: "bento", label: "Bento плитка" },
+    { id: "glass", label: "Glass скляна картка" },
+    { id: "nordic", label: "Скандинавська картка" },
+];
+
+export const ACCENT_COLOR_PRESETS = [
+    { name: "Королівський синій", value: "#0A44CA" },
+    { name: "Льодовиковий блакитний", value: "#0284C7" },
+    { name: "Скандинавський графіт", value: "#1E293B" },
+    { name: "Смарагдовий сервіс", value: "#0D9488" },
+    { name: "Індиго", value: "#4338CA" },
+];
+
 export function ServiceIconPicker({ value = "snowflake", onChange }) {
     return (
         <div className="space-y-1.5">
