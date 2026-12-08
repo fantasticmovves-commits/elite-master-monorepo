@@ -137,6 +137,7 @@ class SettingsModel(BaseModel):
     telegram_chat_id: str = ""
     theme_mode: str = "summer"
     admin_bg: str = "light"
+    admin_nav_glass: bool = False
     address: Dict[str, str] = Field(default_factory=dict)
     hours: Dict[str, str] = Field(default_factory=dict)
     viber: str = ""
