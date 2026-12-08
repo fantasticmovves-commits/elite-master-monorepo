@@ -19,6 +19,8 @@ const EMPTY = {
     theme_mode: "summer",
     admin_bg: "light",
     admin_nav_glass: false,
+    admin_nav_style: "classic",
+    admin_nav_bento: false,
     address: {},
     hours: {},
     viber: "",
@@ -185,20 +187,47 @@ export default function SettingsAdmin() {
                     </p>
                 </div>
 
-                <div className="space-y-4 admin-card p-5" data-testid="admin-nav-glass-card">
-                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Меню адмінки</p>
+                <div className="space-y-4 admin-card p-5" data-testid="admin-nav-style-card">
+                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Стиль плиток меню</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        {[
+                            { key: "classic", label: "Classic", hint: "Кольорові metro-плитки" },
+                            { key: "glass", label: "Glass", hint: "Нейтральне скло без кольору" },
+                            { key: "aurora", label: "Aurora mesh", hint: "Живий градієнт + м’яке сяйво" },
+                            { key: "conic", label: "Conic shine", hint: "Анімована обводка-блік" },
+                            { key: "status", label: "Status glow", hint: "Підсвітка, коли є цифри" },
+                            { key: "noise", label: "Noise + depth", hint: "Зерно і м’який об’єм" },
+                            { key: "edge", label: "Edge", hint: "Темна matte + shine edge" },
+                        ].map((opt) => {
+                            const active = (form.admin_nav_style || "classic") === opt.key;
+                            return (
+                                <button
+                                    key={opt.key}
+                                    type="button"
+                                    onClick={() => set({ admin_nav_style: opt.key, admin_nav_glass: opt.key === "glass" })}
+                                    className={`rounded-xl border p-3 text-left transition-all ${
+                                        active ? "border-accent ring-2 ring-accent/30" : "border-border hover:border-accent/40"
+                                    }`}
+                                    data-testid={`admin-nav-style-${opt.key}`}
+                                >
+                                    <span className="block text-[13.5px] font-semibold">{opt.label}</span>
+                                    <span className="block text-[11.5px] text-muted-foreground">{opt.hint}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
                     <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 transition-colors hover:border-accent/40">
                         <input
                             type="checkbox"
                             className="mt-1 h-4 w-4 accent-[rgb(var(--accent-rgb))]"
-                            checked={Boolean(form.admin_nav_glass)}
-                            onChange={(e) => set({ admin_nav_glass: e.target.checked })}
-                            data-testid="admin-nav-glass-toggle"
+                            checked={Boolean(form.admin_nav_bento)}
+                            onChange={(e) => set({ admin_nav_bento: e.target.checked })}
+                            data-testid="admin-nav-bento-toggle"
                         />
                         <span>
-                            <span className="block text-[14px] font-semibold">Glass-ефект на плитках меню</span>
+                            <span className="block text-[14px] font-semibold">Bento sizes</span>
                             <span className="mt-1 block text-[12.5px] text-muted-foreground">
-                                Форма плиток не змінюється. З’являється скло (blur + м’який блиск), а колір кожної плитки лишається видно.
+                                Різні розміри плиток (ширші/вищі), як у bento-grid. Форма скруглення лишається.
                             </span>
                         </span>
                     </label>

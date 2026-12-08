@@ -122,13 +122,79 @@ function SidebarBackdrop() {
 
 const REDUCED_MOTION = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
-function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDragEndAt, glass = false }) {
+const NOISE_BG = "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")";
+
+const BENTO_SPAN = {
+    leads: "col-span-2 row-span-1",
+    agent: "col-span-1 row-span-2",
+    analytics: "col-span-1 row-span-1",
+    pages: "col-span-1 row-span-1",
+    menus: "col-span-1 row-span-1",
+    blog: "col-span-1 row-span-1",
+    media: "col-span-1 row-span-1",
+    security: "col-span-1 row-span-1",
+    settings: "col-span-1 row-span-1",
+};
+
+function tileFaceStyle(style, item, live) {
+    const color = item.color;
+    if (style === "glass") {
+        return {
+            backgroundColor: "rgba(255,255,255,0.22)",
+            backgroundImage: "linear-gradient(155deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.18) 42%, rgba(255,255,255,0.08) 100%)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 0 1px rgba(255,255,255,0.4)",
+            backdropFilter: "blur(16px) saturate(1.5)",
+            WebkitBackdropFilter: "blur(16px) saturate(1.5)",
+        };
+    }
+    if (style === "aurora") {
+        return {
+            backgroundColor: color,
+            backgroundImage: `radial-gradient(ellipse 80% 60% at 20% 20%, rgba(255,255,255,0.35), transparent 50%), radial-gradient(ellipse 70% 50% at 80% 30%, rgba(255,255,255,0.2), transparent 45%), linear-gradient(135deg, ${color} 0%, ${color}cc 40%, rgba(255,255,255,0.12) 100%)`,
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.12)",
+            backgroundSize: "200% 200%",
+            animation: REDUCED_MOTION ? undefined : "emAuroraShift 10s ease-in-out infinite",
+        };
+    }
+    if (style === "edge") {
+        return {
+            backgroundColor: "#1a1d24",
+            backgroundImage: `linear-gradient(155deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 50%, rgba(0,0,0,0.25) 100%)`,
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.12), inset 0 0 0 1px rgba(255,255,255,0.06)",
+        };
+    }
+    if (style === "noise") {
+        return {
+            backgroundColor: color,
+            backgroundImage: `linear-gradient(155deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.04) 40%, rgba(0,0,0,0.22) 100%)`,
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.28), 0 8px 20px rgba(0,0,0,0.28), 0 2px 4px rgba(0,0,0,0.18)",
+        };
+    }
+    if (style === "status") {
+        return {
+            backgroundColor: color,
+            backgroundImage: "linear-gradient(155deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 42%, rgba(0,0,0,0.18) 100%)",
+            boxShadow: live
+                ? `inset 0 1px 0 rgba(255,255,255,0.3), 0 0 0 1px rgba(255,255,255,0.2), 0 0 24px ${color}99`
+                : "inset 0 1px 0 rgba(255,255,255,0.25), inset 0 0 0 1px rgba(255,255,255,0.10)",
+        };
+    }
+    // classic, conic (conic is border overlay)
+    return {
+        backgroundColor: color,
+        backgroundImage: "linear-gradient(155deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.02) 42%, rgba(0,0,0,0.20) 100%)",
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.25), inset 0 0 0 1px rgba(255,255,255,0.10)",
+    };
+}
+
+function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDragEndAt, styleKey = "classic", bento = false }) {
     const ref = useRef(null);
     const playedRef = useRef(false);
     const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
     const [glow, setGlow] = useState({ x: 50, y: 50, o: 0 });
     const [flipped, setFlipped] = useState(false);
     const live = count > 0;
+    const style = styleKey || "classic";
 
     useEffect(() => {
         playedRef.current = true;
@@ -165,9 +231,21 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
         setGlow((g) => ({ ...g, o: 0 }));
     };
 
+    const face = tileFaceStyle(style, item, live);
+    const spanClass = bento ? (BENTO_SPAN[item.key] || "col-span-1") : item.wide ? "col-span-2" : "";
+    const tall = bento && item.key === "agent";
+
+    const outerShadow = (() => {
+        if (style === "glass") return active ? "ring-2 ring-white/80 shadow-[0_12px_36px_rgba(31,38,135,0.22)]" : "shadow-[0_8px_28px_rgba(31,38,135,0.16)]";
+        if (style === "noise") return active ? "ring-2 ring-white/70 shadow-[0_14px_32px_rgba(0,0,0,0.4)]" : "shadow-[0_10px_24px_rgba(0,0,0,0.32)]";
+        if (style === "status" && live) return active ? "ring-2 ring-white shadow-[0_0_28px_rgba(255,255,255,0.25)]" : "shadow-[0_0_22px_rgba(255,255,255,0.12)]";
+        if (style === "edge") return active ? "ring-1 ring-white/40 shadow-[0_10px_28px_rgba(0,0,0,0.45)]" : "shadow-[0_6px_18px_rgba(0,0,0,0.35)]";
+        return active ? "ring-2 ring-white shadow-[0_10px_28px_rgba(0,0,0,0.45)]" : "shadow-[0_4px_14px_rgba(0,0,0,0.3)]";
+    })();
+
     return (
         <motion.div
-            className={`relative ${item.wide ? "col-span-2" : ""}`}
+            className={`relative ${spanClass}`}
             initial={playedRef.current ? false : { opacity: 0, y: 18, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ delay: 0.05 + index * 0.06, type: "spring", stiffness: 170, damping: 16 }}
@@ -184,44 +262,54 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
                 }}
                 onMouseMove={onMove}
                 onMouseLeave={onLeave}
-                className={`group relative block h-24 overflow-hidden rounded-lg text-white ${
-                    glass
-                        ? active
-                            ? "ring-2 ring-white/80 shadow-[0_12px_36px_rgba(31,38,135,0.22)]"
-                            : "shadow-[0_8px_28px_rgba(31,38,135,0.16)]"
-                        : active
-                            ? "ring-2 ring-white shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
-                            : "shadow-[0_4px_14px_rgba(0,0,0,0.3)]"
-                }`}
+                className={`group relative block overflow-hidden rounded-lg text-white ${tall ? "h-full min-h-[12.5rem]" : "h-24"} ${outerShadow}`}
                 style={{ perspective: 700 }}
                 data-testid={`admin-nav-${item.key}`}
             >
+                {/* Conic border shine */}
+                {(style === "conic" || style === "edge") && !REDUCED_MOTION ? (
+                    <span
+                        className="pointer-events-none absolute -inset-[1px] rounded-lg opacity-90"
+                        style={{
+                            background: `conic-gradient(from var(--em-angle, 0deg), transparent 0%, ${item.color} 12%, #fff 18%, transparent 30%)`,
+                            animation: "emConicSpin 4s linear infinite",
+                        }}
+                        aria-hidden="true"
+                    />
+                ) : null}
+                {(style === "conic" || style === "edge") ? (
+                    <span className="pointer-events-none absolute inset-[1.5px] rounded-[7px] bg-[#12151c]" aria-hidden="true" />
+                ) : null}
+
                 <motion.div
                     className="absolute inset-0"
-                    style={{ transformStyle: "preserve-3d" }}
+                    style={{ transformStyle: "preserve-3d", inset: (style === "conic" || style === "edge") ? 1.5 : 0 }}
                     animate={flipped ? { rotateY: 180, rotateX: 0 } : { rotateY: tilt.ry, rotateX: tilt.rx }}
                     transition={flipped ? { duration: 0.65, ease: [0.16, 1, 0.3, 1] } : { type: "spring", stiffness: 260, damping: 22 }}
                 >
                     <div
                         className="absolute inset-0 flex flex-col justify-between p-3"
-                        style={{
-                            backgroundColor: glass ? "rgba(255,255,255,0.22)" : item.color,
-                            backgroundImage: glass
-                                ? "linear-gradient(155deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.18) 42%, rgba(255,255,255,0.08) 100%)"
-                                : "linear-gradient(155deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.02) 42%, rgba(0,0,0,0.20) 100%)",
-                            boxShadow: glass
-                                ? "inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 0 1px rgba(255,255,255,0.4)"
-                                : "inset 0 1px 0 rgba(255,255,255,0.25), inset 0 0 0 1px rgba(255,255,255,0.10)",
-                            backdropFilter: glass ? "blur(16px) saturate(1.5)" : undefined,
-                            WebkitBackdropFilter: glass ? "blur(16px) saturate(1.5)" : undefined,
-                            backfaceVisibility: "hidden",
-                        }}
+                        style={{ ...face, backfaceVisibility: "hidden" }}
                     >
+                        {style === "noise" ? (
+                            <span
+                                className="pointer-events-none absolute inset-0 opacity-[0.18] mix-blend-overlay"
+                                style={{ backgroundImage: NOISE_BG }}
+                                aria-hidden="true"
+                            />
+                        ) : null}
+                        {style === "aurora" ? (
+                            <span
+                                className="pointer-events-none absolute -left-6 top-0 h-24 w-24 rounded-full opacity-40 blur-2xl"
+                                style={{ background: "rgba(255,255,255,0.5)", animation: REDUCED_MOTION ? undefined : "emAuroraOrb 7s ease-in-out infinite" }}
+                                aria-hidden="true"
+                            />
+                        ) : null}
                         <span
                             className="pointer-events-none absolute -right-4 -top-6 h-20 w-20 rounded-full bg-white/10 transition-transform duration-300 group-hover:scale-125"
                             aria-hidden="true"
                         />
-                        <div className="flex items-start gap-2">
+                        <div className="relative z-[1] flex items-start gap-2">
                             <item.icon className="h-7 w-7" aria-hidden="true" />
                             {live ? (
                                 <motion.span
@@ -229,28 +317,26 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
                                     initial={{ scale: 0.3, opacity: 0 }}
                                     animate={{ scale: 1, opacity: 1 }}
                                     transition={{ type: "spring", stiffness: 500, damping: 15 }}
-                                    className="min-w-6 rounded-sm bg-white/95 px-1.5 py-0.5 text-center text-[13px] font-extrabold leading-none text-[#14161A]"
+                                    className={`min-w-6 rounded-sm px-1.5 py-0.5 text-center text-[13px] font-extrabold leading-none ${
+                                        style === "status" ? "bg-white text-[#14161A] shadow-[0_0_12px_rgba(255,255,255,0.65)]" : "bg-white/95 text-[#14161A]"
+                                    }`}
                                     data-testid={item.key === "security" ? "security-alert-badge" : `admin-nav-badge-${item.key}`}
                                 >
                                     {count}
                                 </motion.span>
                             ) : null}
                         </div>
-                        <span className="text-[13.5px] font-semibold leading-tight">{item.label}</span>
-                        <TileCharacter ckey={item.key} seed={index} suit={glass ? "#94a3b8" : item.color} />
+                        <span className="relative z-[1] text-[13.5px] font-semibold leading-tight">{item.label}</span>
+                        <TileCharacter ckey={item.key} seed={index} suit={style === "glass" || style === "edge" ? "#94a3b8" : item.color} />
                     </div>
                     <div
                         className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 p-3"
                         style={{
-                            backgroundColor: glass ? "rgba(255,255,255,0.2)" : item.color,
-                            backgroundImage: glass
-                                ? "linear-gradient(155deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.14) 55%, rgba(255,255,255,0.08) 100%)"
+                            backgroundColor: style === "glass" || style === "edge" ? "rgba(255,255,255,0.16)" : item.color,
+                            backgroundImage: style === "glass"
+                                ? "linear-gradient(155deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.12) 100%)"
                                 : "linear-gradient(155deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.42) 100%)",
-                            boxShadow: glass
-                                ? "inset 0 1px 0 rgba(255,255,255,0.55), inset 0 0 0 1px rgba(255,255,255,0.35)"
-                                : "inset 0 1px 0 rgba(255,255,255,0.15), inset 0 0 0 1px rgba(255,255,255,0.08)",
-                            backdropFilter: glass ? "blur(16px) saturate(1.45)" : undefined,
-                            WebkitBackdropFilter: glass ? "blur(16px) saturate(1.45)" : undefined,
+                            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.15), inset 0 0 0 1px rgba(255,255,255,0.08)",
                             backfaceVisibility: "hidden",
                             transform: "rotateY(180deg)",
                         }}
@@ -261,14 +347,22 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
                     </div>
                 </motion.div>
 
+                {/* Status glow halo */}
+                {(style === "status" && live) || (live && style === "aurora") ? (
+                    <span
+                        className="pointer-events-none absolute inset-0 rounded-lg"
+                        style={{ boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.25), 0 0 18px ${item.color}66`, animation: REDUCED_MOTION ? undefined : "emStatusPulse 2.4s ease-in-out infinite" }}
+                        aria-hidden="true"
+                    />
+                ) : null}
+
                 <span
                     className="pointer-events-none absolute inset-0 transition-opacity duration-300"
                     style={{ background: `radial-gradient(140px circle at ${glow.x}% ${glow.y}%, rgba(255,255,255,0.32), transparent 65%)`, opacity: glow.o }}
                     aria-hidden="true"
                 />
-                <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-md" aria-hidden="true">
-                    <span className="absolute inset-y-0 -left-2/3 w-1/2 skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[380%]" />
-                </span>
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/25 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" aria-hidden="true" />
+                <span className="pointer-events-none absolute -left-1/3 inset-y-0 w-1/2 skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[380%]" />
             </Link>
         </motion.div>
     );
@@ -277,7 +371,8 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
 function NavLinks({ pathname, onNavigate, horizontal = false, layout, onLayoutChange }) {
     const qc = useQueryClient();
     const settings = useSettings();
-    const adminNavGlass = Boolean(settings?.admin_nav_glass);
+    const adminNavStyle = settings?.admin_nav_style || (settings?.admin_nav_glass ? "glass" : "classic");
+    const adminNavBento = Boolean(settings?.admin_nav_bento);
     const { data: secStatus } = useQuery({
         queryKey: ["security-status"],
         queryFn: async () => (await api.get("/admin/security/status")).data,
@@ -370,7 +465,7 @@ function NavLinks({ pathname, onNavigate, horizontal = false, layout, onLayoutCh
             </div>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={onDragStart} onDragEnd={onDragEnd}>
                 <SortableContext items={items.map((i) => i.key)} strategy={rectSortingStrategy}>
-                    <div className={horizontal ? "flex gap-2 overflow-x-auto p-1 pb-3" : "grid grid-cols-2 gap-2"}>
+                    <div className={horizontal ? "flex gap-2 overflow-x-auto p-1 pb-3" : adminNavBento ? "grid auto-rows-[6rem] grid-cols-2 gap-2" : "grid grid-cols-2 gap-2"}>
                         {items.map((item, i) => {
                             const active = item.exact ? pathname === "/admin" : pathname.startsWith(item.to);
                             return (
@@ -384,7 +479,8 @@ function NavLinks({ pathname, onNavigate, horizontal = false, layout, onLayoutCh
                                     draggingRef={draggingRef}
                                     lastDragEndAt={lastDragEndAt}
                                     horizontal={horizontal}
-                                    glass={adminNavGlass}
+                                    styleKey={adminNavStyle}
+                                    bento={adminNavBento && !horizontal}
                                 />
                             );
                         })}
@@ -406,7 +502,7 @@ function SortableMetroTile(props) {
                 transition,
                 zIndex: isDragging ? 50 : undefined,
             }}
-            className={`${props.horizontal ? "w-36 shrink-0" : ""} ${isDragging ? "scale-[1.06] rotate-2 opacity-95 drop-shadow-2xl" : ""}`}
+            className={`${props.horizontal ? "w-36 shrink-0" : ""} ${props.bento && props.item?.key === "agent" ? "row-span-2" : ""} ${isDragging ? "scale-[1.06] rotate-2 opacity-95 drop-shadow-2xl" : ""}`}
             {...attributes}
             {...listeners}
             onPointerDown={(e) => {
