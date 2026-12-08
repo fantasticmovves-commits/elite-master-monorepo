@@ -5,8 +5,27 @@ import api from "@/api";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { motion, useScroll, useTransform } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Check, Clock, Mail, MapPin, MessageCircle, Phone, ShieldCheck, Star } from "lucide-react";
+import { AnimatePresence, motion, useScroll, useTransform } from "framer-motion";
+import {
+    ArrowRight,
+    ArrowUpRight,
+    Check,
+    Clock,
+    Cpu,
+    Droplets,
+    Gauge,
+    Mail,
+    MapPin,
+    MessageCircle,
+    Phone,
+    ShieldCheck,
+    Snowflake,
+    Sparkles,
+    Star,
+    WashingMachine,
+    Wind,
+    Wrench,
+} from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import Reveal, { EASE, SectionHead } from "@/components/site/Reveal";
 import Marquee from "@/components/site/Marquee";
@@ -15,6 +34,7 @@ import { LeadForm, FormContainer } from "@/components/site/LeadForm";
 import { STR } from "@/i18n";
 import { useLang } from "@/context/LangContext";
 import { phoneToTel, useSettings } from "@/hooks/useSiteData";
+import { REPAIR_CATEGORIES } from "@/admin/fields";
 
 const CONTAINER = "mx-auto max-w-[1200px] px-6 md:px-10";
 
@@ -194,6 +214,260 @@ function ServicesBlock({ b }) {
                             </Link>
                         ))}
                     </div>
+                </Reveal>
+            </div>
+        </section>
+    );
+}
+
+const ICON_MAP = {
+    snowflake: Snowflake,
+    droplets: Droplets,
+    cpu: Cpu,
+    gauge: Gauge,
+    washing: WashingMachine,
+    dishwasher: Sparkles,
+    wind: Wind,
+    wrench: Wrench,
+    shield: ShieldCheck,
+};
+
+function AnimatedRepairIcon({ iconId, featured }) {
+    const IconComp = ICON_MAP[iconId] || Snowflake;
+    const anim =
+        iconId === "snowflake"
+            ? { rotate: [0, 360], transition: { duration: 14, repeat: Infinity, ease: "linear" } }
+            : iconId === "droplets"
+            ? { y: [0, -4, 0], scale: [1, 1.08, 1], transition: { duration: 2.3, repeat: Infinity, ease: "easeInOut" } }
+            : iconId === "wind"
+            ? { x: [0, 3, -2, 0], transition: { duration: 2.6, repeat: Infinity, ease: "easeInOut" } }
+            : iconId === "wrench"
+            ? { rotate: [0, -16, 12, 0], transition: { duration: 3.2, repeat: Infinity, ease: "easeInOut" } }
+            : { scale: [1, 1.09, 1], transition: { duration: 2.8, repeat: Infinity, ease: "easeInOut" } };
+
+    return (
+        <motion.span
+            animate={anim}
+            className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110 ${
+                featured
+                    ? "bg-accent text-white shadow-[0_10px_24px_rgba(10,68,202,0.28)]"
+                    : "border border-white/80 bg-white/75 text-accent shadow-[0_8px_24px_rgba(10,68,202,0.10)] backdrop-blur-md"
+            }`}
+            aria-hidden="true"
+        >
+            <IconComp className="h-5 w-5" />
+        </motion.span>
+    );
+}
+
+function getBentoSpan(index, total, featured) {
+    if (featured) return "md:col-span-6 lg:col-span-6";
+    if (total >= 5 && index === 0) return "md:col-span-6 lg:col-span-6";
+    return "md:col-span-6 lg:col-span-4";
+}
+
+function BentoGlassCard({ item, index, total, ctaText, defaultLink, lang, pick, onAction }) {
+    const [glow, setGlow] = useState({ x: 50, y: 20, active: false });
+    const featured = Boolean(item.featured);
+    const badge = pick(item.badge);
+    const price = pick(item.price);
+    const desc = pick(item.text);
+    const title = pick(item.title);
+    const target = item.link || defaultLink;
+
+    const handleMove = (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
+        const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
+        setGlow({ x, y, active: true });
+    };
+
+    return (
+        <motion.article
+            layout
+            initial={{ opacity: 0, y: 14, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.28, ease: EASE }}
+            onMouseMove={handleMove}
+            onMouseLeave={() => setGlow((g) => ({ ...g, active: false }))}
+            className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl p-6 transition-all duration-300 md:p-7 ${getBentoSpan(
+                index,
+                total,
+                featured
+            )} ${
+                featured
+                    ? "border-2 border-accent/45 bg-[#F4F7FC] shadow-[0_20px_50px_rgba(10,68,202,0.12)] hover:-translate-y-1 hover:border-accent"
+                    : "border border-white/80 bg-white/65 shadow-[0_12px_36px_rgba(10,68,202,0.07)] backdrop-blur-xl hover:-translate-y-1 hover:border-accent/35 hover:bg-white/85"
+            }`}
+            data-testid={`price-bento-card-${index}`}
+        >
+            {/* Інтерактивний скляний відблиск за курсором */}
+            <div
+                className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+                style={{
+                    opacity: glow.active ? 1 : 0,
+                    background: `radial-gradient(240px circle at ${glow.x}% ${glow.y}%, rgba(255,255,255,0.75), rgba(10,68,202,0.08) 45%, transparent 75%)`,
+                }}
+                aria-hidden="true"
+            />
+
+            <div className="relative">
+                <div className="flex items-start justify-between gap-4">
+                    <AnimatedRepairIcon iconId={item.icon || "snowflake"} featured={featured} />
+                    {badge ? (
+                        <span
+                            className={`rounded-full px-3.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${
+                                featured
+                                    ? "bg-accent text-white shadow-[0_6px_18px_rgba(10,68,202,0.25)]"
+                                    : "border border-accent/20 bg-white/85 text-accent"
+                            }`}
+                        >
+                            {badge}
+                        </span>
+                    ) : null}
+                </div>
+
+                <h3 className="mt-5 font-serif text-2xl font-medium leading-snug text-foreground md:text-[26px]">
+                    {title}
+                </h3>
+
+                {desc ? <p className="mt-2.5 text-[14px] leading-relaxed text-muted-foreground">{desc}</p> : null}
+            </div>
+
+            <div className="relative mt-7 flex flex-wrap items-end justify-between gap-4 border-t border-border/60 pt-5">
+                <div>
+                    <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                        {lang === "ru" ? "Стоимость" : "Вартість"}
+                    </span>
+                    <p
+                        className="mt-0.5 font-serif text-2xl font-semibold tracking-tight text-accent md:text-3xl"
+                        data-testid={`price-bento-value-${index}`}
+                    >
+                        {price}
+                    </p>
+                </div>
+
+                {target.startsWith("#") || target.startsWith("http") || target.startsWith("tel:") ? (
+                    <a
+                        href={target}
+                        onClick={(e) => onAction(e, target)}
+                        className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] font-semibold transition-all ${
+                            featured
+                                ? "bg-accent text-white hover:bg-accent-hover"
+                                : "border border-border bg-white/90 text-foreground hover:border-accent hover:text-accent"
+                        }`}
+                        data-testid={`price-bento-cta-${index}`}
+                    >
+                        {ctaText}
+                        <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+                    </a>
+                ) : (
+                    <Link
+                        to={target}
+                        className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] font-semibold transition-all ${
+                            featured
+                                ? "bg-accent text-white hover:bg-accent-hover"
+                                : "border border-border bg-white/90 text-foreground hover:border-accent hover:text-accent"
+                        }`}
+                        data-testid={`price-bento-cta-${index}`}
+                    >
+                        {ctaText}
+                        <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+                    </Link>
+                )}
+            </div>
+        </motion.article>
+    );
+}
+
+function PriceBentoBlock({ b }) {
+    const { pick, lang } = useLang();
+    const [activeCat, setActiveCat] = useState("all");
+    const items = b.items || [];
+    if (!items.length) return null;
+
+    const presentCats = new Set(items.map((it) => it.category).filter(Boolean));
+    const filterOptions = [
+        { id: "all", label: lang === "ru" ? "Все услуги" : "Усі послуги" },
+        ...REPAIR_CATEGORIES.filter((c) => presentCats.has(c.id)).map((c) => ({
+            id: c.id,
+            label: lang === "ru" ? c.ru : c.ua,
+        })),
+    ];
+
+    const filteredItems =
+        activeCat === "all" ? items : items.filter((it) => (it.category || "fridge") === activeCat);
+
+    const defaultCta = lang === "ru" ? "Заказать ремонт" : "Замовити ремонт";
+    const ctaText = pick(b.ctaLabel) || defaultCta;
+    const defaultLink = b.ctaLink || "#zayavka";
+
+    const handleAction = (e, target) => {
+        const href = target || defaultLink;
+        if (href.startsWith("#")) {
+            e.preventDefault();
+            scrollToHash(href);
+        }
+    };
+
+    return (
+        <section className="relative overflow-hidden py-16 md:py-24" data-testid="price-bento-section">
+            <div
+                className="pointer-events-none absolute -top-24 left-1/2 h-[340px] w-[780px] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl"
+                aria-hidden="true"
+            />
+            <div className={`${CONTAINER} relative`}>
+                <SectionHead title={pick(b.title)} />
+                {pick(b.subtitle) ? (
+                    <Reveal delay={0.08} className="mt-4 max-w-2xl">
+                        <p className="text-[15.5px] leading-relaxed text-muted-foreground">{pick(b.subtitle)}</p>
+                    </Reveal>
+                ) : null}
+
+                {filterOptions.length > 1 ? (
+                    <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Фільтр послуг" data-testid="price-bento-filters">
+                        {filterOptions.map((opt) => {
+                            const active = activeCat === opt.id;
+                            return (
+                                <button
+                                    key={opt.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={active}
+                                    onClick={() => setActiveCat(opt.id)}
+                                    className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-all ${
+                                        active
+                                            ? "bg-accent text-white shadow-[0_8px_20px_rgba(10,68,202,0.22)]"
+                                            : "border border-border bg-white/80 text-muted-foreground backdrop-blur-md hover:border-accent/40 hover:text-foreground"
+                                    }`}
+                                    data-testid={`price-bento-filter-${opt.id}`}
+                                >
+                                    {opt.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                ) : null}
+
+                <Reveal delay={0.14} className="mt-8">
+                    <motion.div layout className="grid grid-cols-1 gap-5 md:grid-cols-12" data-testid="price-bento-grid">
+                        <AnimatePresence mode="popLayout">
+                            {filteredItems.map((item, i) => (
+                                <BentoGlassCard
+                                    key={`${item.title?.ua || "item"}-${i}`}
+                                    item={item}
+                                    index={i}
+                                    total={filteredItems.length}
+                                    ctaText={ctaText}
+                                    defaultLink={defaultLink}
+                                    lang={lang}
+                                    pick={pick}
+                                    onAction={handleAction}
+                                />
+                            ))}
+                        </AnimatePresence>
+                    </motion.div>
                 </Reveal>
             </div>
         </section>
@@ -629,6 +903,7 @@ const RENDERERS = {
     hero: HeroBlock,
     marquee: (b) => <Marquee items={(b.items || []).filter(Boolean)} />,
     services: ServicesBlock,
+    priceBento: PriceBentoBlock,
     stats: StatsBlock,
     steps: StepsBlock,
     text: TextBlock,
