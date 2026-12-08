@@ -22,6 +22,7 @@ const EMPTY = {
     hours: {},
     viber: "",
     telegram: "",
+    custom_code: { css: "", js: "" },
 };
 
 const THEME_OPTIONS = [
@@ -208,7 +209,36 @@ export default function SettingsAdmin() {
                     <LangField label="Години роботи" value={form.hours} onChange={(v) => set({ hours: v })} />
                 </div>
 
-                <div className="space-y-4 admin-card p-5">
+                <div className="space-y-4 admin-card p-5" data-testid="custom-code-card">
+                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Власний код (CSS / JS)</p>
+                    <p className="text-[12.5px] text-muted-foreground">
+                        Ці стилі й скрипти підвантажуються тільки на публічних сторінках сайту. В адмінці вони не виконуються.
+                    </p>
+                    <div className="space-y-1.5">
+                        <Label>Custom CSS</Label>
+                        <textarea
+                            value={form.custom_code?.css || ""}
+                            onChange={(e) => set({ custom_code: { ...(form.custom_code || {}), css: e.target.value } })}
+                            rows={8}
+                            className="w-full rounded-lg border bg-background px-3 py-2 font-mono text-[12.5px]"
+                            placeholder=".em-ph { ... }"
+                            data-testid="settings-custom-css"
+                        />
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label>Custom JS</Label>
+                        <textarea
+                            value={form.custom_code?.js || ""}
+                            onChange={(e) => set({ custom_code: { ...(form.custom_code || {}), js: e.target.value } })}
+                            rows={8}
+                            className="w-full rounded-lg border bg-background px-3 py-2 font-mono text-[12.5px]"
+                            placeholder="document.addEventListener('DOMContentLoaded', () => { ... });"
+                            data-testid="settings-custom-js"
+                        />
+                    </div>
+                </div>
+
+                                <div className="space-y-4 admin-card p-5">
                     <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Заявки — email</p>
                     <div className="space-y-1.5">
                         <Label>Email для листів про нові заявки та відгуки</Label>
