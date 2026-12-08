@@ -8,6 +8,7 @@ import { useLang } from "@/context/LangContext";
 import { phoneToTel, useSettings } from "@/hooks/useSiteData";
 import { EASE } from "@/components/site/Reveal";
 import MenuIcon from "@/components/site/MenuIcons";
+import CustomMenuRenderer, { useCustomMenu } from "@/components/site/CustomMenuRenderer";
 
 function LangSwitch() {
     const { lang, setLang } = useLang();
@@ -171,6 +172,7 @@ function NavItem({ item, isMobile = false, closeMenu }) {
 export default function Header() {
     const { pick } = useLang();
     const settings = useSettings();
+    const customHeaderMenu = useCustomMenu("header");
     const [open, setOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
 
@@ -203,9 +205,11 @@ export default function Header() {
                         <Logo />
                     </Link>
                     <nav className="hidden items-center gap-5 lg:flex xl:gap-6" data-testid="header-nav">
-                        {MENU.map((item) => (
-                            <NavItem key={item.link} item={item} />
-                        ))}
+                        {customHeaderMenu ? (
+                            <CustomMenuRenderer zone="header" />
+                        ) : (
+                            MENU.map((item) => <NavItem key={item.link} item={item} />)
+                        )}
                     </nav>
                     <div className="hidden items-center gap-3 lg:flex">
                         <LangSwitch />
@@ -253,16 +257,20 @@ export default function Header() {
                             </button>
                         </div>
                         <nav className="mt-4 flex flex-col px-6 pb-40" data-testid="mobile-nav">
-                            {MENU.map((item, i) => (
-                                <motion.div
-                                    key={item.link}
-                                    initial={{ opacity: 0, y: 24 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: 0.05 * i + 0.08, duration: 0.5, ease: EASE }}
-                                >
-                                    <NavItem item={item} isMobile closeMenu={() => setOpen(false)} />
-                                </motion.div>
-                            ))}
+                            {customHeaderMenu ? (
+                                <CustomMenuRenderer zone="header" mobile closeMenu={() => setOpen(false)} />
+                            ) : (
+                                MENU.map((item, i) => (
+                                    <motion.div
+                                        key={item.link}
+                                        initial={{ opacity: 0, y: 24 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        transition={{ delay: 0.05 * i + 0.08, duration: 0.5, ease: EASE }}
+                                    >
+                                        <NavItem item={item} isMobile closeMenu={() => setOpen(false)} />
+                                    </motion.div>
+                                ))
+                            )}
                         </nav>
                         <div className="fixed inset-x-6 bottom-8 flex flex-col gap-4">
                             {phone ? (
