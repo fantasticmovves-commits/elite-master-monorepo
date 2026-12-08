@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import api from "@/api";
 import Header from "@/components/site/Header";
+import { FreeMenusLayer } from "@/components/site/CustomMenuRenderer";
 import Footer from "@/components/site/Footer";
 import NotFound from "@/pages/site/NotFound";
 import Reveal from "@/components/site/Reveal";
@@ -50,6 +51,7 @@ export default function BlogPost() {
     return (
         <div className="min-h-screen" data-testid="blog-post-page">
             <Header />
+            <FreeMenusLayer />
             <main className="pt-[120px] md:pt-[150px]">
                 <article className="mx-auto max-w-[880px] px-6 md:px-10">
                     <Reveal>

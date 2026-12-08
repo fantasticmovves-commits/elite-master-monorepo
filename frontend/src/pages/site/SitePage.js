@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import api from "@/api";
 import Header from "@/components/site/Header";
+import { FreeMenusLayer } from "@/components/site/CustomMenuRenderer";
 import Footer from "@/components/site/Footer";
 import { Blocks } from "@/components/site/Blocks";
 import NotFound from "./NotFound";
@@ -49,6 +50,7 @@ export default function SitePage() {
     return (
         <div className="min-h-screen" data-testid="site-page" data-page-slug={page.slug}>
             <Header />
+            <FreeMenusLayer />
             <main>
                 <Blocks blocks={page.blocks} />
             </main>
