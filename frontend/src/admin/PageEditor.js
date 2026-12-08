@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, Plus, Save, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { ImageField, LangField } from "@/admin/fields";
+import { ImageField, LangField, ServiceCategoryPicker, ServiceIconPicker } from "@/admin/fields";
 
 const BLOCK_TYPES = {
     hero: "Головний екран (hero)",
     marquee: "Біжучий рядок (бренди)",
     services: "Послуги (бенто-сітка)",
+    priceBento: "Ціни — Bento & Glass",
     stats: "Цифри",
     steps: "Кроки",
     text: "Текст",
@@ -30,6 +31,16 @@ const BLOCK_TYPES = {
 
 const EMPTY_ITEM = {
     services: { title: {}, text: {}, link: "", image: "" },
+    priceBento: {
+        title: {},
+        price: {},
+        text: {},
+        badge: {},
+        category: "fridge",
+        icon: "snowflake",
+        featured: false,
+        link: "#zayavka",
+    },
     stats: { value: "", label: {} },
     steps: { title: {}, text: {} },
     list: { label: {}, value: {} },
@@ -38,6 +49,57 @@ const EMPTY_ITEM = {
     map: { label: {}, link: "", lat: "", lng: "" },
     faq: { q: {}, a: {} },
 };
+
+const PRICE_BENTO_PRESETS = [
+    {
+        label: "Заправка фреоном",
+        item: {
+            title: { ua: "Заправка фреоном та усунення витоку", ru: "Заправка фреоном и устранение утечки" },
+            price: { ua: "від 850 грн", ru: "от 850 грн" },
+            badge: { ua: "Хіт", ru: "Хит" },
+            text: {
+                ua: "Пошук витоку, вакуумування контуру та заправка холодоагентом на місці.",
+                ru: "Поиск утечки, вакуумирование контура и заправка хладагентом на месте.",
+            },
+            category: "fridge",
+            icon: "droplets",
+            featured: true,
+            link: "#zayavka",
+        },
+    },
+    {
+        label: "Ремонт плати керування",
+        item: {
+            title: { ua: "Ремонт модуля / плати керування", ru: "Ремонт модуля / платы управления" },
+            price: { ua: "від 900 грн", ru: "от 900 грн" },
+            badge: { ua: "Гарантія", ru: "Гарантия" },
+            text: {
+                ua: "Діагностика ланцюгів живлення, заміна реле, датчиків та відновлення роботи.",
+                ru: "Диагностика цепей питания, замена реле, датчиков и восстановление работы.",
+            },
+            category: "fridge",
+            icon: "cpu",
+            featured: false,
+            link: "#zayavka",
+        },
+    },
+    {
+        label: "Діагностика на дому",
+        item: {
+            title: { ua: "Комплексна діагностика несправності", ru: "Комплексная диагностика неисправности" },
+            price: { ua: "від 300 грн", ru: "от 300 грн" },
+            badge: { ua: "Швидко", ru: "Быстро" },
+            text: {
+                ua: "Точне визначення причини поломки та прозора оцінка вартості до ремонту.",
+                ru: "Точное определение причины поломки и прозрачная оценка стоимости до ремонта.",
+            },
+            category: "diagnostic",
+            icon: "wrench",
+            featured: false,
+            link: "#zayavka",
+        },
+    },
+];
 
 export function SeoEditor({ seo = {}, onChange }) {
     const [tab, setTab] = useState("ua");
@@ -73,30 +135,64 @@ export function SeoEditor({ seo = {}, onChange }) {
     );
 }
 
-function ItemList({ label, items = [], onChange, fields, addDefault = {} }) {
+function ItemList({ label, items = [], onChange, fields, addDefault = {}, allowDuplicate = false, presets = [] }) {
     const move = (i, d) => {
         const next = [...items];
         [next[i], next[i + d]] = [next[i + d], next[i]];
         onChange(next);
     };
+    const duplicate = (i) => {
+        const copy = JSON.parse(JSON.stringify(items[i]));
+        const next = [...items];
+        next.splice(i + 1, 0, copy);
+        onChange(next);
+    };
     return (
         <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="text-[13px] uppercase tracking-wide text-muted-foreground">{label}</Label>
-                <button
-                    type="button"
-                    onClick={() => onChange([...items, JSON.parse(JSON.stringify(addDefault))])}
-                    className="text-[13px] font-semibold text-accent hover:underline"
-                    data-testid={`items-add-${label.replace(/\s/g, "-").toLowerCase()}`}
-                >
-                    + Додати
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                    {presets.map((p, idx) => (
+                        <button
+                            key={idx}
+                            type="button"
+                            onClick={() => onChange([...items, JSON.parse(JSON.stringify(p.item))])}
+                            className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/5 px-3 py-1 text-[12px] font-semibold text-accent transition-colors hover:bg-accent hover:text-white"
+                            data-testid={`preset-add-${idx}`}
+                        >
+                            <Sparkles className="h-3 w-3" aria-hidden="true" />
+                            + {p.label}
+                        </button>
+                    ))}
+                    <button
+                        type="button"
+                        onClick={() => onChange([...items, JSON.parse(JSON.stringify(addDefault))])}
+                        className="text-[13px] font-semibold text-accent hover:underline"
+                        data-testid={`items-add-${label.replace(/\s/g, "-").toLowerCase()}`}
+                    >
+                        + Додати
+                    </button>
+                </div>
             </div>
             {items.map((item, i) => (
                 <div key={i} className="space-y-3 rounded-xl border border-border/60 bg-[#F9F8F6] p-4" data-testid={`item-row-${i}`}>
                     <div className="flex items-center justify-between">
-                        <span className="text-[12px] font-semibold text-muted-foreground">#{i + 1}</span>
+                        <span className="text-[12px] font-semibold text-muted-foreground">
+                            #{i + 1} {item.featured ? "• Скандинавський акцент" : ""}
+                        </span>
                         <div className="flex gap-1">
+                            {allowDuplicate ? (
+                                <button
+                                    type="button"
+                                    onClick={() => duplicate(i)}
+                                    className="flex h-7 w-7 items-center justify-center rounded-full border border-border text-muted-foreground hover:border-accent hover:text-accent"
+                                    aria-label="Дублювати"
+                                    title="Дублювати"
+                                    data-testid={`item-duplicate-${i}`}
+                                >
+                                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                            ) : null}
                             <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="flex h-7 w-7 items-center justify-center rounded-full border border-border disabled:opacity-30" aria-label="Вгору" data-testid={`item-up-${i}`}>
                                 <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -124,6 +220,27 @@ function ItemList({ label, items = [], onChange, fields, addDefault = {} }) {
                                 value={item[f.key] || ""}
                                 onChange={(v) => onChange(items.map((it, j) => (j === i ? { ...it, [f.key]: v } : it)))}
                             />
+                        ) : f.iconPicker ? (
+                            <ServiceIconPicker
+                                key={f.key}
+                                value={item[f.key] || "snowflake"}
+                                onChange={(v) => onChange(items.map((it, j) => (j === i ? { ...it, [f.key]: v } : it)))}
+                            />
+                        ) : f.categoryPicker ? (
+                            <ServiceCategoryPicker
+                                key={f.key}
+                                value={item[f.key] || "fridge"}
+                                onChange={(v) => onChange(items.map((it, j) => (j === i ? { ...it, [f.key]: v } : it)))}
+                            />
+                        ) : f.toggle ? (
+                            <label key={f.key} className="flex items-center gap-2.5 pt-1 text-[14px] font-medium">
+                                <Switch
+                                    checked={Boolean(item[f.key])}
+                                    onCheckedChange={(v) => onChange(items.map((it, j) => (j === i ? { ...it, [f.key]: v } : it)))}
+                                    data-testid={`item-toggle-${f.key}-${i}`}
+                                />
+                                {f.label}
+                            </label>
                         ) : (
                             <div key={f.key} className="space-y-1.5">
                                 <Label>{f.label}</Label>
@@ -182,6 +299,38 @@ function BlockBody({ block, update }) {
                         onChange={(items) => u({ items })}
                         addDefault={EMPTY_ITEM.services}
                         fields={[{ key: "title", label: "Назва", lang: true }, { key: "text", label: "Опис", lang: true, textarea: true }, { key: "link", label: "Посилання" }, { key: "image", label: "", image: true }]}
+                    />
+                </div>
+            );
+        case "priceBento":
+            return (
+                <div className="space-y-4">
+                    <LangField label="Заголовок блоку" value={block.title || {}} onChange={(v) => u({ title: v })} />
+                    <LangField label="Короткий підзаголовок" value={block.subtitle || {}} onChange={(v) => u({ subtitle: v })} textarea />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <LangField label="Текст кнопки на картках" value={block.ctaLabel || {}} onChange={(v) => u({ ctaLabel: v })} />
+                        <div className="space-y-1.5">
+                            <Label>Посилання кнопки (наприклад #zayavka)</Label>
+                            <Input value={block.ctaLink || "#zayavka"} onChange={(e) => u({ ctaLink: e.target.value })} placeholder="#zayavka" data-testid="pricebento-ctalink-input" />
+                        </div>
+                    </div>
+                    <ItemList
+                        label="Позиції цін (Bento & Glass)"
+                        items={block.items || []}
+                        onChange={(items) => u({ items })}
+                        addDefault={EMPTY_ITEM.priceBento}
+                        allowDuplicate
+                        presets={PRICE_BENTO_PRESETS}
+                        fields={[
+                            { key: "title", label: "Назва послуги / роботи", lang: true },
+                            { key: "price", label: "Ціна (наприклад від 650 грн)", lang: true },
+                            { key: "badge", label: "Мітка (наприклад Популярно / Гарантія)", lang: true },
+                            { key: "text", label: "Що входить у вартість", lang: true, textarea: true },
+                            { key: "category", label: "Категорія", categoryPicker: true },
+                            { key: "icon", label: "Іконка", iconPicker: true },
+                            { key: "featured", label: "Скандинавське виділення послуги (акцентна плитка)", toggle: true },
+                            { key: "link", label: "Посилання (за замовчуванням #zayavka)" },
+                        ]}
                     />
                 </div>
             );

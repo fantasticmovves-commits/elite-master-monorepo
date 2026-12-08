@@ -9,6 +9,66 @@ import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import RichTextEditor from "@/admin/RichTextEditor";
 
+export const REPAIR_ICONS = [
+    { id: "snowflake", ua: "Холод / No Frost", ru: "Холод / No Frost" },
+    { id: "droplets", ua: "Фреон / Витік", ru: "Фреон / Утечка" },
+    { id: "cpu", ua: "Плата / Електроніка", ru: "Плата / Электроника" },
+    { id: "gauge", ua: "Компресор / Тиск", ru: "Компрессор / Давление" },
+    { id: "washing", ua: "Прання / Барабан", ru: "Стирка / Барабан" },
+    { id: "dishwasher", ua: "Посудомийка / Вода", ru: "Посудомойка / Вода" },
+    { id: "wind", ua: "Кондиціонер / Потік", ru: "Кондиционер / Поток" },
+    { id: "wrench", ua: "Діагностика / Майстер", ru: "Диагностика / Мастер" },
+    { id: "shield", ua: "Гарантія / Якість", ru: "Гарантия / Качество" },
+];
+
+export const REPAIR_CATEGORIES = [
+    { id: "fridge", ua: "Холодильники", ru: "Холодильники" },
+    { id: "washer", ua: "Пральні машини", ru: "Стиральные машины" },
+    { id: "dishwasher", ua: "Посудомийні", ru: "Посудомоечные" },
+    { id: "ac", ua: "Кондиціонери", ru: "Кондиционеры" },
+    { id: "diagnostic", ua: "Діагностика", ru: "Диагностика" },
+];
+
+export function ServiceIconPicker({ value = "snowflake", onChange }) {
+    return (
+        <div className="space-y-1.5">
+            <Label>Тематична іконка послуги (з анімацією)</Label>
+            <select
+                value={value || "snowflake"}
+                onChange={(e) => onChange(e.target.value)}
+                className="w-full rounded-xl border border-input bg-white px-4 py-2.5 text-[14px]"
+                data-testid="service-icon-select"
+            >
+                {REPAIR_ICONS.map((ic) => (
+                    <option key={ic.id} value={ic.id}>
+                        {ic.ua} ({ic.ru})
+                    </option>
+                ))}
+            </select>
+        </div>
+    );
+}
+
+export function ServiceCategoryPicker({ value = "fridge", onChange }) {
+    return (
+        <div className="space-y-1.5">
+            <Label>Категорія для фільтра</Label>
+            <select
+                value={value || "fridge"}
+                onChange={(e) => onChange(e.target.value)}
+                className="w-full rounded-xl border border-input bg-white px-4 py-2.5 text-[14px]"
+                data-testid="service-category-select"
+            >
+                {REPAIR_CATEGORIES.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                        {cat.ua} ({cat.ru})
+                    </option>
+                ))}
+            </select>
+        </div>
+    );
+}
+
 export function imgSrc(url) {
     if (!url) return "";
     if (url.startsWith("/api/")) return `${process.env.REACT_APP_BACKEND_URL}${url}`;
