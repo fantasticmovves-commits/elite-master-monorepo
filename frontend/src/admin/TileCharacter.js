@@ -46,11 +46,7 @@ function BlogDanceCharacter() {
     );
 }
 
-export default function TileCharacter({ ckey, seed = 0, suit = "#0078D7" }) {
-    if (ckey === "blog") {
-        return <BlogDanceCharacter />;
-    }
-
+function TileCharacterSvg({ ckey, seed = 0, suit = "#0078D7" }) {
     const [action, setAction] = useState("idle");
 
     useEffect(() => {
@@ -215,4 +211,11 @@ export default function TileCharacter({ ckey, seed = 0, suit = "#0078D7" }) {
             </svg>
         </motion.div>
     );
+}
+
+export default function TileCharacter(props) {
+    if (props.ckey === "blog") {
+        return <BlogDanceCharacter />;
+    }
+    return <TileCharacterSvg {...props} />;
 }
