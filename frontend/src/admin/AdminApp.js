@@ -122,7 +122,7 @@ function SidebarBackdrop() {
 
 const REDUCED_MOTION = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
-function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDragEndAt }) {
+function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDragEndAt, glass = false }) {
     const ref = useRef(null);
     const playedRef = useRef(false);
     const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
@@ -185,7 +185,13 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
                 onMouseMove={onMove}
                 onMouseLeave={onLeave}
                 className={`group relative block h-24 overflow-hidden rounded-lg text-white ${
-                    active ? "ring-2 ring-white shadow-[0_10px_28px_rgba(0,0,0,0.45)]" : "shadow-[0_4px_14px_rgba(0,0,0,0.3)]"
+                    glass
+                        ? active
+                            ? "ring-2 ring-white/80 shadow-[0_12px_36px_rgba(31,38,135,0.22)]"
+                            : "shadow-[0_8px_28px_rgba(31,38,135,0.16)]"
+                        : active
+                            ? "ring-2 ring-white shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
+                            : "shadow-[0_4px_14px_rgba(0,0,0,0.3)]"
                 }`}
                 style={{ perspective: 700 }}
                 data-testid={`admin-nav-${item.key}`}
@@ -200,8 +206,14 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
                         className="absolute inset-0 flex flex-col justify-between p-3"
                         style={{
                             backgroundColor: item.color,
-                            backgroundImage: "linear-gradient(155deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.02) 42%, rgba(0,0,0,0.20) 100%)",
-                            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.25), inset 0 0 0 1px rgba(255,255,255,0.10)",
+                            backgroundImage: glass
+                                ? "linear-gradient(155deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.18) 40%, rgba(255,255,255,0.06) 70%, rgba(0,0,0,0.12) 100%)"
+                                : "linear-gradient(155deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.02) 42%, rgba(0,0,0,0.20) 100%)",
+                            boxShadow: glass
+                                ? "inset 0 1px 0 rgba(255,255,255,0.55), inset 0 0 0 1px rgba(255,255,255,0.35)"
+                                : "inset 0 1px 0 rgba(255,255,255,0.25), inset 0 0 0 1px rgba(255,255,255,0.10)",
+                            backdropFilter: glass ? "blur(14px) saturate(1.45)" : undefined,
+                            WebkitBackdropFilter: glass ? "blur(14px) saturate(1.45)" : undefined,
                             backfaceVisibility: "hidden",
                         }}
                     >
@@ -231,8 +243,14 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
                         className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 p-3"
                         style={{
                             backgroundColor: item.color,
-                            backgroundImage: "linear-gradient(155deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.42) 100%)",
-                            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.15), inset 0 0 0 1px rgba(255,255,255,0.08)",
+                            backgroundImage: glass
+                                ? "linear-gradient(155deg, rgba(255,255,255,0.35) 0%, rgba(0,0,0,0.18) 55%, rgba(0,0,0,0.28) 100%)"
+                                : "linear-gradient(155deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.42) 100%)",
+                            boxShadow: glass
+                                ? "inset 0 1px 0 rgba(255,255,255,0.4), inset 0 0 0 1px rgba(255,255,255,0.28)"
+                                : "inset 0 1px 0 rgba(255,255,255,0.15), inset 0 0 0 1px rgba(255,255,255,0.08)",
+                            backdropFilter: glass ? "blur(14px) saturate(1.35)" : undefined,
+                            WebkitBackdropFilter: glass ? "blur(14px) saturate(1.35)" : undefined,
                             backfaceVisibility: "hidden",
                             transform: "rotateY(180deg)",
                         }}
@@ -259,6 +277,7 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
 function NavLinks({ pathname, onNavigate, horizontal = false, layout, onLayoutChange }) {
     const qc = useQueryClient();
     const settings = useSettings();
+    const adminNavGlass = Boolean(settings?.admin_nav_glass);
     const { data: secStatus } = useQuery({
         queryKey: ["security-status"],
         queryFn: async () => (await api.get("/admin/security/status")).data,
@@ -365,6 +384,7 @@ function NavLinks({ pathname, onNavigate, horizontal = false, layout, onLayoutCh
                                     draggingRef={draggingRef}
                                     lastDragEndAt={lastDragEndAt}
                                     horizontal={horizontal}
+                                    glass={adminNavGlass}
                                 />
                             );
                         })}

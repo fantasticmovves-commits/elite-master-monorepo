@@ -18,6 +18,7 @@ const EMPTY = {
     telegram_chat_id: "",
     theme_mode: "summer",
     admin_bg: "light",
+    admin_nav_glass: false,
     address: {},
     hours: {},
     viber: "",
@@ -182,6 +183,25 @@ export default function SettingsAdmin() {
                     <p className="text-[12.5px] text-muted-foreground">
                         Змінюється лише фон вашої адмін-панелі — відвідувачі сайту цього не бачать. Темні й неонові варіанти автоматично адаптують картки та текст для читабельності.
                     </p>
+                </div>
+
+                <div className="space-y-4 admin-card p-5" data-testid="admin-nav-glass-card">
+                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Меню адмінки</p>
+                    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 transition-colors hover:border-accent/40">
+                        <input
+                            type="checkbox"
+                            className="mt-1 h-4 w-4 accent-[rgb(var(--accent-rgb))]"
+                            checked={Boolean(form.admin_nav_glass)}
+                            onChange={(e) => set({ admin_nav_glass: e.target.checked })}
+                            data-testid="admin-nav-glass-toggle"
+                        />
+                        <span>
+                            <span className="block text-[14px] font-semibold">Glass-ефект на плитках меню</span>
+                            <span className="mt-1 block text-[12.5px] text-muted-foreground">
+                                Форма плиток не змінюється. З’являється скло (blur + м’який блиск), а колір кожної плитки лишається видно.
+                            </span>
+                        </span>
+                    </label>
                 </div>
 
                 <div className="space-y-4 admin-card p-5">
