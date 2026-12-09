@@ -137,6 +137,7 @@ class SettingsModel(BaseModel):
     telegram_chat_id: str = ""
     theme_mode: str = "summer"
     admin_bg: str = "light"
+    admin_sidebar_bg: str = "classic"
     admin_nav_glass: bool = False
     admin_nav_style: str = "classic"
     admin_nav_bento: bool = False
