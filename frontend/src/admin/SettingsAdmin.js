@@ -18,6 +18,7 @@ const EMPTY = {
     telegram_chat_id: "",
     theme_mode: "summer",
     admin_bg: "light",
+    admin_sidebar_bg: "classic",
     admin_nav_glass: false,
     admin_nav_style: "classic",
     admin_nav_bento: false,
@@ -184,6 +185,51 @@ export default function SettingsAdmin() {
                     </div>
                     <p className="text-[12.5px] text-muted-foreground">
                         Змінюється лише фон вашої адмін-панелі — відвідувачі сайту цього не бачать. Темні й неонові варіанти автоматично адаптують картки та текст для читабельності.
+                    </p>
+                </div>
+
+                <div className="space-y-4 admin-card p-5" data-testid="admin-sidebar-bg-card">
+                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Фон лівої панелі (меню)</p>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {[
+                            { key: "classic", label: "Classic", hint: "Темний metro з кольоровими плямами", color: "linear-gradient(160deg,#0D1015 0%,#152038 100%)", anim: false },
+                            { key: "abyss", label: "Abyss", hint: "Глибокий космос, мінімалізм", color: "linear-gradient(160deg,#05060c 0%,#0a0d18 100%)", anim: false },
+                            { key: "indigo", label: "Indigo night", hint: "Індиго / фіолетові світіння", color: "linear-gradient(160deg,#0a0e22 0%,#12183a 55%,#312e81 100%)", anim: false },
+                            { key: "ember", label: "Ember", hint: "Теплий вугільний жар", color: "linear-gradient(160deg,#0c0908 0%,#1a100e 50%,#7c2d12 100%)", anim: false },
+                            { key: "snow", label: "Snow city", hint: "Щільний сніг + далекі вогні", color: "linear-gradient(160deg,#05070e 0%,#0b101c 40%,#1e293b 100%)", anim: true },
+                            { key: "firefly", label: "Fireflies", hint: "Нічні світлячки в лісі", color: "linear-gradient(160deg,#070a08 0%,#10160f 50%,#365314 100%)", anim: true },
+                        ].map((opt) => {
+                            const active = (form.admin_sidebar_bg || "classic") === opt.key;
+                            return (
+                                <button
+                                    key={opt.key}
+                                    type="button"
+                                    onClick={() => set({ admin_sidebar_bg: opt.key })}
+                                    className={`overflow-hidden rounded-xl border text-left transition-all ${
+                                        active ? "border-accent ring-2 ring-accent/30" : "border-border hover:border-accent/40"
+                                    }`}
+                                    data-testid={`admin-sidebar-bg-${opt.key}`}
+                                >
+                                    <span className="relative block h-16 w-full" style={{ background: opt.color }}>
+                                        {opt.anim ? (
+                                            <span className="absolute right-2 top-2 rounded-full bg-white/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white backdrop-blur">
+                                                live
+                                            </span>
+                                        ) : null}
+                                    </span>
+                                    <span className="block p-3">
+                                        <span className="flex items-center gap-2 text-[13.5px] font-semibold">
+                                            {opt.label}
+                                            {active ? <Check className="h-4 w-4 text-accent" aria-hidden="true" /> : null}
+                                        </span>
+                                        <span className="block text-[11.5px] text-muted-foreground">{opt.hint}</span>
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <p className="text-[12.5px] text-muted-foreground">
+                        Тільки ліва колонка з плитками меню. Snow city і Fireflies — з анімацією (поважає reduced-motion системи).
                     </p>
                 </div>
 

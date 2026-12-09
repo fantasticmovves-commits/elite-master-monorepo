@@ -105,16 +105,158 @@ function Brand({ compact = false }) {
     );
 }
 
-function SidebarBackdrop() {
+function injectSidebarFxStyles() {
+    if (typeof document === "undefined" || document.getElementById("em-sidebar-fx")) return;
+    const s = document.createElement("style");
+    s.id = "em-sidebar-fx";
+    s.textContent = `
+@keyframes emSnowFall {
+  0% { transform: translate3d(0,-12vh,0); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 0.8; }
+  100% { transform: translate3d(14px,112vh,0); opacity: 0; }
+}
+@keyframes emCityPulse {
+  0%,100% { opacity: 0.2; }
+  50% { opacity: 1; }
+}
+@keyframes emFirefly {
+  0%,100% { transform: translate(0,0) scale(0.75); opacity: 0.12; }
+  45% { opacity: 0.95; }
+  75% { transform: translate(14px,-20px) scale(1.2); opacity: 0.5; }
+}
+`;
+    document.head.appendChild(s);
+}
+
+function SnowStorm() {
+    const flakes = Array.from({ length: 60 }, (_, i) => {
+        const left = (i * 17 + (i % 7) * 9) % 100;
+        const size = 1.1 + (i % 5) * 0.75;
+        const dur = 6.5 + (i % 11) * 1.05;
+        const delay = -((i * 0.41) % 14);
+        return (
+            <span
+                key={i}
+                className="absolute top-[-10vh] rounded-full bg-white"
+                style={{
+                    left: `${left}%`,
+                    width: size,
+                    height: size,
+                    opacity: 0.35 + (i % 6) * 0.1,
+                    boxShadow: size > 2.6 ? "0 0 6px rgba(255,255,255,0.6)" : "none",
+                    animation: `emSnowFall ${dur}s linear ${delay}s infinite`,
+                }}
+            />
+        );
+    });
+    const lights = Array.from({ length: 16 }, (_, i) => {
+        const left = 6 + (i * 6) % 88;
+        const top = 15 + (i * 13) % 72;
+        const color = i % 3 === 0 ? "rgba(255,200,120,0.9)" : i % 3 === 1 ? "rgba(160,205,255,0.8)" : "rgba(255,255,255,0.75)";
+        return (
+            <span
+                key={`l${i}`}
+                className="absolute rounded-full"
+                style={{
+                    left: `${left}%`,
+                    top: `${top}%`,
+                    width: 2 + (i % 3),
+                    height: 2 + (i % 3),
+                    background: color,
+                    boxShadow: `0 0 ${9 + (i % 4) * 3}px ${color}`,
+                    animation: `emCityPulse ${2.2 + (i % 5) * 0.5}s ease-in-out ${(i * 0.28) % 3}s infinite`,
+                }}
+            />
+        );
+    });
+    return (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            <div className="absolute inset-0 bg-gradient-to-b from-[#0a1224] via-[#0b101c] to-[#05070e]" />
+            <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/55 to-transparent" />
+            {lights}
+            {flakes}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_35%,rgba(0,0,0,0.4)_100%)]" />
+        </div>
+    );
+}
+
+function FireflyField() {
+    const bugs = Array.from({ length: 24 }, (_, i) => (
+        <span
+            key={i}
+            className="absolute rounded-full"
+            style={{
+                left: `${(i * 13 + 5) % 92}%`,
+                top: `${(i * 19 + 8) % 88}%`,
+                width: 3,
+                height: 3,
+                background: i % 2 ? "rgba(190,255,160,0.95)" : "rgba(255,230,140,0.95)",
+                boxShadow: i % 2 ? "0 0 12px rgba(180,255,150,0.85)" : "0 0 14px rgba(255,220,120,0.9)",
+                animation: `emFirefly ${3.4 + (i % 6) * 0.7}s ease-in-out ${(i * 0.4) % 4}s infinite`,
+            }}
+        />
+    ));
+    return (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            <div className="absolute inset-0 bg-gradient-to-b from-[#10160f] via-[#0c1210] to-[#070a08]" />
+            <div className="absolute -left-10 top-10 h-40 w-40 rounded-full bg-lime-500/10 blur-3xl" />
+            <div className="absolute -right-8 bottom-16 h-36 w-36 rounded-full bg-amber-400/10 blur-3xl" />
+            {bugs}
+        </div>
+    );
+}
+
+function SidebarBackdrop({ variant = "classic" }) {
+    injectSidebarFxStyles();
+    const v = variant || "classic";
+    const reduced = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    if (v === "snow") return reduced ? (
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0a1224] to-[#05070e]" aria-hidden="true" />
+    ) : (
+        <SnowStorm />
+    );
+    if (v === "firefly") return reduced ? (
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#10160f] to-[#070a08]" aria-hidden="true" />
+    ) : (
+        <FireflyField />
+    );
+    if (v === "abyss") {
+        return (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                <div className="absolute inset-0 bg-gradient-to-b from-[#0a0d18] via-[#070912] to-[#05060c]" />
+                <div className="absolute left-1/2 top-0 h-48 w-48 -translate-x-1/2 rounded-full bg-sky-500/10 blur-3xl" />
+                <div className="absolute -bottom-16 left-0 h-40 w-40 rounded-full bg-indigo-600/15 blur-3xl" />
+                <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(#fff 1px, transparent 1px)", backgroundSize: "18px 18px" }} />
+            </div>
+        );
+    }
+    if (v === "indigo") {
+        return (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                <div className="absolute inset-0 bg-gradient-to-br from-[#12183a] via-[#0d1230] to-[#0a0e22]" />
+                <div className="absolute -right-10 top-8 h-44 w-44 rounded-full bg-indigo-400/20 blur-3xl" />
+                <div className="absolute -left-8 bottom-10 h-40 w-40 rounded-full bg-violet-500/15 blur-3xl" />
+                <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-300/40 to-transparent" />
+            </div>
+        );
+    }
+    if (v === "ember") {
+        return (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                <div className="absolute inset-0 bg-gradient-to-b from-[#1a100e] via-[#140e0c] to-[#0c0908]" />
+                <div className="absolute -left-10 top-0 h-48 w-48 rounded-full bg-orange-500/15 blur-3xl" />
+                <div className="absolute -right-8 bottom-0 h-44 w-44 rounded-full bg-rose-600/12 blur-3xl" />
+                <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-orange-500/5 to-transparent" />
+            </div>
+        );
+    }
     return (
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             <div className="absolute -left-16 -top-20 h-64 w-64 rounded-full bg-[#0A44CA] opacity-[0.16] blur-3xl" />
             <div className="absolute -bottom-24 -right-16 h-64 w-64 rounded-full bg-[#D80073] opacity-[0.10] blur-3xl" />
             <div className="absolute right-0 top-1/3 h-40 w-40 rounded-full bg-[#008A00] opacity-[0.07] blur-3xl" />
-            <div
-                className="absolute inset-0 opacity-[0.05]"
-                style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px)", backgroundSize: "22px 22px" }}
-            />
+            <div className="absolute inset-0 opacity-[0.05]" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px)", backgroundSize: "22px 22px" }} />
             <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
         </div>
     );
@@ -585,6 +727,8 @@ function useIsMobile() {
 
 function Sidebar() {
     const { pathname } = useLocation();
+    const settings = useSettings();
+    const sidebarBg = settings?.admin_sidebar_bg || "classic";
     const [open, setOpen] = useState(false);
     const isMobile = useIsMobile();
     const [layout, setLayout] = useNavLayout();
@@ -618,7 +762,7 @@ function Sidebar() {
                 <div className="fixed inset-0 z-50 md:hidden" data-testid="admin-mobile-drawer">
                     <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setOpen(false)} aria-hidden="true" />
                     <aside className="absolute left-0 top-0 flex h-full w-72 max-w-[85vw] flex-col justify-between bg-[#0D1015] shadow-2xl">
-                        <SidebarBackdrop />
+                        <SidebarBackdrop variant={sidebarBg} />
                         <div className="relative z-10">
                             <div className="flex items-center justify-between py-3 pl-4 pr-3">
                                 <Brand compact />
@@ -644,7 +788,7 @@ function Sidebar() {
                     className="relative z-20 hidden items-center gap-4 border-b border-white/[0.06] bg-[#0D1015] px-4 py-3 md:flex"
                     data-testid="admin-topnav"
                 >
-                    <SidebarBackdrop />
+                    <SidebarBackdrop variant={sidebarBg} />
                     <div className="relative z-10 shrink-0">
                         <Brand compact />
                     </div>
@@ -659,7 +803,7 @@ function Sidebar() {
                     className="hidden w-72 shrink-0 flex-col justify-between border-r border-white/[0.06] bg-[#0D1015] md:sticky md:top-0 md:flex md:h-screen"
                     data-testid="admin-sidebar"
                 >
-                    <SidebarBackdrop />
+                    <SidebarBackdrop variant={sidebarBg} />
                     <div className="relative z-10">
                         <Brand />
                         {!isMobile ? <NavLinks pathname={pathname} layout={layout} onLayoutChange={setLayout} /> : null}
