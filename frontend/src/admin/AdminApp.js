@@ -800,6 +800,8 @@ function NavLinks({ pathname, onNavigate, horizontal = false, layout, onLayoutCh
         return sorted;
     }, [dragOrder, savedOrder]);
 
+    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { delay: 220, tolerance: 7 } }));
+
     if (editorTheme === "ghost" || editorTheme === "notion" || editorTheme === "tiptap") {
         return (
             <EditorStyleNav
@@ -814,8 +816,6 @@ function NavLinks({ pathname, onNavigate, horizontal = false, layout, onLayoutCh
             />
         );
     }
-
-    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { delay: 220, tolerance: 7 } }));
 
     const persistOrder = async (order) => {
         try {

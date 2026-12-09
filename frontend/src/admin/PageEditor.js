@@ -767,7 +767,11 @@ function IndividualTileStudio({ item, index, onPatch }) {
                     </div>
                 </div>
             ) : null}
-        </divexport function SeoEditor({ seo = {}, onChange }) {
+        </div>
+    );
+}
+
+export function SeoEditor({ seo = {}, onChange }) {
     const langCtx = useContext(EditorLangContext);
     const [localTab, setLocalTab] = useState("ua");
     const tab = langCtx?.lang || localTab;
@@ -804,10 +808,6 @@ function IndividualTileStudio({ item, index, onPatch }) {
                 <Input value={value.description || ""} onChange={(e) => set("description", e.target.value)} data-testid="seo-description-input" />
             </div>
         </div>
-    );
-}
-
-v>
     );
 }
 
