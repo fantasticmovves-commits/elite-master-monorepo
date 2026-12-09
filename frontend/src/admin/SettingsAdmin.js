@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Palette, Save, Send, Wallpaper } from "lucide-react";
+import { Check, Feather, Layers, Palette, Save, Send, Sparkles, Wallpaper } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LangField, StringListField } from "@/admin/fields";
+import { applyAdminEditorTheme } from "@/context/ThemeManager";
 
 const EMPTY = {
     brand: {},
@@ -17,6 +18,7 @@ const EMPTY = {
     telegram_bot_token: "",
     telegram_chat_id: "",
     theme_mode: "summer",
+    admin_editor_theme: "default",
     admin_bg: "light",
     admin_sidebar_bg: "classic",
     admin_nav_glass: false,
@@ -28,6 +30,53 @@ const EMPTY = {
     telegram: "",
     custom_code: { css: "", js: "" },
 };
+
+const EDITOR_THEME_OPTIONS = [
+    {
+        key: "default",
+        badge: "Класика",
+        label: "Класична студія",
+        hint: "Базовий світлий інтерфейс без стилізації редакторів",
+        icon: Palette,
+        previewBg: "linear-gradient(135deg,#F4F5F7 0%,#FFFFFF 100%)",
+        previewAccent: "#0A44CA",
+        previewPaper: "#FFFFFF",
+        previewInk: "#14161A",
+    },
+    {
+        key: "ghost",
+        badge: "Editorial",
+        label: "Ghost Editor",
+        hint: "Теплий папір (#F8F6F1), видавнича тиша, тонкі роздільники та фокус на тексті",
+        icon: Feather,
+        previewBg: "linear-gradient(135deg,#F8F6F1 0%,#EFECE4 100%)",
+        previewAccent: "#0F766E",
+        previewPaper: "#FFFDF9",
+        previewInk: "#1E1B18",
+    },
+    {
+        key: "notion",
+        badge: "Workspace",
+        label: "Notion",
+        hint: "Модульні блоки (#F7F6F3), чіткі межі та організований робочий стіл",
+        icon: Layers,
+        previewBg: "linear-gradient(135deg,#F7F6F3 0%,#ECEBE6 100%)",
+        previewAccent: "#2563EB",
+        previewPaper: "#FFFFFF",
+        previewInk: "#191918",
+    },
+    {
+        key: "tiptap",
+        badge: "Precision",
+        label: "Tiptap",
+        hint: "Інженерний стиль (#F3F5FA), фіолетовий акцент та тактильні інструменти",
+        icon: Sparkles,
+        previewBg: "linear-gradient(135deg,#F3F5FA 0%,#E6EAF5 100%)",
+        previewAccent: "#6D28D9",
+        previewPaper: "#FFFFFF",
+        previewInk: "#111827",
+    },
+];
 
 const THEME_OPTIONS = [
     {
@@ -91,13 +140,18 @@ export default function SettingsAdmin() {
         setForm((f) => ({ ...f, ...patch }));
     };
 
+    const handleSelectEditorTheme = (key) => {
+        applyAdminEditorTheme(key);
+        set({ admin_editor_theme: key });
+    };
+
     return (
         <div className="mx-auto max-w-3xl" data-testid="admin-settings-page">
             <div className="admin-subbar -mx-5 flex items-center justify-between px-5 py-3 md:-mx-8 md:px-8">
                 <div>
                     <div className="admin-accent-bar mb-2.5" aria-hidden="true" />
                     <h1 className="font-serif text-3xl font-medium tracking-tight">Налаштування сайту</h1>
-                    <p className="mt-1 text-[13.5px] text-muted-foreground">Контакти, сезонна тема, сповіщення та SEO</p>
+                    <p className="mt-1 text-[13.5px] text-muted-foreground">Контакти, тема редакторів, сезонна тема, сповіщення та SEO</p>
                 </div>
                 <button
                     onClick={() => save.mutate()}
@@ -112,6 +166,80 @@ export default function SettingsAdmin() {
             </div>
 
             <div className="mt-6 space-y-5">
+                <div className="space-y-4 admin-card p-5" data-testid="admin-editor-theme-card">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            <Sparkles className="h-4 w-4" aria-hidden="true" />
+                            Тема адмінки в стилі редакторів (Ghost / Notion / Tiptap)
+                        </p>
+                        <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
+                            Миттєвий перегляд
+                        </span>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        {EDITOR_THEME_OPTIONS.map((opt) => {
+                            const Icon = opt.icon;
+                            const active = (form.admin_editor_theme || "default") === opt.key;
+                            return (
+                                <button
+                                    type="button"
+                                    key={opt.key}
+                                    onClick={() => handleSelectEditorTheme(opt.key)}
+                                    className={`group overflow-hidden rounded-2xl border text-left transition-all ${
+                                        active
+                                            ? "border-accent bg-accent/[0.04] ring-2 ring-accent/25 shadow-sm"
+                                            : "border-border bg-background/60 hover:border-accent/45"
+                                    }`}
+                                    data-testid={`admin-editor-theme-${opt.key}`}
+                                >
+                                    <div className="p-2.5" style={{ background: opt.previewBg }}>
+                                        <div
+                                            className="rounded-xl border p-2.5 shadow-2xs"
+                                            style={{
+                                                backgroundColor: opt.previewPaper,
+                                                borderColor: "rgba(0,0,0,0.08)",
+                                                color: opt.previewInk,
+                                            }}
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold">
+                                                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: opt.previewAccent }} />
+                                                    {opt.badge}
+                                                </span>
+                                                <span
+                                                    className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                                                    style={{ backgroundColor: opt.previewAccent }}
+                                                >
+                                                    Aa
+                                                </span>
+                                            </div>
+                                            <div className="mt-2 space-y-1">
+                                                <div className="h-1.5 w-3/4 rounded-full bg-current opacity-20" />
+                                                <div className="h-1.5 w-1/2 rounded-full bg-current opacity-12" />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="p-3.5">
+                                        <span className="flex items-center justify-between gap-2 text-[14px] font-semibold">
+                                            <span className="inline-flex items-center gap-2">
+                                                <Icon className="h-4 w-4 text-accent" aria-hidden="true" />
+                                                {opt.label}
+                                            </span>
+                                            {active ? <Check className="h-4 w-4 text-accent" aria-hidden="true" /> : null}
+                                        </span>
+                                        <span className="mt-1 block text-[12px] leading-snug text-muted-foreground">{opt.hint}</span>
+                                    </div>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <p className="text-[12.5px] text-muted-foreground">
+                        Перемикає характер робочої області адмінки, карток, топбару та полів введення — натисніть «Зберегти», щоб закріпити вибір у базі.
+                    </p>
+                </div>
+
                 <div className="space-y-4 admin-card p-5">
                     <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Бренд</p>
                     <LangField label="Назва компанії" value={form.brand} onChange={(v) => set({ brand: v })} />
@@ -333,7 +461,7 @@ export default function SettingsAdmin() {
                     </div>
                 </div>
 
-                                <div className="space-y-4 admin-card p-5">
+                <div className="space-y-4 admin-card p-5">
                     <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Заявки — email</p>
                     <div className="space-y-1.5">
                         <Label>Email для листів про нові заявки та відгуки</Label>

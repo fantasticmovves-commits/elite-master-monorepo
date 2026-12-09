@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { ArrowUpRight, BookOpen, Bot, ClipboardList, FileText, Image, LogOut, Menu, Settings as SettingsIcon, ShieldCheck, Users, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/hooks/useSiteData";
+import { EDITOR_THEMES } from "@/context/ThemeManager";
 import { LogoMark } from "@/components/site/Logo";
 import api, { apiErrorText } from "@/api";
 import TileCharacter from "@/admin/TileCharacter";
@@ -321,7 +322,6 @@ function tileFaceStyle(style, item, live) {
                 : "inset 0 1px 0 rgba(255,255,255,0.25), inset 0 0 0 1px rgba(255,255,255,0.10)",
         };
     }
-    // classic, conic (conic is border overlay)
     return {
         backgroundColor: color,
         backgroundImage: "linear-gradient(155deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.02) 42%, rgba(0,0,0,0.20) 100%)",
@@ -408,7 +408,6 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
                 style={{ perspective: 700 }}
                 data-testid={`admin-nav-${item.key}`}
             >
-                {/* Conic border shine */}
                 {(style === "conic" || style === "edge") && !REDUCED_MOTION ? (
                     <span
                         className="pointer-events-none absolute -inset-[1px] rounded-lg opacity-90"
@@ -489,7 +488,6 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
                     </div>
                 </motion.div>
 
-                {/* Status glow halo */}
                 {(style === "status" && live) || (live && style === "aurora") ? (
                     <span
                         className="pointer-events-none absolute inset-0 rounded-lg"
@@ -823,17 +821,32 @@ function Loader() {
     );
 }
 
-function AdminTopbar() {
+function AdminTopbar({ editorTheme = "default" }) {
     const { pathname } = useLocation();
     const section = NAV_ITEMS.find((i) => (i.exact ? pathname === "/admin" : pathname.startsWith(i.to)));
+    const themeMeta = EDITOR_THEMES[editorTheme];
     const date = new Date().toLocaleDateString("uk-UA", { weekday: "long", day: "numeric", month: "long" });
     return (
-        <div className="sticky top-0 z-30 border-b border-black/[0.05] bg-[#F4F5F7]/85 backdrop-blur-md" data-testid="admin-content-topbar">
+        <div className="em-admin-topbar sticky top-0 z-30 border-b border-black/[0.05] bg-[#F4F5F7]/85 backdrop-blur-md" data-testid="admin-content-topbar">
             <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-5 md:px-8">
                 <div className="flex items-center gap-2.5 text-[13px]">
                     <span className="text-muted-foreground">Адмін-панель</span>
                     <span className="text-muted-foreground/40">/</span>
                     <span className="font-semibold" data-testid="admin-topbar-section">{section?.label || "Редактор"}</span>
+                    {editorTheme && editorTheme !== "default" && themeMeta ? (
+                        <span
+                            className="hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:inline-flex"
+                            style={{
+                                borderColor: themeMeta.border,
+                                backgroundColor: themeMeta.accentSoft,
+                                color: themeMeta.accent,
+                            }}
+                            data-testid="admin-editor-theme-badge"
+                        >
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: themeMeta.accent }} />
+                            {themeMeta.label}
+                        </span>
+                    ) : null}
                 </div>
                 <div className="flex items-center gap-4">
                     <span className="hidden text-[12.5px] capitalize text-muted-foreground sm:block">{date}</span>
@@ -870,13 +883,18 @@ function AdminShell() {
     const { pathname } = useLocation();
     const settings = useSettings();
     const bgKey = settings?.admin_bg || "light";
+    const editorTheme = settings?.admin_editor_theme || "default";
     const [navLayout] = useNavLayout();
     return (
-        <div className={`admin-theme-${bgKey} flex min-h-screen flex-col ${navLayout === "top" ? "md:flex-col" : "md:flex-row"}`} data-testid="admin-shell">
+        <div
+            className={`admin-theme-${bgKey} admin-editor-${editorTheme} flex min-h-screen flex-col ${navLayout === "top" ? "md:flex-col" : "md:flex-row"}`}
+            data-editor-theme={editorTheme}
+            data-testid="admin-shell"
+        >
             <Sidebar />
             <main className="admin-main relative min-w-0 flex-1 bg-[#F4F5F7]">
                 <ContentBackdrop full={navLayout === "top"} />
-                <AdminTopbar />
+                <AdminTopbar editorTheme={editorTheme} />
                 <motion.div
                     key={pathname}
                     initial={{ opacity: 0, y: 14 }}
