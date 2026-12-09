@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,6 +8,9 @@ import { FolderOpen, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import RichTextEditor from "@/admin/RichTextEditor";
+
+/** Глобальна мова редактора: коли задана — LangField без локальних UA/RU */
+export const EditorLangContext = createContext(null);
 
 export const REPAIR_ICONS = [
     // Холодильники
@@ -148,27 +151,34 @@ export function imgSrc(url) {
     return url;
 }
 
-export function LangField({ label, value = {}, onChange, textarea = false, big = false, rich = false, placeholder }) {
-    const [tab, setTab] = useState("ua");
+export function LangField({ label, value = {}, onChange, textarea = false, big = false, rich = false, placeholder, hideTabs = false }) {
+    const ctx = useContext(EditorLangContext);
+    const [localTab, setLocalTab] = useState("ua");
+    const tab = ctx?.lang || localTab;
+    const setTab = ctx?.setLang || setLocalTab;
+    const showTabs = !hideTabs && !ctx;
+
     return (
         <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
                 <Label>{label}</Label>
-                <div className="flex rounded-full border border-border p-0.5 text-[11px] font-semibold">
-                    {["ua", "ru"].map((l) => (
-                        <button
-                            type="button"
-                            key={l}
-                            onClick={() => setTab(l)}
-                            className={`rounded-full px-2.5 py-0.5 transition-colors ${
-                                tab === l ? "bg-accent text-white" : "text-muted-foreground"
-                            }`}
-                            data-testid={`lang-tab-${l}-${label.replace(/\s/g, "-").toLowerCase()}`}
-                        >
-                            {l === "ua" ? "UA" : "RU"}
-                        </button>
-                    ))}
-                </div>
+                {showTabs ? (
+                    <div className="flex rounded-full border border-border p-0.5 text-[11px] font-semibold">
+                        {["ua", "ru"].map((l) => (
+                            <button
+                                type="button"
+                                key={l}
+                                onClick={() => setTab(l)}
+                                className={`rounded-full px-2.5 py-0.5 transition-colors ${
+                                    tab === l ? "bg-accent text-white" : "text-muted-foreground"
+                                }`}
+                                data-testid={`lang-tab-${l}-${label.replace(/\s/g, "-").toLowerCase()}`}
+                            >
+                                {l === "ua" ? "UA" : "RU"}
+                            </button>
+                        ))}
+                    </div>
+                ) : null}
             </div>
             {rich ? (
                 <RichTextEditor value={value?.[tab] || ""} onChange={(v) => onChange({ ...value, [tab]: v })} />
@@ -177,7 +187,7 @@ export function LangField({ label, value = {}, onChange, textarea = false, big =
                     value={value?.[tab] || ""}
                     onChange={(e) => onChange({ ...value, [tab]: e.target.value })}
                     placeholder={placeholder}
-                    className={big ? "min-h-[280px]" : ""}
+                    className={big ? "min-h-[280px] max-h-[420px] overflow-y-auto" : "max-h-[240px] overflow-y-auto"}
                     data-testid={`lang-field-${label.replace(/\s/g, "-").toLowerCase()}`}
                 />
             ) : (

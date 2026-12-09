@@ -306,8 +306,8 @@ export default function RichTextEditor({ value, onChange }) {
     };
 
     return (
-        <div className="overflow-hidden rounded-xl border border-input bg-white" data-testid="rich-text-editor">
-            <div className="flex flex-wrap items-center gap-0.5 border-b border-border bg-[#F9F8F6] p-1.5">
+        <div className="overflow-hidden rounded-2xl border border-border/80 bg-white shadow-sm ring-1 ring-black/[0.03]" data-testid="rich-text-editor">
+            <div className="sticky top-0 z-[1] flex flex-wrap items-center gap-0.5 border-b border-border/70 bg-gradient-to-b from-slate-50 to-[#F4F5F7] p-2">
                 <ToolBtn onClick={() => editor.chain().focus().undo().run()} title="Скасувати" testid="rte-undo">
                     <Undo2 className="h-4 w-4" aria-hidden="true" />
                 </ToolBtn>
@@ -500,7 +500,9 @@ export default function RichTextEditor({ value, onChange }) {
                 </div>
             ) : null}
 
-            <EditorContent editor={editor} className="rich-text min-h-[150px] px-4 py-3 text-[15px] leading-relaxed" />
+            <div className="max-h-[min(52vh,420px)] min-h-[180px] overflow-y-auto overscroll-contain bg-[linear-gradient(180deg,#fff_0%,#fafafa_100%)]">
+                <EditorContent editor={editor} className="rich-text min-h-[180px] px-5 py-4 text-[15px] leading-[1.75] text-slate-800 [&_.ProseMirror]:min-h-[160px] [&_.ProseMirror]:outline-none [&_.ProseMirror_p]:mb-3" />
+            </div>
         </div>
     );
 }

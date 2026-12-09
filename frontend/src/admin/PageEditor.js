@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, Layers, Plus, Save, Settings2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, Layers, LayoutGrid, Plus, Save, Settings2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
+    EditorLangContext,
     ACCENT_COLOR_PRESETS,
     CARD_STYLE_OVERRIDES,
     CUSTOM_ICON_ANIMATIONS,
@@ -766,31 +767,33 @@ function IndividualTileStudio({ item, index, onPatch }) {
                     </div>
                 </div>
             ) : null}
-        </div>
-    );
-}
-
-export function SeoEditor({ seo = {}, onChange }) {
-    const [tab, setTab] = useState("ua");
+        </divexport function SeoEditor({ seo = {}, onChange }) {
+    const langCtx = useContext(EditorLangContext);
+    const [localTab, setLocalTab] = useState("ua");
+    const tab = langCtx?.lang || localTab;
     const value = seo[tab] || {};
     const set = (k, v) => onChange({ ...seo, [tab]: { ...value, [k]: v } });
     return (
-        <div className="space-y-3 admin-card p-5">
+        <div className="space-y-3">
             <div className="flex items-center justify-between">
                 <Label className="text-[15px] font-semibold">SEO — title та description</Label>
-                <div className="flex rounded-full border border-border p-0.5 text-[11px] font-semibold">
-                    {["ua", "ru"].map((l) => (
-                        <button
-                            type="button"
-                            key={l}
-                            onClick={() => setTab(l)}
-                            className={`rounded-full px-2.5 py-0.5 ${tab === l ? "bg-accent text-white" : "text-muted-foreground"}`}
-                            data-testid={`seo-lang-tab-${l}`}
-                        >
-                            {l.toUpperCase()}
-                        </button>
-                    ))}
-                </div>
+                {!langCtx ? (
+                    <div className="flex rounded-full border border-border p-0.5 text-[11px] font-semibold">
+                        {["ua", "ru"].map((l) => (
+                            <button
+                                type="button"
+                                key={l}
+                                onClick={() => setLocalTab(l)}
+                                className={`rounded-full px-2.5 py-0.5 ${tab === l ? "bg-accent text-white" : "text-muted-foreground"}`}
+                                data-testid={`seo-lang-tab-${l}`}
+                            >
+                                {l.toUpperCase()}
+                            </button>
+                        ))}
+                    </div>
+                ) : (
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{tab}</span>
+                )}
             </div>
             <div className="space-y-1.5">
                 <Label>Title (до ~60 символів)</Label>
@@ -801,6 +804,10 @@ export function SeoEditor({ seo = {}, onChange }) {
                 <Input value={value.description || ""} onChange={(e) => set("description", e.target.value)} data-testid="seo-description-input" />
             </div>
         </div>
+    );
+}
+
+v>
     );
 }
 
@@ -1209,6 +1216,10 @@ export default function PageEditor() {
     const qc = useQueryClient();
     const [page, setPage] = useState(null);
     const [addType, setAddType] = useState("text");
+    const [editorLang, setEditorLang] = useState("ua");
+    const [activeBlock, setActiveBlock] = useState(0);
+    const [paramsOpen, setParamsOpen] = useState(false);
+    const [seoOpen, setSeoOpen] = useState(false);
 
     const { data } = useQuery({
         queryKey: ["admin-page", id],
@@ -1253,11 +1264,20 @@ export default function PageEditor() {
     const blocks = page.blocks || [];
     const published = !!page.published;
     const inNav = !!page.inNav;
+    const safeActive = Math.min(activeBlock, Math.max(0, blocks.length - 1));
+    const current = blocks[safeActive];
+
+    const blockPreview = (block) => {
+        const t = block?.title?.ua || block?.title?.ru || block?.subtitle?.ua || block?.body?.ua || "";
+        const plain = String(t).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        return plain.slice(0, 90) || BLOCK_TYPES[block?.type] || block?.type || "Блок";
+    };
 
     return (
+        <EditorLangContext.Provider value={{ lang: editorLang, setLang: setEditorLang }}>
         <div className="pb-16" data-testid="page-editor">
             {/* Sticky command bar */}
-            <div className="admin-subbar sticky top-0 z-30 -mx-5 mb-6 border-b border-border/60 px-5 py-3 backdrop-blur-xl md:-mx-8 md:px-8">
+            <div className="admin-subbar sticky top-0 z-30 -mx-5 mb-5 border-b border-border/60 px-5 py-3 backdrop-blur-xl md:-mx-8 md:px-8">
                 <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                         <Link
@@ -1287,6 +1307,23 @@ export default function PageEditor() {
                         </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                        {/* ONE global language switch */}
+                        <div className="flex items-center rounded-full border border-border bg-white/80 p-1 shadow-sm dark:bg-white/5" data-testid="editor-lang-global">
+                            {["ua", "ru"].map((l) => (
+                                <button
+                                    key={l}
+                                    type="button"
+                                    onClick={() => setEditorLang(l)}
+                                    className={`rounded-full px-3.5 py-1.5 text-[12px] font-bold uppercase tracking-wide transition-all ${
+                                        editorLang === l
+                                            ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow"
+                                            : "text-muted-foreground hover:text-foreground"
+                                    }`}
+                                >
+                                    {l === "ua" ? "UA" : "RU"}
+                                </button>
+                            ))}
+                        </div>
                         <a
                             href={page.slug === "home" ? "/" : `/${page.slug}`}
                             target="_blank"
@@ -1303,7 +1340,6 @@ export default function PageEditor() {
                             style={{ background: "linear-gradient(135deg,#4f46e5,#7c3aed 50%,#db2777)" }}
                             data-testid="editor-save-button"
                         >
-                            <span className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
                             <Save className="relative h-4 w-4" aria-hidden="true" />
                             <span className="relative">{save.isPending ? "Збереження…" : "Зберегти"}</span>
                         </button>
@@ -1311,163 +1347,205 @@ export default function PageEditor() {
                 </div>
             </div>
 
-            <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_240px]">
-                {/* Main column */}
-                <div className="space-y-5">
-                    {/* Section: Meta */}
-                    <section className="admin-card overflow-hidden">
-                        <div className="flex items-center gap-2 border-b border-border/60 bg-gradient-to-r from-indigo-500/10 via-fuchsia-500/5 to-transparent px-5 py-3">
-                            <Settings2 className="h-4 w-4 text-indigo-500" />
-                            <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">1 · Параметри сторінки</h2>
-                        </div>
-                        <div className="space-y-4 p-5">
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <div className="space-y-1.5">
-                                    <Label>URL (slug)</Label>
-                                    <Input value={page.slug || ""} onChange={(e) => set({ slug: e.target.value })} data-testid="editor-slug-input" />
-                                </div>
-                                <div className="flex flex-wrap items-end gap-6 pb-1">
-                                    <label className="flex items-center gap-2 text-[13px]">
-                                        <Switch checked={inNav} onCheckedChange={() => set({ inNav: !inNav })} data-testid="editor-innav-switch" />
-                                        У меню
-                                    </label>
-                                    <label className="flex items-center gap-2 text-[13px]">
-                                        <Switch checked={published} onCheckedChange={() => set({ published: !published })} data-testid="editor-published-switch" />
-                                        Опубліковано
-                                    </label>
-                                </div>
-                            </div>
-                            <LangField label="Заголовок сторінки" value={page.title || {}} onChange={(v) => set({ title: v })} />
-                            <LangField label="Назва в меню" value={page.navLabel || {}} onChange={(v) => set({ navLabel: v })} />
-                        </div>
-                    </section>
-
-                    {/* Section: SEO */}
-                    <section className="admin-card overflow-hidden">
-                        <div className="flex items-center gap-2 border-b border-border/60 bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-transparent px-5 py-3">
-                            <Sparkles className="h-4 w-4 text-emerald-600" />
-                            <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">2 · SEO</h2>
-                        </div>
-                        <div className="p-5">
-                            <SeoEditor seo={page.seo} onChange={(v) => set({ seo: v })} />
-                        </div>
-                    </section>
-
-                    {/* Section: Blocks */}
-                    <section className="space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                            <div className="flex items-center gap-2">
-                                <Layers className="h-4 w-4 text-violet-500" />
-                                <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-                                    3 · Контент-блоки · {blocks.length}
-                                </h2>
+            <div className="mx-auto max-w-6xl space-y-4">
+                {/* Compact params + SEO as collapsible tiles */}
+                <div className="grid gap-3 md:grid-cols-2">
+                    <button
+                        type="button"
+                        onClick={() => setParamsOpen((v) => !v)}
+                        className="admin-card flex items-center justify-between gap-3 p-4 text-left transition-shadow hover:shadow-md"
+                    >
+                        <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600">
+                                <Settings2 className="h-4 w-4" />
+                            </span>
+                            <div>
+                                <p className="text-[13px] font-bold">Параметри сторінки</p>
+                                <p className="text-[12px] text-muted-foreground">slug, меню, публікація, заголовки</p>
                             </div>
                         </div>
-
-                        {blocks.map((block, idx) => (
-                            <div
-                                key={block.id || idx}
-                                id={`block-${idx}`}
-                                className="admin-card group relative overflow-hidden p-0"
-                                data-testid={`block-card-${block.type}-${idx}`}
-                            >
-                                <div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-indigo-500 via-fuchsia-500 to-pink-500 opacity-80" aria-hidden="true" />
-                                <div className="flex items-center justify-between gap-3 border-b border-border/50 px-5 py-3 pl-6">
-                                    <div className="flex min-w-0 items-center gap-3">
-                                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-[12px] font-bold text-muted-foreground">
-                                            {idx + 1}
-                                        </span>
-                                        <div className="min-w-0">
-                                            <p className="truncate text-[14px] font-semibold">
-                                                {BLOCK_TYPES[block.type] || block.type}
-                                            </p>
-                                            <p className="text-[11px] text-muted-foreground">{block.type}</p>
-                                        </div>
-                                    </div>
-                                    <div className="flex shrink-0 gap-1">
-                                        <button type="button" onClick={() => moveBlock(idx, -1)} disabled={idx === 0} className="flex h-8 w-8 items-center justify-center rounded-full border border-border disabled:opacity-30" aria-label="Вгору" data-testid={`block-up-${idx}`}>
-                                            <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                                        </button>
-                                        <button type="button" onClick={() => moveBlock(idx, 1)} disabled={idx === blocks.length - 1} className="flex h-8 w-8 items-center justify-center rounded-full border border-border disabled:opacity-30" aria-label="Вниз" data-testid={`block-down-${idx}`}>
-                                            <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                                        </button>
-                                        <button type="button" onClick={() => set({ blocks: blocks.filter((_, i) => i !== idx) })} className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-red-500" aria-label="Видалити блок" data-testid={`block-remove-${idx}`}>
-                                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                                        </button>
-                                    </div>
-                                </div>
-                                <div className="p-5 pl-6">
-                                    <BlockBody block={block} update={(patch) => updateBlock(idx, patch)} />
-                                </div>
-                            </div>
-                        ))}
-
-                        <div className="rounded-2xl border border-dashed border-violet-300/50 bg-gradient-to-br from-violet-500/5 via-transparent to-fuchsia-500/5 p-5">
-                            <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Додати блок</p>
-                            <div className="flex flex-wrap items-center gap-3">
-                                <select
-                                    value={addType}
-                                    onChange={(e) => setAddType(e.target.value)}
-                                    className="rounded-xl border border-input bg-background px-4 py-2.5 text-[14px]"
-                                    data-testid="add-block-type-select"
-                                >
-                                    {Object.entries(BLOCK_TYPES).map(([k, v]) => (
-                                        <option key={k} value={k}>
-                                            {v}
-                                        </option>
-                                    ))}
-                                </select>
-                                <button
-                                    onClick={() => set({ blocks: [...blocks, { id: crypto.randomUUID(), type: addType }] })}
-                                    className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[14px] font-bold text-white shadow-md shadow-violet-500/20"
-                                    style={{ background: "linear-gradient(135deg,#7c3aed,#db2777)" }}
-                                    data-testid="add-block-button"
-                                >
-                                    <Plus className="h-4 w-4" aria-hidden="true" />
-                                    Додати блок
-                                </button>
+                        <span className="text-[12px] font-semibold text-accent">{paramsOpen ? "Згорнути" : "Відкрити"}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setSeoOpen((v) => !v)}
+                        className="admin-card flex items-center justify-between gap-3 p-4 text-left transition-shadow hover:shadow-md"
+                    >
+                        <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
+                                <Sparkles className="h-4 w-4" />
+                            </span>
+                            <div>
+                                <p className="text-[13px] font-bold">SEO</p>
+                                <p className="text-[12px] text-muted-foreground">title і description</p>
                             </div>
                         </div>
-
-                        <button
-                            onClick={() => {
-                                if (window.confirm("Видалити сторінку назавжди?")) removePage.mutate();
-                            }}
-                            className="text-[13px] font-semibold text-red-500 hover:underline"
-                            data-testid="editor-delete-page-button"
-                        >
-                            Видалити сторінку назавжди
-                        </button>
-                    </section>
+                        <span className="text-[12px] font-semibold text-accent">{seoOpen ? "Згорнути" : "Відкрити"}</span>
+                    </button>
                 </div>
 
-                {/* Outline sidebar */}
-                <aside className="hidden lg:block">
-                    <div className="admin-card sticky top-24 space-y-3 p-4">
-                        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Структура</p>
-                        <nav className="space-y-1">
-                            <a href="#block-0" className="block rounded-lg px-2 py-1.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground" onClick={(e) => { e.preventDefault(); document.getElementById("block-0")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
-                                Параметри · SEO
-                            </a>
-                            {blocks.map((b, idx) => (
-                                <button
-                                    key={b.id || idx}
-                                    type="button"
-                                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                                    onClick={() => document.getElementById(`block-${idx}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                                >
-                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-bold">{idx + 1}</span>
-                                    <span className="truncate">{BLOCK_TYPES[b.type] || b.type}</span>
-                                </button>
-                            ))}
-                        </nav>
-                        <div className="border-t border-border/60 pt-3 text-[11.5px] leading-relaxed text-muted-foreground">
-                            {blocks.length} блоків · {published ? "опубліковано" : "чернетка"}
-                            {inNav ? " · в меню" : ""}
+                {paramsOpen ? (
+                    <section className="admin-card space-y-4 p-5">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                                <Label>URL (slug)</Label>
+                                <Input value={page.slug || ""} onChange={(e) => set({ slug: e.target.value })} data-testid="editor-slug-input" />
+                            </div>
+                            <div className="flex flex-wrap items-end gap-6 pb-1">
+                                <label className="flex items-center gap-2 text-[13px]">
+                                    <Switch checked={inNav} onCheckedChange={() => set({ inNav: !inNav })} data-testid="editor-innav-switch" />
+                                    У меню
+                                </label>
+                                <label className="flex items-center gap-2 text-[13px]">
+                                    <Switch checked={published} onCheckedChange={() => set({ published: !published })} data-testid="editor-published-switch" />
+                                    Опубліковано
+                                </label>
+                            </div>
                         </div>
+                        <LangField label="Заголовок сторінки" value={page.title || {}} onChange={(v) => set({ title: v })} />
+                        <LangField label="Назва в меню" value={page.navLabel || {}} onChange={(v) => set({ navLabel: v })} />
+                    </section>
+                ) : null}
+
+                {seoOpen ? (
+                    <section className="admin-card p-5">
+                        <SeoEditor seo={page.seo} onChange={(v) => set({ seo: v })} />
+                    </section>
+                ) : null}
+
+                {/* Bento blocks overview */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2">
+                    <div className="flex items-center gap-2">
+                        <LayoutGrid className="h-4 w-4 text-violet-500" />
+                        <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                            Контент · {blocks.length} блоків
+                        </h2>
+                        <span className="text-[12px] text-muted-foreground">· мова: <strong className="text-foreground">{editorLang.toUpperCase()}</strong></span>
                     </div>
-                </aside>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="blocks-bento-grid">
+                    {blocks.map((block, idx) => {
+                        const active = idx === safeActive;
+                        const span =
+                            idx === 0 || block.type === "hero" || block.type === "priceBento"
+                                ? "col-span-2 row-span-1"
+                                : block.type === "text" && idx % 5 === 0
+                                  ? "col-span-2"
+                                  : "";
+                        return (
+                            <button
+                                key={block.id || idx}
+                                type="button"
+                                onClick={() => setActiveBlock(idx)}
+                                className={`group relative flex min-h-[104px] flex-col overflow-hidden rounded-2xl border p-3.5 text-left transition-all ${span} ${
+                                    active
+                                        ? "border-violet-400 bg-gradient-to-br from-violet-500/10 via-white to-fuchsia-500/5 shadow-md ring-2 ring-violet-400/30"
+                                        : "border-border/70 bg-white/90 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:bg-white/[0.04]"
+                                }`}
+                                data-testid={`block-card-${block.type}-${idx}`}
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className={`flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold ${active ? "bg-violet-600 text-white" : "bg-muted text-muted-foreground"}`}>
+                                        {idx + 1}
+                                    </span>
+                                    <span className="truncate text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                        {block.type}
+                                    </span>
+                                </div>
+                                <p className="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug">
+                                    {BLOCK_TYPES[block.type] || block.type}
+                                </p>
+                                <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-muted-foreground">
+                                    {blockPreview(block)}
+                                </p>
+                            </button>
+                        );
+                    })}
+
+                    {/* Add tile */}
+                    <div className="col-span-2 flex min-h-[104px] flex-col justify-center gap-2 rounded-2xl border border-dashed border-violet-300/60 bg-violet-500/[0.03] p-3 sm:col-span-1">
+                        <select
+                            value={addType}
+                            onChange={(e) => setAddType(e.target.value)}
+                            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-[12.5px]"
+                            data-testid="add-block-type-select"
+                        >
+                            {Object.entries(BLOCK_TYPES).map(([k, v]) => (
+                                <option key={k} value={k}>{v}</option>
+                            ))}
+                        </select>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const next = [...blocks, { id: crypto.randomUUID(), type: addType }];
+                                set({ blocks: next });
+                                setActiveBlock(next.length - 1);
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-bold text-white"
+                            style={{ background: "linear-gradient(135deg,#7c3aed,#db2777)" }}
+                            data-testid="add-block-button"
+                        >
+                            <Plus className="h-3.5 w-3.5" />
+                            Додати
+                        </button>
+                    </div>
+                </div>
+
+                {/* Active block editor panel */}
+                {current ? (
+                    <section className="admin-card overflow-hidden" data-testid={`block-editor-panel-${safeActive}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-gradient-to-r from-violet-500/10 via-transparent to-fuchsia-500/5 px-4 py-3">
+                            <div className="flex min-w-0 items-center gap-3">
+                                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-600 text-[12px] font-bold text-white">
+                                    {safeActive + 1}
+                                </span>
+                                <div className="min-w-0">
+                                    <p className="truncate text-[14px] font-semibold">{BLOCK_TYPES[current.type] || current.type}</p>
+                                    <p className="text-[11px] text-muted-foreground">Редагування блоку · мова {editorLang.toUpperCase()}</p>
+                                </div>
+                            </div>
+                            <div className="flex shrink-0 gap-1">
+                                <button type="button" onClick={() => { if (safeActive>0) { moveBlock(safeActive, -1); setActiveBlock(safeActive-1);} }} disabled={safeActive === 0} className="flex h-8 w-8 items-center justify-center rounded-full border border-border disabled:opacity-30" aria-label="Вгору" data-testid={`block-up-${safeActive}`}>
+                                    <ArrowUp className="h-4 w-4" />
+                                </button>
+                                <button type="button" onClick={() => { if (safeActive < blocks.length-1) { moveBlock(safeActive, 1); setActiveBlock(safeActive+1);} }} disabled={safeActive >= blocks.length - 1} className="flex h-8 w-8 items-center justify-center rounded-full border border-border disabled:opacity-30" aria-label="Вниз" data-testid={`block-down-${safeActive}`}>
+                                    <ArrowDown className="h-4 w-4" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const next = blocks.filter((_, i) => i !== safeActive);
+                                        set({ blocks: next });
+                                        setActiveBlock((i) => Math.max(0, Math.min(i, next.length - 1)));
+                                    }}
+                                    className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-red-500"
+                                    aria-label="Видалити блок"
+                                    data-testid={`block-remove-${safeActive}`}
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                </button>
+                            </div>
+                        </div>
+                        <div className="max-h-[min(70vh,720px)] overflow-y-auto p-5">
+                            <BlockBody block={current} update={(patch) => updateBlock(safeActive, patch)} />
+                        </div>
+                    </section>
+                ) : (
+                    <div className="admin-card p-8 text-center text-[14px] text-muted-foreground">Оберіть блок у сітці або додайте новий</div>
+                )}
+
+                <button
+                    onClick={() => {
+                        if (window.confirm("Видалити сторінку назавжди?")) removePage.mutate();
+                    }}
+                    className="text-[13px] font-semibold text-red-500 hover:underline"
+                    data-testid="editor-delete-page-button"
+                >
+                    Видалити сторінку назавжди
+                </button>
             </div>
         </div>
+        </EditorLangContext.Provider>
     );
 }
