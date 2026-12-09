@@ -6,7 +6,22 @@ import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from 
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { toast } from "sonner";
-import { ArrowUpRight, BookOpen, Bot, ClipboardList, FileText, Image, LogOut, Menu, Settings as SettingsIcon, ShieldCheck, Users, X } from "lucide-react";
+import {
+    ArrowUpRight,
+    BookOpen,
+    Bot,
+    ChevronRight,
+    ClipboardList,
+    FileText,
+    Image,
+    LogOut,
+    Menu,
+    Settings as SettingsIcon,
+    ShieldCheck,
+    Sparkles,
+    Users,
+    X,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/hooks/useSiteData";
 import { EDITOR_THEMES } from "@/context/ThemeManager";
@@ -71,14 +86,18 @@ function useNavLayout() {
     return [layout, change];
 }
 
-function LayoutToggle({ layout, onChange }) {
+function LayoutToggle({ layout, onChange, light = false }) {
     const toTop = layout === "side";
     const label = toTop ? "Меню зверху" : "Меню збоку";
     return (
         <button
             type="button"
             onClick={() => onChange(toTop ? "top" : "side")}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 text-white/50 transition-all hover:border-white/30 hover:bg-white/[0.06] hover:text-white"
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all ${
+                light
+                    ? "border-black/10 text-black/55 hover:border-black/25 hover:bg-black/[0.04] hover:text-black"
+                    : "border-white/10 text-white/50 hover:border-white/30 hover:bg-white/[0.06] hover:text-white"
+            }`}
             title={label}
             aria-label={label}
             data-testid="admin-layout-toggle"
@@ -91,16 +110,50 @@ function LayoutToggle({ layout, onChange }) {
     );
 }
 
-function Brand({ compact = false }) {
+function Brand({ compact = false, editorTheme = "default" }) {
+    const isLight = editorTheme === "ghost" || editorTheme === "notion";
+    const isTiptap = editorTheme === "tiptap";
     return (
-        <Link to="/" className={`group flex items-center gap-3 ${compact ? "" : "px-5 pb-5 pt-6"}`} data-testid="admin-home-link">
-            <span className="relative flex h-10 w-10 items-center justify-center">
-                <span className="absolute inset-0 rounded-xl bg-[#0A44CA] opacity-70 blur-md transition-opacity duration-300 group-hover:opacity-100" aria-hidden="true" />
-                <LogoMark className="relative h-10 w-10 transition-transform duration-300 group-hover:scale-105" />
+        <Link to="/" className={`group flex items-center gap-3 ${compact ? "" : "px-5 pb-4 pt-5"}`} data-testid="admin-home-link">
+            <span className="relative flex h-9 w-9 items-center justify-center">
+                {!isLight ? (
+                    <span
+                        className="absolute inset-0 rounded-xl opacity-70 blur-md transition-opacity duration-300 group-hover:opacity-100"
+                        style={{ backgroundColor: isTiptap ? "#6D28D9" : "#0A44CA" }}
+                        aria-hidden="true"
+                    />
+                ) : null}
+                <LogoMark className="relative h-9 w-9 transition-transform duration-300 group-hover:scale-105" />
             </span>
             <span className="leading-none">
-                <span className="bg-gradient-to-r from-white to-white/60 bg-clip-text font-serif text-lg font-semibold text-transparent">Elite Master</span>
-                <span className="mt-1 block text-[10px] font-medium uppercase tracking-[0.24em] text-white/35">адмін-панель</span>
+                <span
+                    className={`font-serif text-lg font-semibold ${
+                        isLight
+                            ? "text-[#1E1B18]"
+                            : "bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent"
+                    }`}
+                >
+                    Elite Master
+                </span>
+                <span
+                    className={`mt-1 block text-[10px] font-semibold uppercase tracking-[0.2em] ${
+                        editorTheme === "ghost"
+                            ? "text-[#0F766E]"
+                            : editorTheme === "notion"
+                              ? "text-[#6B6A65]"
+                              : isTiptap
+                                ? "text-violet-300"
+                                : "text-white/35"
+                    }`}
+                >
+                    {editorTheme === "ghost"
+                        ? "editorial studio"
+                        : editorTheme === "notion"
+                          ? "workspace"
+                          : isTiptap
+                            ? "tiptap engine"
+                            : "адмін-панель"}
+                </span>
             </span>
         </Link>
     );
@@ -208,7 +261,21 @@ function FireflyField() {
     );
 }
 
-function SidebarBackdrop({ variant = "classic" }) {
+function SidebarBackdrop({ variant = "classic", editorTheme = "default" }) {
+    if (editorTheme === "ghost" || editorTheme === "notion") return null;
+    if (editorTheme === "tiptap") {
+        return (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                <div className="absolute inset-0 bg-gradient-to-b from-[#13111C] via-[#0F0E17] to-[#0B0A11]" />
+                <div className="absolute -left-12 -top-12 h-56 w-56 rounded-full bg-violet-600/20 blur-3xl" />
+                <div className="absolute -bottom-16 right-0 h-56 w-56 rounded-full bg-indigo-500/15 blur-3xl" />
+                <div
+                    className="absolute inset-0 opacity-[0.06]"
+                    style={{ backgroundImage: "radial-gradient(rgba(196,181,253,0.9) 1px, transparent 1px)", backgroundSize: "18px 18px" }}
+                />
+            </div>
+        );
+    }
     injectSidebarFxStyles();
     const v = variant || "classic";
     const reduced = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
@@ -508,7 +575,186 @@ function MetroTile({ item, active, count, onNavigate, index, draggingRef, lastDr
     );
 }
 
-function NavLinks({ pathname, onNavigate, horizontal = false, layout, onLayoutChange }) {
+/* Спеціальна навігація для тем Ghost / Notion / Tiptap — повністю міняє форму, вигляд і логіку сайдбару */
+function EditorStyleNav({ items, pathname, badges, onNavigate, editorTheme, horizontal = false, layout, onLayoutChange }) {
+    const isGhost = editorTheme === "ghost";
+    const isNotion = editorTheme === "notion";
+    const isTiptap = editorTheme === "tiptap";
+
+    if (horizontal) {
+        return (
+            <nav className="relative z-10 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1" data-testid="admin-nav">
+                {items.map((item) => {
+                    const active = item.exact ? pathname === "/admin" : pathname.startsWith(item.to);
+                    const count = badges[item.key] ?? 0;
+                    return (
+                        <Link
+                            key={item.key}
+                            to={item.to}
+                            onClick={() => onNavigate?.()}
+                            data-testid={`admin-nav-${item.key}`}
+                            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium transition-all ${
+                                isGhost
+                                    ? active
+                                        ? "bg-[#1E1B18] text-[#FFFDF9] shadow-xs"
+                                        : "text-[#57504A] hover:bg-black/[0.05] hover:text-[#1E1B18]"
+                                    : isNotion
+                                      ? active
+                                          ? "bg-[#EFEFED] font-semibold text-[#191918]"
+                                          : "text-[#5F5E5B] hover:bg-black/[0.04] hover:text-[#191918]"
+                                      : active
+                                        ? "bg-violet-600 text-white shadow-[0_0_20px_rgba(124,58,237,0.45)]"
+                                        : "text-white/65 hover:bg-white/[0.07] hover:text-white"
+                            }`}
+                        >
+                            <item.icon className="h-4 w-4 shrink-0" />
+                            <span>{item.label}</span>
+                            {count > 0 ? (
+                                <span
+                                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+                                        isTiptap
+                                            ? "bg-violet-400/20 text-violet-200"
+                                            : active && isGhost
+                                              ? "bg-white/20 text-white"
+                                              : "bg-black/10 text-current"
+                                    }`}
+                                >
+                                    {count}
+                                </span>
+                            ) : null}
+                        </Link>
+                    );
+                })}
+            </nav>
+        );
+    }
+
+    return (
+        <nav className="relative z-10 mt-1 flex-1 space-y-1 px-3 pb-4" data-testid="admin-nav">
+            <div className="mb-2 flex items-center justify-between px-2">
+                <span
+                    className={`text-[10.5px] font-bold uppercase tracking-[0.2em] ${
+                        isGhost ? "text-[#7A7269]" : isNotion ? "text-[#91918E]" : "text-violet-300/60"
+                    }`}
+                >
+                    {isGhost ? "Публікація та розділи" : isNotion ? "Робочий простір" : "Модулі студії"}
+                </span>
+                {onLayoutChange ? <LayoutToggle layout={layout} onChange={onLayoutChange} light={isGhost || isNotion} /> : null}
+            </div>
+
+            <div className={isGhost ? "divide-y divide-[#1E1B18]/[0.07]" : "space-y-1"}>
+                {items.map((item) => {
+                    const active = item.exact ? pathname === "/admin" : pathname.startsWith(item.to);
+                    const count = badges[item.key] ?? 0;
+
+                    if (isGhost) {
+                        return (
+                            <Link
+                                key={item.key}
+                                to={item.to}
+                                onClick={() => onNavigate?.()}
+                                data-testid={`admin-nav-${item.key}`}
+                                className={`group flex items-center justify-between px-2.5 py-3 transition-colors ${
+                                    active
+                                        ? "bg-[#1E1B18]/[0.05] text-[#1E1B18]"
+                                        : "text-[#5C554E] hover:bg-[#1E1B18]/[0.03] hover:text-[#1E1B18]"
+                                }`}
+                            >
+                                <span className="flex items-center gap-3">
+                                    <span
+                                        className={`h-1.5 w-1.5 rounded-full transition-all ${
+                                            active ? "scale-125 bg-[#0F766E]" : "bg-transparent group-hover:bg-[#0F766E]/40"
+                                        }`}
+                                    />
+                                    <item.icon className={`h-4 w-4 ${active ? "text-[#0F766E]" : "text-[#7D756D]"}`} />
+                                    <span className={`font-serif text-[16px] ${active ? "font-semibold" : "font-medium"}`}>
+                                        {item.label}
+                                    </span>
+                                </span>
+                                {count > 0 ? (
+                                    <span className="rounded-full bg-[#0F766E]/12 px-2 py-0.5 text-[11px] font-bold text-[#0F766E]">
+                                        {count}
+                                    </span>
+                                ) : (
+                                    <ChevronRight className={`h-3.5 w-3.5 transition-opacity ${active ? "opacity-60" : "opacity-0 group-hover:opacity-40"}`} />
+                                )}
+                            </Link>
+                        );
+                    }
+
+                    if (isNotion) {
+                        return (
+                            <Link
+                                key={item.key}
+                                to={item.to}
+                                onClick={() => onNavigate?.()}
+                                data-testid={`admin-nav-${item.key}`}
+                                className={`group flex items-center justify-between rounded-lg px-2.5 py-2 text-[13.5px] transition-colors ${
+                                    active
+                                        ? "bg-[#EFEFED] font-semibold text-[#191918]"
+                                        : "font-medium text-[#5F5E5B] hover:bg-[#F1F1EF] hover:text-[#191918]"
+                                }`}
+                            >
+                                <span className="flex items-center gap-2.5">
+                                    <span
+                                        className={`flex h-6 w-6 items-center justify-center rounded-md border text-xs transition-colors ${
+                                            active
+                                                ? "border-black/10 bg-white text-[#2563EB] shadow-2xs"
+                                                : "border-transparent bg-black/[0.04] text-[#6B6A65] group-hover:bg-white"
+                                        }`}
+                                    >
+                                        <item.icon className="h-3.5 w-3.5" />
+                                    </span>
+                                    <span>{item.label}</span>
+                                </span>
+                                {count > 0 ? (
+                                    <span className="rounded-md bg-[#2563EB]/12 px-1.5 py-0.5 text-[11px] font-bold text-[#2563EB]">
+                                        {count}
+                                    </span>
+                                ) : null}
+                            </Link>
+                        );
+                    }
+
+                    /* Tiptap — інженерна док-навігація з підсвіткою активного модуля */
+                    return (
+                        <Link
+                            key={item.key}
+                            to={item.to}
+                            onClick={() => onNavigate?.()}
+                            data-testid={`admin-nav-${item.key}`}
+                            className={`group flex items-center justify-between rounded-xl border px-3 py-2.5 text-[13.5px] transition-all ${
+                                active
+                                    ? "border-violet-400/40 bg-violet-600/20 font-semibold text-white shadow-[0_0_24px_rgba(124,58,237,0.22)]"
+                                    : "border-transparent text-white/60 hover:border-white/10 hover:bg-white/[0.04] hover:text-white"
+                            }`}
+                        >
+                            <span className="flex items-center gap-3">
+                                <span
+                                    className={`flex h-7 w-7 items-center justify-center rounded-lg border transition-colors ${
+                                        active
+                                            ? "border-violet-400/40 bg-violet-500 text-white"
+                                            : "border-white/10 bg-white/[0.04] text-white/65 group-hover:text-white"
+                                    }`}
+                                >
+                                    <item.icon className="h-4 w-4" />
+                                </span>
+                                <span>{item.label}</span>
+                            </span>
+                            {count > 0 ? (
+                                <span className="rounded-md bg-violet-500/25 px-2 py-0.5 font-mono text-[11px] font-bold text-violet-200">
+                                    {count}
+                                </span>
+                            ) : null}
+                        </Link>
+                    );
+                })}
+            </div>
+        </nav>
+    );
+}
+
+function NavLinks({ pathname, onNavigate, horizontal = false, layout, onLayoutChange, editorTheme = "default" }) {
     const qc = useQueryClient();
     const settings = useSettings();
     const adminNavStyle = settings?.admin_nav_style || (settings?.admin_nav_glass ? "glass" : "classic");
@@ -553,6 +799,21 @@ function NavLinks({ pathname, onNavigate, horizontal = false, layout, onLayoutCh
         });
         return sorted;
     }, [dragOrder, savedOrder]);
+
+    if (editorTheme === "ghost" || editorTheme === "notion" || editorTheme === "tiptap") {
+        return (
+            <EditorStyleNav
+                items={items}
+                pathname={pathname}
+                badges={badges}
+                onNavigate={onNavigate}
+                editorTheme={editorTheme}
+                horizontal={horizontal}
+                layout={layout}
+                onLayoutChange={onLayoutChange}
+            />
+        );
+    }
 
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { delay: 220, tolerance: 7 } }));
 
@@ -661,22 +922,35 @@ function SortableMetroTile(props) {
     );
 }
 
-function UserBlock({ compact = false }) {
+function UserBlock({ compact = false, editorTheme = "default" }) {
     const { user, logout } = useAuth();
     const initial = (user?.email || "A")[0].toUpperCase();
+    const isLight = editorTheme === "ghost" || editorTheme === "notion";
+
     if (compact) {
         return (
             <div className="relative z-10 flex shrink-0 items-center gap-2" data-testid="admin-user-compact">
                 <span
                     title={user?.email}
-                    className="relative flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#2E6BFF] to-[#603CBA] text-[15px] font-bold text-white"
+                    className={`relative flex h-9 w-9 items-center justify-center rounded-full text-[14px] font-bold text-white ${
+                        editorTheme === "ghost"
+                            ? "bg-[#0F766E]"
+                            : editorTheme === "notion"
+                              ? "bg-[#2563EB]"
+                              : editorTheme === "tiptap"
+                                ? "bg-violet-600"
+                                : "bg-gradient-to-br from-[#2E6BFF] to-[#603CBA]"
+                    }`}
                 >
                     {initial}
-                    <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#12151B] bg-emerald-400" aria-hidden="true" />
                 </span>
                 <button
                     onClick={logout}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-white/50 transition-all hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-300"
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-all ${
+                        isLight
+                            ? "border-black/10 text-black/55 hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+                            : "border-white/10 text-white/50 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-300"
+                    }`}
                     aria-label="Вийти"
                     title="Вийти"
                     data-testid="admin-logout-button"
@@ -686,20 +960,43 @@ function UserBlock({ compact = false }) {
             </div>
         );
     }
+
     return (
         <div className="relative z-10 p-4">
-            <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-sm">
-                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2E6BFF] to-[#603CBA] text-[15px] font-bold text-white">
+            <div
+                className={`flex items-center gap-3 rounded-2xl border p-3 ${
+                    isLight
+                        ? "border-black/[0.08] bg-white/80"
+                        : "border-white/10 bg-white/[0.04] backdrop-blur-sm"
+                }`}
+            >
+                <span
+                    className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[14px] font-bold text-white ${
+                        editorTheme === "ghost"
+                            ? "bg-[#0F766E]"
+                            : editorTheme === "notion"
+                              ? "bg-[#2563EB]"
+                              : editorTheme === "tiptap"
+                                ? "bg-violet-600"
+                                : "bg-gradient-to-br from-[#2E6BFF] to-[#603CBA]"
+                    }`}
+                >
                     {initial}
-                    <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#12151B] bg-emerald-400" aria-hidden="true" />
+                    <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-400" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12.5px] font-semibold text-white/85" data-testid="admin-user-email">{user?.email}</p>
-                    <p className="text-[11px] text-emerald-400/90">онлайн · адміністратор</p>
+                    <p className={`truncate text-[12.5px] font-semibold ${isLight ? "text-[#1E1B18]" : "text-white/85"}`} data-testid="admin-user-email">
+                        {user?.email}
+                    </p>
+                    <p className={`text-[11px] ${isLight ? "text-emerald-700" : "text-emerald-400/90"}`}>онлайн · адміністратор</p>
                 </div>
                 <button
                     onClick={logout}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 text-white/50 transition-all hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-300"
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-all ${
+                        isLight
+                            ? "border-black/10 text-black/50 hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+                            : "border-white/10 text-white/50 hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-300"
+                    }`}
                     aria-label="Вийти"
                     title="Вийти"
                     data-testid="admin-logout-button"
@@ -723,14 +1020,14 @@ function useIsMobile() {
     return mobile;
 }
 
-function Sidebar() {
+function Sidebar({ editorTheme = "default" }) {
     const { pathname } = useLocation();
     const settings = useSettings();
     const sidebarBg = settings?.admin_sidebar_bg || "classic";
     const [open, setOpen] = useState(false);
     const isMobile = useIsMobile();
     const [layout, setLayout] = useNavLayout();
-    const top = layout === "top";
+    const top = layout === "top" || editorTheme === "tiptap";
 
     useEffect(() => setOpen(false), [pathname]);
 
@@ -741,14 +1038,23 @@ function Sidebar() {
         };
     }, [open]);
 
+    const shellThemeClass =
+        editorTheme === "ghost"
+            ? "border-[#1E1B18]/10 bg-[#F2EFE7] text-[#1E1B18]"
+            : editorTheme === "notion"
+              ? "border-[#37352F]/12 bg-[#FBFBFA] text-[#191918]"
+              : editorTheme === "tiptap"
+                ? "border-violet-500/20 bg-[#110F1A] text-white"
+                : "border-white/[0.06] bg-[#0D1015] text-white";
+
     return (
         <>
-            <div className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.06] bg-[#0D1015] px-4 py-3 md:hidden" data-testid="admin-topbar">
-                <Brand compact />
+            <div className={`sticky top-0 z-40 flex items-center justify-between border-b px-4 py-3 md:hidden ${shellThemeClass}`} data-testid="admin-topbar">
+                <Brand compact editorTheme={editorTheme} />
                 <button
                     type="button"
                     onClick={() => setOpen(true)}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 text-white transition-colors hover:border-white/30"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-current/15 transition-colors"
                     aria-label="Відкрити меню"
                     data-testid="admin-menu-button"
                 >
@@ -759,54 +1065,73 @@ function Sidebar() {
             {open ? (
                 <div className="fixed inset-0 z-50 md:hidden" data-testid="admin-mobile-drawer">
                     <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setOpen(false)} aria-hidden="true" />
-                    <aside className="absolute left-0 top-0 flex h-full w-72 max-w-[85vw] flex-col justify-between bg-[#0D1015] shadow-2xl">
-                        <SidebarBackdrop variant={sidebarBg} />
-                        <div className="relative z-10">
+                    <aside className={`absolute left-0 top-0 flex h-full w-72 max-w-[85vw] flex-col justify-between shadow-2xl ${shellThemeClass}`}>
+                        <SidebarBackdrop variant={sidebarBg} editorTheme={editorTheme} />
+                        <div className="relative z-10 flex min-h-0 flex-1 flex-col">
                             <div className="flex items-center justify-between py-3 pl-4 pr-3">
-                                <Brand compact />
+                                <Brand compact editorTheme={editorTheme} />
                                 <button
                                     type="button"
                                     onClick={() => setOpen(false)}
-                                    className="flex h-10 w-10 items-center justify-center rounded-xl text-white/60 hover:text-white"
+                                    className="flex h-10 w-10 items-center justify-center rounded-xl opacity-70 hover:opacity-100"
                                     aria-label="Закрити меню"
                                     data-testid="admin-menu-close-button"
                                 >
                                     <X className="h-5 w-5" aria-hidden="true" />
                                 </button>
                             </div>
-                            {isMobile ? <NavLinks pathname={pathname} onNavigate={() => setOpen(false)} /> : null}
+                            {isMobile ? <NavLinks pathname={pathname} onNavigate={() => setOpen(false)} editorTheme={editorTheme} /> : null}
                         </div>
-                        <UserBlock />
+                        <UserBlock editorTheme={editorTheme} />
                     </aside>
                 </div>
             ) : null}
 
             {top ? (
                 <header
-                    className="relative z-20 hidden items-center gap-4 border-b border-white/[0.06] bg-[#0D1015] px-4 py-3 md:flex"
+                    className={`relative z-20 hidden items-center gap-4 border-b px-5 py-2.5 md:flex ${shellThemeClass}`}
                     data-testid="admin-topnav"
                 >
-                    <SidebarBackdrop variant={sidebarBg} />
+                    <SidebarBackdrop variant={sidebarBg} editorTheme={editorTheme} />
                     <div className="relative z-10 shrink-0">
-                        <Brand compact />
+                        <Brand compact editorTheme={editorTheme} />
                     </div>
-                    {!isMobile ? <NavLinks pathname={pathname} horizontal layout={layout} onLayoutChange={setLayout} /> : null}
-                    <div className="relative z-10 flex shrink-0 items-center gap-3">
-                        <LayoutToggle layout={layout} onChange={setLayout} />
-                        <UserBlock compact />
+                    {!isMobile ? (
+                        <NavLinks
+                            pathname={pathname}
+                            horizontal
+                            layout={layout}
+                            onLayoutChange={setLayout}
+                            editorTheme={editorTheme}
+                        />
+                    ) : null}
+                    <div className="relative z-10 flex shrink-0 items-center gap-2.5">
+                        {editorTheme !== "tiptap" ? (
+                            <LayoutToggle layout={layout} onChange={setLayout} light={editorTheme === "ghost" || editorTheme === "notion"} />
+                        ) : null}
+                        <UserBlock compact editorTheme={editorTheme} />
                     </div>
                 </header>
             ) : (
                 <aside
-                    className="hidden w-72 shrink-0 flex-col justify-between border-r border-white/[0.06] bg-[#0D1015] md:sticky md:top-0 md:flex md:h-screen"
+                    className={`hidden w-68 shrink-0 flex-col justify-between border-r md:sticky md:top-0 md:flex md:h-screen ${
+                        editorTheme === "default" ? "w-72" : "w-64"
+                    } ${shellThemeClass}`}
                     data-testid="admin-sidebar"
                 >
-                    <SidebarBackdrop variant={sidebarBg} />
-                    <div className="relative z-10">
-                        <Brand />
-                        {!isMobile ? <NavLinks pathname={pathname} layout={layout} onLayoutChange={setLayout} /> : null}
+                    <SidebarBackdrop variant={sidebarBg} editorTheme={editorTheme} />
+                    <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto">
+                        <Brand editorTheme={editorTheme} />
+                        {!isMobile ? (
+                            <NavLinks
+                                pathname={pathname}
+                                layout={layout}
+                                onLayoutChange={setLayout}
+                                editorTheme={editorTheme}
+                            />
+                        ) : null}
                     </div>
-                    <UserBlock />
+                    <UserBlock editorTheme={editorTheme} />
                 </aside>
             )}
         </>
@@ -821,11 +1146,57 @@ function Loader() {
     );
 }
 
+function QuickThemeBar({ activeTheme, onSwitch }) {
+    const items = [
+        { key: "default", label: "Classic" },
+        { key: "ghost", label: "Ghost" },
+        { key: "notion", label: "Notion" },
+        { key: "tiptap", label: "Tiptap" },
+    ];
+    return (
+        <div className="hidden items-center gap-1 rounded-full border border-black/10 bg-white/80 p-0.5 backdrop-blur lg:flex" data-testid="admin-quick-theme-switcher">
+            {items.map((t) => {
+                const active = activeTheme === t.key;
+                return (
+                    <button
+                        key={t.key}
+                        type="button"
+                        onClick={() => onSwitch(t.key)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                            active
+                                ? "bg-[#14161A] text-white shadow-2xs"
+                                : "text-muted-foreground hover:text-foreground"
+                        }`}
+                    >
+                        {t.label}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
 function AdminTopbar({ editorTheme = "default" }) {
     const { pathname } = useLocation();
+    const qc = useQueryClient();
+    const settings = useSettings();
     const section = NAV_ITEMS.find((i) => (i.exact ? pathname === "/admin" : pathname.startsWith(i.to)));
     const themeMeta = EDITOR_THEMES[editorTheme];
     const date = new Date().toLocaleDateString("uk-UA", { weekday: "long", day: "numeric", month: "long" });
+
+    const quickSwitch = async (nextTheme) => {
+        if (nextTheme === editorTheme) return;
+        const nextSettings = { ...(settings || {}), admin_editor_theme: nextTheme };
+        qc.setQueryData(["settings"], nextSettings);
+        qc.setQueryData(["admin-settings"], (prev) => ({ ...(prev || {}), admin_editor_theme: nextTheme }));
+        try {
+            await api.put("/admin/settings", nextSettings);
+            toast.success(`Режим інтерфейсу: ${EDITOR_THEMES[nextTheme]?.label || nextTheme}`);
+        } catch (e) {
+            toast.error(apiErrorText(e));
+        }
+    };
+
     return (
         <div className="em-admin-topbar sticky top-0 z-30 border-b border-black/[0.05] bg-[#F4F5F7]/85 backdrop-blur-md" data-testid="admin-content-topbar">
             <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-5 md:px-8">
@@ -843,13 +1214,14 @@ function AdminTopbar({ editorTheme = "default" }) {
                             }}
                             data-testid="admin-editor-theme-badge"
                         >
-                            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: themeMeta.accent }} />
+                            <Sparkles className="h-3 w-3" />
                             {themeMeta.label}
                         </span>
                     ) : null}
                 </div>
-                <div className="flex items-center gap-4">
-                    <span className="hidden text-[12.5px] capitalize text-muted-foreground sm:block">{date}</span>
+                <div className="flex items-center gap-3">
+                    <QuickThemeBar activeTheme={editorTheme} onSwitch={quickSwitch} />
+                    <span className="hidden text-[12.5px] capitalize text-muted-foreground xl:block">{date}</span>
                     <a
                         href="/"
                         target="_blank"
@@ -866,7 +1238,8 @@ function AdminTopbar({ editorTheme = "default" }) {
     );
 }
 
-function ContentBackdrop({ full = false }) {
+function ContentBackdrop({ full = false, editorTheme = "default" }) {
+    if (editorTheme !== "default") return null;
     return (
         <div className={`pointer-events-none fixed inset-0 hidden md:block ${full ? "" : "left-auto w-[calc(100%-18rem)]"}`} aria-hidden="true">
             <div className="admin-glow-a absolute -right-24 -top-24 h-80 w-80 rounded-full bg-accent opacity-[0.05] blur-3xl" />
@@ -885,22 +1258,30 @@ function AdminShell() {
     const bgKey = settings?.admin_bg || "light";
     const editorTheme = settings?.admin_editor_theme || "default";
     const [navLayout] = useNavLayout();
+    const isTopLayout = navLayout === "top" || editorTheme === "tiptap";
+
     return (
         <div
-            className={`admin-theme-${bgKey} admin-editor-${editorTheme} flex min-h-screen flex-col ${navLayout === "top" ? "md:flex-col" : "md:flex-row"}`}
+            className={`admin-theme-${bgKey} admin-editor-${editorTheme} flex min-h-screen flex-col ${isTopLayout ? "md:flex-col" : "md:flex-row"}`}
             data-editor-theme={editorTheme}
             data-testid="admin-shell"
         >
-            <Sidebar />
+            <Sidebar editorTheme={editorTheme} />
             <main className="admin-main relative min-w-0 flex-1 bg-[#F4F5F7]">
-                <ContentBackdrop full={navLayout === "top"} />
+                <ContentBackdrop full={isTopLayout} editorTheme={editorTheme} />
                 <AdminTopbar editorTheme={editorTheme} />
                 <motion.div
-                    key={pathname}
-                    initial={{ opacity: 0, y: 14 }}
+                    key={`${pathname}-${editorTheme}`}
+                    initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                    className="relative z-10 mx-auto max-w-6xl p-5 md:p-8"
+                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                    className={`relative z-10 mx-auto p-5 md:p-8 ${
+                        editorTheme === "ghost"
+                            ? "max-w-4xl"
+                            : editorTheme === "notion"
+                              ? "max-w-5xl"
+                              : "max-w-6xl"
+                    }`}
                 >
                     <Routes>
                         <Route index element={<Leads />} />
