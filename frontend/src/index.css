@@ -411,3 +411,91 @@ a:focus-visible {
         animation: none;
     }
 }
+/* ---------- Admin editor themes (Ghost / Notion / Tiptap) ---------- */
+.admin-editor-ghost .admin-main {
+    background: #F8F6F1;
+}
+.admin-editor-ghost [data-testid="admin-content-topbar"] {
+    background: rgba(248, 246, 241, 0.88);
+    border-color: rgba(30, 27, 24, 0.10);
+}
+.admin-editor-ghost .admin-subbar {
+    --admin-subbar-bg: rgba(248, 246, 241, 0.90);
+    border-bottom: 1px solid rgba(30, 27, 24, 0.08);
+}
+.admin-editor-ghost .admin-card {
+    background-color: #FFFDF9;
+    border-color: rgba(30, 27, 24, 0.10);
+    border-radius: 1.125rem;
+    box-shadow:
+        0 1px 2px rgba(30, 27, 24, 0.03),
+        0 14px 34px -22px rgba(30, 27, 24, 0.14);
+}
+.admin-editor-ghost .admin-accent-bar {
+    background: linear-gradient(90deg, #0F766E, rgba(15, 118, 110, 0.25));
+}
+.admin-editor-ghost .rich-text {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 1.12rem;
+    color: #1E1B18;
+}
+.admin-editor-ghost .ProseMirror {
+    background-color: #FFFDF9;
+    border-color: rgba(30, 27, 24, 0.10);
+    border-radius: 1rem;
+    padding: 1.25rem 1.5rem;
+}
+
+.admin-editor-notion .admin-main {
+    background: #F7F6F3;
+}
+.admin-editor-notion [data-testid="admin-content-topbar"] {
+    background: rgba(247, 246, 243, 0.90);
+    border-color: rgba(55, 53, 47, 0.14);
+}
+.admin-editor-notion .admin-subbar {
+    --admin-subbar-bg: rgba(247, 246, 243, 0.92);
+    border-bottom: 1px solid rgba(55, 53, 47, 0.12);
+}
+.admin-editor-notion .admin-card {
+    background-color: #FFFFFF;
+    border-color: rgba(55, 53, 47, 0.14);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px rgba(55, 53, 47, 0.05);
+}
+.admin-editor-notion .admin-accent-bar {
+    background: linear-gradient(90deg, #2563EB, rgba(37, 99, 235, 0.28));
+}
+.admin-editor-notion .ProseMirror {
+    background-color: #FFFFFF;
+    border-color: rgba(55, 53, 47, 0.14);
+    border-radius: 0.75rem;
+}
+
+.admin-editor-tiptap .admin-main {
+    background: #F3F5FA;
+}
+.admin-editor-tiptap [data-testid="admin-content-topbar"] {
+    background: rgba(243, 245, 250, 0.88);
+    border-color: rgba(17, 24, 39, 0.10);
+}
+.admin-editor-tiptap .admin-subbar {
+    --admin-subbar-bg: rgba(243, 245, 250, 0.90);
+    border-bottom: 1px solid rgba(17, 24, 39, 0.08);
+}
+.admin-editor-tiptap .admin-card {
+    background-color: #FFFFFF;
+    border-color: rgba(17, 24, 39, 0.10);
+    border-radius: 1rem;
+    box-shadow:
+        0 1px 2px rgba(17, 24, 39, 0.04),
+        0 12px 28px -18px rgba(109, 40, 217, 0.16);
+}
+.admin-editor-tiptap .admin-accent-bar {
+    background: linear-gradient(90deg, #6D28D9, rgba(109, 40, 217, 0.28));
+}
+.admin-editor-tiptap .ProseMirror {
+    background-color: #FFFFFF;
+    border-color: rgba(109, 40, 217, 0.18);
+    border-radius: 0.875rem;
+}
