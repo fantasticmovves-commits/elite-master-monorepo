@@ -55,7 +55,7 @@ export const SECTIONS = {
     create_post: {
         title: "Нова стаття",
         hints: [
-            { id: "write_body", label: "Диктувати текст", phrases: ["диктувати", "писати", "текст", "диктовка", "пиши", "диктуй"] },
+            { id: "write_body", label: "Диктувати статтю", phrases: ["диктувати", "писати", "текст", "диктовка", "пиши", "диктуй"] },
             { id: "set_category", label: "В категорію", phrases: ["в категорію", "категорія", "в категорию"] },
             { id: "set_section", label: "В розділ", phrases: ["в розділ", "розділ", "в раздел"] },
             { id: "save_post", label: "Зберегти", phrases: ["зберегти", "сохранить", "зберегти статтю"] },
@@ -66,10 +66,12 @@ export const SECTIONS = {
 };
 
 export const WRITE_COMMANDS = [
+    { id: "close_slug", phrases: ["закрити слаг", "закрыть слаг", "готовий слаг", "готово слаг", "далі"] },
+    { id: "finish_title", phrases: ["закінчити заголовок", "закончить заголовок", "закрити заголовок", "закрыть заголовок", "готовий заголовок"] },
     { id: "delete_word", phrases: ["стерти останнє слово", "удали последнее слово", "стерти слово", "удали слово"] },
     { id: "delete_sentence", phrases: ["стерти речення", "удали предложение", "стерти предложение"] },
     { id: "clear_all", phrases: ["очистити все", "очистить всё", "очистити", "заново"] },
-    { id: "period", phrases: ["крапка", "точка", "точка"] },
+    { id: "period", phrases: ["крапка", "точка"] },
     { id: "comma", phrases: ["кома", "запятая"] },
     { id: "exclamation", phrases: ["знак оклику", "восклицательный"] },
     { id: "question", phrases: ["знак питання", "вопросительный"] },
@@ -77,6 +79,51 @@ export const WRITE_COMMANDS = [
     { id: "done", phrases: ["готово", "зберегти", "сохранить", "закінчити", "закончить"] },
     { id: "back", phrases: ["назад", "вийти з писання", "стоп диктовка"] },
 ];
+
+const TRANSLIT_MAP = {
+    а: "a", б: "b", в: "v", г: "h", ґ: "g", д: "d", е: "e", є: "ye", ж: "zh",
+    з: "z", и: "y", і: "i", ї: "yi", й: "y", к: "k", л: "l", м: "m", н: "n",
+    о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "kh", ц: "ts",
+    ч: "ch", ш: "sh", щ: "shch", ь: "", ю: "yu", я: "ya",
+    ы: "y", э: "e", ё: "yo", ъ: "",
+};
+
+const STOP_WORDS = new Set([
+    "і", "й", "та", "в", "у", "на", "з", "із", "зі", "до", "від", "по", "за", "для", "про", "при", "як", "що", "це", "той", "та", "те", "ті",
+    "и", "в", "во", "на", "с", "со", "к", "ко", "от", "по", "за", "для", "о", "об", "при", "как", "что", "это", "тот", "та", "то", "те",
+]);
+
+/**
+ * Generates clean SEO-friendly English/transliterated slug from dictated words.
+ * Example: "Чому пральна машина не зливає воду" -> "chomu-pralna-mashyna-ne-zlyvaye-vodu"
+ */
+export function buildSeoSlug(input) {
+    const raw = (input || "").toLowerCase().trim();
+    if (!raw) return "";
+
+    const words = raw
+        .replace(/[«»""'.,!?;:()—–-]+/g, " ")
+        .split(/\s+/)
+        .filter(Boolean);
+
+    // Keep meaningful search words (drop single-letter filler particles if there are enough words)
+    const filtered = words.length > 3 ? words.filter((w) => !STOP_WORDS.has(w)) : words;
+    const sourceWords = filtered.length ? filtered : words;
+
+    const transliterated = sourceWords
+        .join(" ")
+        .split("")
+        .map((ch) => (Object.prototype.hasOwnProperty.call(TRANSLIT_MAP, ch) ? TRANSLIT_MAP[ch] : ch))
+        .join("");
+
+    return transliterated
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, "")
+        .replace(/\s+/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 70);
+}
 
 function norm(s) {
     return (s || "")
