@@ -1,30 +1,29 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const SR = typeof window !== "undefined" ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 
 const NOISE = new Set([
     "trail", "tree", "the", "a", "an", "and", "or", "to", "of", "in", "on", "is", "it",
-    "you", "i", "null", "undefined", "hmm", "uh", "um", "ah", "oh",
+    "you", "i", "null", "undefined", "hmm", "uh", "um", "ah", "oh", "he", "she", "we",
+    "thanks", "thank", "bye", "hello", "hi",
 ]);
 
 function isNoise(text) {
-    const t = (text || "").trim().toLowerCase();
+    const t = (text || "").trim().toLowerCase().replace(/[.,!?]/g, "");
     if (!t) return true;
-    // only block pure known garbage singles — do NOT block short Ukrainian words
     const parts = t.split(/\s+/).filter(Boolean);
-    if (parts.length === 1 && NOISE.has(parts[0])) return true;
+    if (parts.length === 1 && (NOISE.has(parts[0]) || parts[0].length <= 2)) return true;
+    if (parts.every((p) => NOISE.has(p))) return true;
     return false;
 }
 
 /**
- * Speech recognition tuned for commands.
- * - tries uk-UA first, can pass lang
- * - continuous + interim
- * - exposes lastHeard for debug UI
+ * Push-to-talk speech recognition.
+ * Continuous mode in silence makes Chrome invent words like "trail".
+ * Here recognition runs only while user holds/toggles the mic.
  */
 export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
     const recRef = useRef(null);
-    const wantRef = useRef(false);
     const onFinalRef = useRef(onFinal);
     const [interim, setInterim] = useState("");
     const [lastHeard, setLastHeard] = useState("");
@@ -32,107 +31,103 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
     const [error, setError] = useState("");
     onFinalRef.current = onFinal;
 
-    useEffect(() => {
-        if (!enabled || !SR) {
-            wantRef.current = false;
-            try { recRef.current?.abort(); } catch (e) { /* */ }
-            setListening(false);
-            return undefined;
+    const stop = useCallback(() => {
+        try {
+            recRef.current?.stop();
+        } catch (e) {
+            /* */
         }
+        try {
+            recRef.current?.abort();
+        } catch (e) {
+            /* */
+        }
+        recRef.current = null;
+        setListening(false);
+        setInterim("");
+    }, []);
 
-        wantRef.current = true;
+    const start = useCallback(() => {
+        if (!SR) {
+            setError("Голос не підтримується — відкрийте в Google Chrome");
+            return;
+        }
+        if (!enabled) return;
+
+        stop();
         setError("");
+        setInterim("");
 
-        const begin = () => {
-            const rec = new SR();
-            rec.lang = lang;
-            rec.continuous = true;
-            rec.interimResults = true;
-            rec.maxAlternatives = 3;
+        const rec = new SR();
+        rec.lang = lang;
+        rec.continuous = false; // one utterance — less garbage
+        rec.interimResults = true;
+        rec.maxAlternatives = 3;
 
-            rec.onresult = (e) => {
-                let interimText = "";
-                let finalText = "";
-                let bestAlt = "";
-
-                for (let i = e.resultIndex; i < e.results.length; i++) {
-                    const r = e.results[i];
-                    // take best alternative
-                    let piece = "";
-                    let conf = -1;
-                    for (let a = 0; a < r.length; a++) {
-                        if ((r[a].confidence || 0) >= conf) {
-                            conf = r[a].confidence || 0;
-                            piece = r[a].transcript || "";
-                        }
-                    }
-                    if (!piece && r[0]) piece = r[0].transcript || "";
-                    if (r.isFinal) finalText += piece;
-                    else interimText += piece;
-                    if (piece) bestAlt = piece;
+        rec.onresult = (e) => {
+            let interimText = "";
+            let finalText = "";
+            for (let i = e.resultIndex; i < e.results.length; i++) {
+                const r = e.results[i];
+                let piece = (r[0] && r[0].transcript) || "";
+                // prefer higher confidence alt when available
+                for (let a = 1; a < r.length; a++) {
+                    if ((r[a].confidence || 0) > (r[0].confidence || 0)) piece = r[a].transcript || piece;
                 }
+                if (r.isFinal) finalText += piece;
+                else interimText += piece;
+            }
+            const it = interimText.trim();
+            if (it && !isNoise(it)) setInterim(it);
 
-                const interimTrim = interimText.trim();
-                if (interimTrim) setInterim(interimTrim);
-
-                const finalTrim = finalText.trim();
-                if (finalTrim) {
-                    setInterim("");
-                    setLastHeard(finalTrim);
-                    if (!isNoise(finalTrim)) onFinalRef.current?.(finalTrim);
-                } else if (bestAlt) {
-                    setLastHeard(bestAlt.trim());
-                }
-            };
-
-            rec.onerror = (ev) => {
-                if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
-                    setError("Немає доступу до мікрофона — дозвольте в браузері");
-                    wantRef.current = false;
-                    setListening(false);
-                } else if (ev.error === "network") {
-                    setError("Немає зв’язку з сервісом розпізнавання мовлення (потрібен інтернет + Chrome)");
-                } else if (ev.error === "language-not-supported") {
-                    setError("Мова не підтримується — спробуйте перемкнути UK/RU");
-                }
-            };
-
-            rec.onend = () => {
-                if (wantRef.current && recRef.current === rec) {
-                    setTimeout(() => {
-                        if (!wantRef.current) {
-                            setListening(false);
-                            return;
-                        }
-                        try { begin(); } catch (err) {
-                            wantRef.current = false;
-                            setListening(false);
-                        }
-                    }, 120);
-                    return;
-                }
-                setListening(false);
-            };
-
-            recRef.current = rec;
-            try {
-                rec.start();
-                setListening(true);
-            } catch (err) {
-                setError("Не вдалося увімкнути мікрофон");
-                setListening(false);
+            const ft = finalText.trim();
+            if (ft && !isNoise(ft)) {
+                setLastHeard(ft);
+                setInterim("");
+                onFinalRef.current?.(ft);
             }
         };
 
-        begin();
-
-        return () => {
-            wantRef.current = false;
-            try { recRef.current?.abort(); } catch (e) { /* */ }
-            recRef.current = null;
+        rec.onerror = (ev) => {
+            if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+                setError("Немає доступу до мікрофона — дозвольте в браузері");
+            } else if (ev.error === "network") {
+                setError("Немає зв’язку з сервісом розпізнавання (потрібен інтернет)");
+            } else if (ev.error === "no-speech") {
+                setError("Не чути мови — говоріть після натискання на мікрофон");
+            }
             setListening(false);
         };
-    }, [enabled, lang]);
 
-    return { supported: Boolean(SR), listening, interim, lastHeard, error };
+        rec.onend = () => {
+            setListening(false);
+            setInterim("");
+            recRef.current = null;
+        };
+
+        recRef.current = rec;
+        try {
+            rec.start();
+            setListening(true);
+        } catch (err) {
+            setError("Не вдалося увімкнути мікрофон");
+            setListening(false);
+        }
+    }, [enabled, lang, stop]);
+
+    // Stop when disabled / unmount
+    useEffect(() => {
+        if (!enabled) stop();
+        return () => stop();
+    }, [enabled, stop]);
+
+    return {
+        supported: Boolean(SR),
+        listening,
+        interim,
+        lastHeard,
+        error,
+        start,
+        stop,
+    };
 }

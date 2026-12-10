@@ -17,8 +17,7 @@ export default function SimulationMode() {
     const [section, setSection] = useState(null); // null = root
     const [mode, setMode] = useState("navigate"); // navigate | write
     const [draft, setDraft] = useState("");
-    const [status, setStatus] = useState("Скажіть команду…");
-    const [micOn, setMicOn] = useState(true);
+    const [status, setStatus] = useState("Натисніть мікрофон і говоріть");
     const [lang, setLang] = useState("uk-UA");
     const lastCmdAt = useRef(0);
 
@@ -32,7 +31,7 @@ export default function SimulationMode() {
         };
     }, []);
 
-    const level = useVoiceLevel(micOn && entered);
+    const level = useVoiceLevel(listening && entered);
     const hints = useMemo(() => {
         if (mode === "write") return [];
         if (!section) return ROOT_HINTS.filter((h) => h.id !== "exit");
@@ -137,11 +136,17 @@ export default function SimulationMode() {
         [mode, section, applyNavigate, applyWrite]
     );
 
-    const { supported, listening, interim, lastHeard, error } = useCommandSpeech({
+    const { supported, listening, interim, lastHeard, error, start, stop } = useCommandSpeech({
         lang,
-        enabled: micOn && entered,
+        enabled: entered,
         onFinal,
     });
+
+    // micOn button = push-to-talk trigger
+    const toggleMic = () => {
+        if (listening) stop();
+        else start();
+    };
 
     const exit = () => {
         window.location.href = "/admin";
@@ -188,11 +193,12 @@ export default function SimulationMode() {
                     </button>
                     <button
                         type="button"
-                        onClick={() => setMicOn((v) => !v)}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#0A44CA]/15 bg-white text-[#0A44CA] shadow-sm"
-                        aria-label={micOn ? "Вимкнути мікрофон" : "Увімкнути мікрофон"}
+                        onClick={toggleMic}
+                        className={"inline-flex h-11 w-11 items-center justify-center rounded-full border shadow-sm " + (listening ? "border-red-300 bg-red-50 text-red-600" : "border-[#0A44CA]/15 bg-white text-[#0A44CA]")}
+                        aria-label={listening ? "Зупинити" : "Говорити"}
+                        title="Натисніть і скажіть команду"
                     >
-                        {micOn ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+                        {listening ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
                     </button>
                     <button
                         type="button"
@@ -214,14 +220,14 @@ export default function SimulationMode() {
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center">
                 <VoiceOrb
                     level={level}
-                    listening={listening && micOn}
-                    label={interim ? `…${interim}` : status}
+                    listening={listening}
+                    label={listening ? (interim || "Слухаю…") : status}
                 />
                 {error ? <p className="mt-3 text-[13px] text-red-500">{error}</p> : null}
                 <p className="mt-6 max-w-md px-6 text-center text-[13px] leading-relaxed text-[#0A44CA]/55">
                     {mode === "write"
                         ? "Говоріть текст статті. Команди керування — внизу вікна."
-                        : "Скажіть, наприклад: «відкрий блог» → «створити статтю» → «диктувати»"}
+                        : "Натисніть на мікрофон і скажіть: «блог» або «заявки»"}
                 </p>
                 {lastHeard ? (
                     <p className="mt-2 text-[12px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
