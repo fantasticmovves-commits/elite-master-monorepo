@@ -31,7 +31,6 @@ export default function SimulationMode() {
         };
     }, []);
 
-    const level = useVoiceLevel(listening && entered);
     const hints = useMemo(() => {
         if (mode === "write") return [];
         if (!section) return ROOT_HINTS.filter((h) => h.id !== "exit");
@@ -147,6 +146,8 @@ export default function SimulationMode() {
         if (listening) stop();
         else start();
     };
+
+    const level = useVoiceLevel(listening && entered);
 
     const exit = () => {
         window.location.href = "/admin";
