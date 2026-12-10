@@ -124,8 +124,8 @@ export default function SimulationMode() {
     const title = section ? SECTIONS[section]?.title || "" : "Симуляція";
 
     const savePost = useCallback(async (published = false) => {
-        const finalTitle = postTitle.trim() || draft.split("
-")[0]?.trim() || "Стаття з симуляції";
+        const firstLine = draft.split("\n")[0]?.trim() || "Стаття з симуляції";
+        const finalTitle = postTitle.trim() || firstLine;
         const finalSlug = generatedSlug || buildSeoSlug(finalTitle) || "post-" + Date.now();
         const payload = {
             slug: finalSlug,
@@ -286,9 +286,7 @@ export default function SimulationMode() {
                 return;
             }
             if (cmd.id === "new_paragraph" && writeStep === "body") {
-                setDraft((d) => d.trimEnd() + "
-
-");
+                setDraft((d) => d.trimEnd() + "\n\n");
                 return;
             }
             if (cmd.id === "done" || cmd.id === "save_post") {
@@ -333,8 +331,7 @@ export default function SimulationMode() {
 
         // Body dictation
         setDraft((d) => {
-            const needsSpace = d && !d.endsWith(" ") && !d.endsWith("
-");
+            const needsSpace = d && !d.endsWith(" ") && !d.endsWith("\n");
             return d + (needsSpace ? " " : "") + t;
         });
     }, [writeStep, savePost]);
