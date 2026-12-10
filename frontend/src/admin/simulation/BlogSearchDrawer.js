@@ -9,6 +9,7 @@ import {
     ExternalLink,
     FileText,
     FolderOpen,
+    Globe,
     Search,
     Sparkles,
     X,
@@ -66,9 +67,10 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
         query = "",
         onQueryChange,
         onSelectPost,
+        onPublishPost,
         onClose,
         twoColumnsWithMaterials = false,
-        onToggleTwoColumnsMaterials,
+        onSetTwoColumnsMaterials,
     },
     ref
 ) {
@@ -102,6 +104,8 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
         () => posts.filter((p) => Boolean(p?.published ?? p?.isPublished ?? true)).length,
         [posts]
     );
+
+    const selectedPost = filteredPosts[activeIndex] || null;
 
     const materialItems = useMemo(() => {
         return filteredPosts.map((post, idx) => {
@@ -151,13 +155,20 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
     useImperativeHandle(ref, () => ({
         scrollDown: (steps = 1) => scrollBySteps("down", steps),
         scrollUp: (steps = 1) => scrollBySteps("up", steps),
+        publishActivePost: () => {
+            if (selectedPost) {
+                onPublishPost?.(selectedPost);
+                return selectedPost;
+            }
+            return null;
+        },
     }));
 
     return (
         <AnimatePresence>
             {open ? (
                 <motion.aside
-                    key="jarvis-holo-drawer"
+                    key="lunos-holo-drawer"
                     initial={{
                         opacity: 0,
                         x: -64,
@@ -200,7 +211,7 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
                         className="pointer-events-none absolute inset-y-0 z-30 w-24 -skew-x-12 bg-gradient-to-r from-transparent via-[#38BDF8]/30 to-transparent"
                     />
 
-                    {/* Top J.A.R.V.I.S. HUD Header */}
+                    {/* Top L.U.N.O.S. HUD Header */}
                     <div className="relative z-10 border-b border-[#0A44CA]/12 bg-gradient-to-r from-[#EFF5FF] via-white to-[#F2F7FF] px-4 py-3.5">
                         <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-3">
@@ -218,7 +229,7 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
                                         </span>
                                     </div>
                                     <p className="text-[11px] text-[#0A44CA]/65">
-                                        J.A.R.V.I.S. індекс статей • скажіть назву або номер
+                                        L.U.N.O.S. індекс статей • скажіть назву або номер
                                     </p>
                                 </div>
                             </div>
@@ -226,8 +237,12 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
                             <div className="flex items-center gap-1.5">
                                 <button
                                     type="button"
-                                    onClick={() => onToggleTwoColumnsMaterials?.()}
-                                    title="Дві колонки та колонка матеріалів"
+                                    onClick={() => onSetTwoColumnsMaterials?.(!twoColumnsWithMaterials)}
+                                    title={
+                                        twoColumnsWithMaterials
+                                            ? "Перемкнути в 1 колонку"
+                                            : "Дві колонки та колонка матеріалів"
+                                    }
                                     className={
                                         "inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-semibold shadow-2xs transition " +
                                         (twoColumnsWithMaterials
@@ -236,7 +251,7 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
                                     }
                                 >
                                     <Columns2 className="h-3.5 w-3.5" />
-                                    Дві колонки
+                                    {twoColumnsWithMaterials ? "1 колонка" : "Дві колонки"}
                                 </button>
                                 <button
                                     type="button"
@@ -303,7 +318,7 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
                             ) : null}
                         </div>
                         <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-[#0A44CA]/60">
-                            <span>«скроль вниз / вверх», «дві колонки»</span>
+                            <span>«скроль вниз / вверх», «дві колонки / одна колонка»</span>
                             <span>Голосова активація готова</span>
                         </div>
                     </div>
@@ -414,7 +429,7 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
                                                                     : "bg-amber-50 text-amber-700")
                                                             }
                                                         >
-                                                            {isPublished ? "Опубл." : "Чернетка"}
+                                                            {isPublished ? "Опубліковано" : "Чернетка"}
                                                         </span>
                                                     </div>
 
@@ -447,6 +462,23 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
                                                     </span>
                                                 </div>
                                             </button>
+
+                                            {!isPublished ? (
+                                                <div className="flex items-center justify-end border-t border-[#0A44CA]/8 bg-[#F8FAFF] px-3 py-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setActiveIndex(idx);
+                                                            onPublishPost?.(post);
+                                                        }}
+                                                        className="inline-flex items-center gap-1 rounded-lg bg-[#0A44CA] px-2.5 py-1 text-[10.5px] font-semibold text-white transition hover:bg-[#0A44CA]/90"
+                                                    >
+                                                        <Globe className="h-3 w-3" />
+                                                        Опублікувати
+                                                    </button>
+                                                </div>
+                                            ) : null}
                                         </motion.div>
                                     );
                                 })
@@ -525,11 +557,23 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
                             </button>
                         </div>
 
-                        <span className="text-[11px] font-semibold text-[#0A44CA]/75">
-                            {filteredPosts.length > 0
-                                ? `${Math.min(activeIndex + 1, filteredPosts.length)} / ${filteredPosts.length}`
-                                : "0 / 0"}
-                        </span>
+                        <div className="flex items-center gap-2">
+                            {selectedPost && !(selectedPost.published ?? selectedPost.isPublished) ? (
+                                <button
+                                    type="button"
+                                    onClick={() => onPublishPost?.(selectedPost)}
+                                    className="inline-flex items-center gap-1 rounded-xl bg-[#0A44CA] px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-[#0A44CA]/90"
+                                >
+                                    <Globe className="h-3 w-3" />
+                                    Опублікувати #{activeIndex + 1}
+                                </button>
+                            ) : null}
+                            <span className="text-[11px] font-semibold text-[#0A44CA]/75">
+                                {filteredPosts.length > 0
+                                    ? `${Math.min(activeIndex + 1, filteredPosts.length)} / ${filteredPosts.length}`
+                                    : "0 / 0"}
+                            </span>
+                        </div>
                     </div>
                 </motion.aside>
             ) : null}

@@ -1,4 +1,4 @@
-/** Voice command tree — Ukrainian + Russian, flexible matching. */
+/** Voice command tree for L.U.N.O.S. SPACE — Ukrainian + Russian, flexible matching. */
 
 export const ROOT_HINTS = [
     { id: "blog", label: "Відкрити блог", phrases: ["відкрий блог", "открой блог", "блог", "blog", "відкрити блог", "открыть блог"] },
@@ -104,6 +104,11 @@ export const EDITOR_FLOATING_HINTS = [
         phrases: ["скрол вверх", "скроль вгору", "вгору", "вверх", "в самый верх", "на початок"],
     },
     {
+        id: "find_word",
+        label: "Пошук слова",
+        phrases: ["пошук слова", "пошук слів", "знайти слово", "поиск слова", "найти слово"],
+    },
+    {
         id: "close_slug",
         label: "Закрити слаг",
         phrases: ["закрити слаг", "закрыть слаг", "готовий слаг", "готово слаг", "далі"],
@@ -167,15 +172,20 @@ export const WRITE_COMMANDS = [
         id: "scroll_top",
         phrases: ["скрол вверх", "скроль вгору", "вгору", "вверх", "в самый верх", "на початок"],
     },
+    {
+        id: "start_word_search",
+        phrases: ["пошук слова", "пошук слів", "знайти слово", "пошук фрази", "поиск слова", "найти слово"],
+    },
     { id: "close_slug", phrases: ["закрити слаг", "закрыть слаг", "готовий слаг", "готово слаг", "далі"] },
     { id: "finish_title", phrases: ["закінчити заголовок", "закончить заголовок", "закрити заголовок", "закрыть заголовок", "готовий заголовок"] },
-    { id: "delete_word", phrases: ["стерти останнє слово", "удали последнее слово", "стерти слово", "удали слово"] },
     { id: "delete_sentence", phrases: ["стерти речення", "удали предложение", "стерти предложение"] },
     { id: "clear_all", phrases: ["очистити все", "очистить всё", "очистити", "заново"] },
+    { id: "colon", phrases: ["дві крапки", "двоеточие"] },
+    { id: "semicolon", phrases: ["крапка з комою", "точка с запятой"] },
+    { id: "exclamation", phrases: ["знак оклику", "восклицательный знак", "восклицательный"] },
+    { id: "question", phrases: ["знак питання", "знак запитання", "вопросительный знак", "вопросительный"] },
     { id: "period", phrases: ["крапка", "точка"] },
     { id: "comma", phrases: ["кома", "запятая"] },
-    { id: "exclamation", phrases: ["знак оклику", "восклицательный"] },
-    { id: "question", phrases: ["знак питання", "вопросительный"] },
     { id: "new_paragraph", phrases: ["новий абзац", "новый абзац", "абзац"] },
     { id: "done", phrases: ["готово", "зберегти", "сохранить", "закінчити", "закончить"] },
     { id: "back", phrases: ["назад", "вийти з писання", "стоп диктовка"] },
@@ -232,6 +242,16 @@ const WORD_NUMBERS = {
     вісім: 8, восьмий: 8, восьму: 8, восьмой: 8,
     девять: 9, девятый: 9,
     десять: 10, десятий: 10, десяту: 10, десятый: 10,
+    одинадцять: 11, одиннадцать: 11,
+    дванадцять: 12, двенадцать: 12,
+    тринадцять: 13, тринадцать: 13,
+    чотирнадцять: 14, четырнадцать: 14,
+    пятнадцять: 15, пятнадцать: 15,
+    шістнадцять: 16, шестнадцать: 16,
+    сімнадцять: 17, семнадцать: 17,
+    вісімнадцять: 18, восемнадцать: 18,
+    девятнадцять: 19, девятнадцать: 19,
+    двадцять: 20, двадцать: 20,
 };
 
 function norm(s) {
@@ -256,28 +276,106 @@ export function parseVoiceNumber(text) {
 }
 
 /**
+ * Parses commands like "стерти 2 слова", "стерти 15 слів", "стерти 20 слов", or "стерти слово".
+ * Supports 1 to 20 words.
+ */
+export function parseDeleteWordsCommand(transcript) {
+    const t = norm(transcript);
+    if (!t) return null;
+    const hasDeleteWord = /(стерт[иі]|видалит[иі]|удал[иіть])/.test(t);
+    const hasWordNoun = /(слов[оаів]|слово|слова|слов)/.test(t);
+    if (!hasDeleteWord || !hasWordNoun) return null;
+
+    const num = parseVoiceNumber(t);
+    if (num && num >= 1 && num <= 20) {
+        return { count: num };
+    }
+    if (/\b(останнє слово|слово|последнее слово|слово)\b/.test(t)) {
+        return { count: 1 };
+    }
+    return null;
+}
+
+/**
  * Matches voice line navigation commands such as:
- * "рядок 20", "строка 15", "перейди на рядок 8", "рядок 3"
+ * "рядок 1", "рядок 20", "рядок 345", "рядок 500", "строка 12"
  */
 export function parseLineJumpCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;
     const hasLineWord = /(рядок|рядка|рядку|строка|строку|линия|линию)/.test(t);
     if (!hasLineWord) return null;
-    const num = parseVoiceNumber(t);
+    const digitMatch = t.match(/\b(\d{1,3})\b/);
+    const num = digitMatch ? Number(digitMatch[1]) : parseVoiceNumber(t);
     if (!num || num < 1) return null;
     return { type: "jump_line", lineNumber: num };
 }
 
 /**
- * Matches voice commands for toggling two-column / materials view in blog search:
- * "дві колонки", "две колонки", "колонка матеріалів", "матеріали", "две колонки и материалы"
+ * Smart punctuation formatting for dictated Ukrainian/Russian text.
+ */
+export function formatSmartPunctuation(prevText, spokenChunk) {
+    const chunk = (spokenChunk || "").trim();
+    if (!chunk) return prevText || "";
+
+    const base = prevText || "";
+    const trimmedEnd = base.trimEnd();
+    const startsNew = !trimmedEnd;
+
+    let formatted = chunk;
+    const lowerChunk = chunk.toLowerCase();
+
+    if (/^(чому|як|де|коли|хто|що|скільки|навіщо|чи|почему|как|где|когда|кто|что|сколько|зачем)\b/i.test(lowerChunk) && !startsNew && /[.!]$/.test(trimmedEnd)) {
+        formatted = chunk.charAt(0).toUpperCase() + chunk.slice(1);
+        return `${trimmedEnd}\n${formatted}`;
+    }
+
+    if (/^(але|однак|проте|тому|отже|наприклад|зокрема|крім того|до речі|но|однако|поэтому|например|кроме того)\b/i.test(lowerChunk) && trimmedEnd && !/[,;:\n]$/.test(trimmedEnd)) {
+        const lastSentenceStart = Math.max(trimmedEnd.lastIndexOf("."), trimmedEnd.lastIndexOf("!"), trimmedEnd.lastIndexOf("?"), trimmedEnd.lastIndexOf("\n"));
+        const currentSentenceLen = trimmedEnd.length - lastSentenceStart;
+        if (currentSentenceLen > 22) {
+            return `${trimmedEnd}, ${formatted}`;
+        }
+    }
+
+    if (!trimmedEnd) {
+        return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    }
+
+    if (/\n$/.test(base)) {
+        return `${base}${formatted.charAt(0).toUpperCase()}${formatted.slice(1)}`;
+    }
+
+    if (/[.!?]$/.test(trimmedEnd)) {
+        return `${trimmedEnd} ${formatted.charAt(0).toUpperCase()}${formatted.slice(1)}`;
+    }
+
+    return `${trimmedEnd} ${formatted}`;
+}
+
+/**
+ * Matches voice commands for switching between two columns (with materials) and one column in blog search.
  */
 export function parseSearchColumnsCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;
     if (/(дв[іе]\s+колонк[иі]|колонк[аи]\s+матеріал[іів]|матеріали|материалы|дві\s+колонки\s+та\s+матеріали)/.test(t)) {
-        return { type: "toggle_two_columns_materials" };
+        return { type: "two_columns" };
+    }
+    if (/(одна\s+колонк[ауі]|одна\s+колонка|одно\s+колонку|в\s+одну\s+колонку|одна\s+колонка\s+пошуку|одна колонка)/.test(t)) {
+        return { type: "one_column" };
+    }
+    return null;
+}
+
+/**
+ * Matches voice command to publish the currently selected/highlighted post in search.
+ */
+export function parsePublishSelectedCommand(transcript) {
+    const t = norm(transcript);
+    if (!t) return null;
+    if (/(опублікуват[иі]\s+виділен[уі]|опублікуй\s+виділен[уі]|опублікувати\s+статтю|опублікуй|опубликовать|в\s+опубліковано|опубліковано)/.test(t)) {
+        return { type: "publish_selected" };
     }
     return null;
 }
