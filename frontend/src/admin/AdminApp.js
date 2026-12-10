@@ -40,6 +40,7 @@ import SecurityAdmin from "@/admin/SecurityAdmin";
 import AnalyticsAdmin from "@/admin/AnalyticsAdmin";
 import AgentAdmin from "@/admin/agent/AgentAdmin";
 import MenuBuilder from "@/admin/MenuBuilder";
+import SimulationMode from "@/admin/simulation/SimulationMode";
 
 const NAV_ITEMS = [
     { to: "/admin", label: "Заявки", icon: ClipboardList, exact: true, key: "leads", color: "#0078D7", wide: true },
@@ -51,6 +52,7 @@ const NAV_ITEMS = [
     { to: "/admin/media", label: "Медіа", icon: Image, exact: false, key: "media", color: "#D80073" },
     { to: "/admin/security", label: "Безпека", icon: ShieldCheck, exact: false, key: "security", color: "#B91C1C" },
     { to: "/admin/settings", label: "Налаштування", icon: SettingsIcon, exact: false, key: "settings", color: "#5B6B7A" },
+    { to: "/admin/simulation", label: "Симуляція", icon: Sparkles, exact: false, key: "simulation", color: "#7C3AED" },
 ];
 
 const NAV_LAYOUT_KEY = "admin_nav_layout";
@@ -1295,6 +1297,7 @@ function AdminShell() {
                         <Route path="blog/:id" element={<BlogEditor />} />
                         <Route path="settings" element={<SettingsAdmin />} />
                         <Route path="security" element={<SecurityAdmin />} />
+                        <Route path="simulation" element={<SimulationMode />} />
                     </Routes>
                 </motion.div>
             </main>
