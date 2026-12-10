@@ -15,8 +15,10 @@ export const SECTIONS = {
         hints: [
             { id: "create_post", label: "Створити статтю", phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья", "статтю", "статью"] },
             { id: "open_post", label: "Відкрити статтю", phrases: ["відкрити статтю", "открыть статью"] },
+            { id: "list_posts", label: "Список статей", phrases: ["список статей", "усі статті", "все статьи", "статті"] },
             { id: "create_category", label: "Створити категорію", phrases: ["створити категорію", "создать категорию", "категорія", "категория"] },
-            { id: "list_posts", label: "Список статей", phrases: ["список статей", "усі статті", "все статьи"] },
+            { id: "save_post", label: "Зберегти статтю", phrases: ["зберегти статтю", "сохранить статью", "зберегти", "сохранить"] },
+            { id: "publish_post", label: "Опублікувати", phrases: ["опублікувати", "опубликовать", "публікувати", "опубликуй"] },
             { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись", "назад в меню"] },
         ],
     },
@@ -56,6 +58,8 @@ export const SECTIONS = {
             { id: "write_body", label: "Диктувати текст", phrases: ["диктувати", "писати", "текст", "диктовка", "пиши", "диктуй"] },
             { id: "set_category", label: "В категорію", phrases: ["в категорію", "категорія", "в категорию"] },
             { id: "set_section", label: "В розділ", phrases: ["в розділ", "розділ", "в раздел"] },
+            { id: "save_post", label: "Зберегти", phrases: ["зберегти", "сохранить", "зберегти статтю"] },
+            { id: "publish_post", label: "Опублікувати", phrases: ["опублікувати", "опубликовать"] },
             { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
         ],
     },
@@ -65,6 +69,11 @@ export const WRITE_COMMANDS = [
     { id: "delete_word", phrases: ["стерти останнє слово", "удали последнее слово", "стерти слово", "удали слово"] },
     { id: "delete_sentence", phrases: ["стерти речення", "удали предложение", "стерти предложение"] },
     { id: "clear_all", phrases: ["очистити все", "очистить всё", "очистити", "заново"] },
+    { id: "period", phrases: ["крапка", "точка", "точка"] },
+    { id: "comma", phrases: ["кома", "запятая"] },
+    { id: "exclamation", phrases: ["знак оклику", "восклицательный"] },
+    { id: "question", phrases: ["знак питання", "вопросительный"] },
+    { id: "new_paragraph", phrases: ["новий абзац", "новый абзац", "абзац"] },
     { id: "done", phrases: ["готово", "зберегти", "сохранить", "закінчити", "закончить"] },
     { id: "back", phrases: ["назад", "вийти з писання", "стоп диктовка"] },
 ];
@@ -78,7 +87,6 @@ function norm(s) {
         .trim();
 }
 
-/** Flexible match: phrase contained in transcript or transcript contained in phrase. */
 export function matchCommand(transcript, hints) {
     const t = norm(transcript);
     if (!t || t.length < 2) return null;
@@ -90,7 +98,6 @@ export function matchCommand(transcript, hints) {
         for (const p of h.phrases) {
             const np = norm(p);
             if (!np) continue;
-            // full equality, ends with, includes, or transcript is the short keyword
             const hit =
                 t === np ||
                 t.endsWith(np) ||

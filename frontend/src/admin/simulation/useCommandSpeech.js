@@ -17,12 +17,7 @@ function isNoise(text) {
     return false;
 }
 
-/**
- * Push-to-talk speech recognition.
- * Continuous mode in silence makes Chrome invent words like "trail".
- * Here recognition runs only while user holds/toggles the mic.
- */
-export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
+export function useCommandSpeech({ lang = "uk-UA", enabled, mode = "push", onFinal }) {
     const recRef = useRef(null);
     const onFinalRef = useRef(onFinal);
     const [interim, setInterim] = useState("");
@@ -32,16 +27,8 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
     onFinalRef.current = onFinal;
 
     const stop = useCallback(() => {
-        try {
-            recRef.current?.stop();
-        } catch (e) {
-            /* */
-        }
-        try {
-            recRef.current?.abort();
-        } catch (e) {
-            /* */
-        }
+        try { recRef.current?.stop(); } catch (e) {}
+        try { recRef.current?.abort(); } catch (e) {}
         recRef.current = null;
         setListening(false);
         setInterim("");
@@ -60,7 +47,7 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
 
         const rec = new SR();
         rec.lang = lang;
-        rec.continuous = false; // one utterance — less garbage
+        rec.continuous = mode === "free";
         rec.interimResults = true;
         rec.maxAlternatives = 3;
 
@@ -70,7 +57,6 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
             for (let i = e.resultIndex; i < e.results.length; i++) {
                 const r = e.results[i];
                 let piece = (r[0] && r[0].transcript) || "";
-                // prefer higher confidence alt when available
                 for (let a = 1; a < r.length; a++) {
                     if ((r[a].confidence || 0) > (r[0].confidence || 0)) piece = r[a].transcript || piece;
                 }
@@ -90,19 +76,22 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
 
         rec.onerror = (ev) => {
             if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
-                setError("Немає доступу до мікрофона — дозвольте в браузері");
+                setError("Немає доступу до мікрофона");
             } else if (ev.error === "network") {
-                setError("Немає зв’язку з сервісом розпізнавання (потрібен інтернет)");
-            } else if (ev.error === "no-speech") {
-                setError("Не чути мови — говоріть після натискання на мікрофон");
+                setError("Немає зв’язку з сервісом розпізнавання");
+            } else if (ev.error === "no-speech" && mode === "push") {
+                setError("Не чути мови");
             }
-            setListening(false);
+            if (mode === "push") setListening(false);
         };
 
         rec.onend = () => {
             setListening(false);
             setInterim("");
             recRef.current = null;
+            if (mode === "free" && enabled) {
+                setTimeout(() => start(), 300);
+            }
         };
 
         recRef.current = rec;
@@ -113,21 +102,12 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
             setError("Не вдалося увімкнути мікрофон");
             setListening(false);
         }
-    }, [enabled, lang, stop]);
+    }, [enabled, lang, mode, stop]);
 
-    // Stop when disabled / unmount
     useEffect(() => {
         if (!enabled) stop();
         return () => stop();
     }, [enabled, stop]);
 
-    return {
-        supported: Boolean(SR),
-        listening,
-        interim,
-        lastHeard,
-        error,
-        start,
-        stop,
-    };
+    return { supported: Boolean(SR), listening, interim, lastHeard, error, start, stop };
 }
