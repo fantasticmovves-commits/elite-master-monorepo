@@ -1,23 +1,23 @@
-/** Voice command tree for Simulation Mode (Ukrainian + Russian aliases). */
+/** Voice command tree — Ukrainian + Russian, flexible matching. */
 
 export const ROOT_HINTS = [
-    { id: "blog", label: "Відкрити блог", phrases: ["відкрий блог", "открой блог", "блог", "blog"] },
-    { id: "pages", label: "Сторінки", phrases: ["відкрий сторінки", "страницы", "сторінки", "pages"] },
-    { id: "media", label: "Медіа", phrases: ["відкрий медіа", "медиа", "медіа", "media"] },
-    { id: "leads", label: "Заявки", phrases: ["відкрий заявки", "заявки", "лиды", "leads"] },
-    { id: "settings", label: "Налаштування", phrases: ["налаштування", "настройки", "settings"] },
-    { id: "exit", label: "Вийти", phrases: ["вийти", "выход", "закрити", "закрыть", "exit", "стоп"] },
+    { id: "blog", label: "Відкрити блог", phrases: ["відкрий блог", "открой блог", "блог", "blog", "відкрити блог", "открыть блог"] },
+    { id: "pages", label: "Сторінки", phrases: ["відкрий сторінки", "открой страницы", "сторінки", "страницы", "pages", "сторінка"] },
+    { id: "media", label: "Медіа", phrases: ["відкрий медіа", "открой медиа", "медіа", "медиа", "media"] },
+    { id: "leads", label: "Заявки", phrases: ["відкрий заявки", "открой заявки", "заявки", "лиды", "leads"] },
+    { id: "settings", label: "Налаштування", phrases: ["налаштування", "настройки", "settings", "відкрий налаштування", "открой настройки"] },
+    { id: "exit", label: "Вийти", phrases: ["вийти", "выход", "закрити", "закрыть", "exit", "стоп", "закрий"] },
 ];
 
 export const SECTIONS = {
     blog: {
         title: "Блог",
         hints: [
-            { id: "create_post", label: "Створити статтю", phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья"] },
+            { id: "create_post", label: "Створити статтю", phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья", "статтю", "статью"] },
             { id: "open_post", label: "Відкрити статтю", phrases: ["відкрити статтю", "открыть статью"] },
-            { id: "create_category", label: "Створити категорію", phrases: ["створити категорію", "создать категорию", "категорія"] },
+            { id: "create_category", label: "Створити категорію", phrases: ["створити категорію", "создать категорию", "категорія", "категория"] },
             { id: "list_posts", label: "Список статей", phrases: ["список статей", "усі статті", "все статьи"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "назад в меню"] },
+            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись", "назад в меню"] },
         ],
     },
     pages: {
@@ -25,7 +25,7 @@ export const SECTIONS = {
         hints: [
             { id: "create_page", label: "Створити сторінку", phrases: ["створити сторінку", "создать страницу"] },
             { id: "edit_page", label: "Редагувати сторінку", phrases: ["редагувати", "редактировать"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись"] },
+            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
         ],
     },
     media: {
@@ -33,30 +33,30 @@ export const SECTIONS = {
         hints: [
             { id: "upload", label: "Завантажити файл", phrases: ["завантажити", "загрузить", "upload"] },
             { id: "gallery", label: "Галерея", phrases: ["галерея", "gallery"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись"] },
+            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
         ],
     },
     leads: {
         title: "Заявки",
         hints: [
-            { id: "new_leads", label: "Нові заявки", phrases: ["нові заявки", "новые"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись"] },
+            { id: "new_leads", label: "Нові заявки", phrases: ["нові заявки", "новые", "новые заявки"] },
+            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
         ],
     },
     settings: {
         title: "Налаштування",
         hints: [
             { id: "contacts", label: "Контакти", phrases: ["контакти", "контакты"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись"] },
+            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
         ],
     },
     create_post: {
         title: "Нова стаття",
         hints: [
-            { id: "write_body", label: "Диктувати текст", phrases: ["диктувати", "писати", "текст", "диктовка", "пиши"] },
+            { id: "write_body", label: "Диктувати текст", phrases: ["диктувати", "писати", "текст", "диктовка", "пиши", "диктуй"] },
             { id: "set_category", label: "В категорію", phrases: ["в категорію", "категорія", "в категорию"] },
             { id: "set_section", label: "В розділ", phrases: ["в розділ", "розділ", "в раздел"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись"] },
+            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
         ],
     },
 };
@@ -72,26 +72,33 @@ export const WRITE_COMMANDS = [
 function norm(s) {
     return (s || "")
         .toLowerCase()
-        .replace(/[«»""']/g, "")
+        .replace(/ё/g, "е")
+        .replace(/[«»""'.,!?;:()]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
 }
 
-/** Match latest speech against a list of hint objects with phrases. */
+/** Flexible match: phrase contained in transcript or transcript contained in phrase. */
 export function matchCommand(transcript, hints) {
     const t = norm(transcript);
-    if (!t) return null;
-    // Prefer longer phrase matches at the end of transcript
+    if (!t || t.length < 2) return null;
+
     let best = null;
     let bestLen = 0;
+
     for (const h of hints) {
         for (const p of h.phrases) {
             const np = norm(p);
-            if (t.endsWith(np) || t.includes(` ${np}`) || t === np) {
-                if (np.length >= bestLen) {
-                    best = h;
-                    bestLen = np.length;
-                }
+            if (!np) continue;
+            // full equality, ends with, includes, or transcript is the short keyword
+            const hit =
+                t === np ||
+                t.endsWith(np) ||
+                t.includes(np) ||
+                (np.length >= 4 && np.includes(t) && t.length >= 4);
+            if (hit && np.length >= bestLen) {
+                best = h;
+                bestLen = np.length;
             }
         }
     }

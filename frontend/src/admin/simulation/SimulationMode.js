@@ -19,6 +19,7 @@ export default function SimulationMode() {
     const [draft, setDraft] = useState("");
     const [status, setStatus] = useState("Скажіть команду…");
     const [micOn, setMicOn] = useState(true);
+    const [lang, setLang] = useState("uk-UA");
     const lastCmdAt = useRef(0);
 
     // Enter animation: menus "leave", white stage appears
@@ -131,13 +132,13 @@ export default function SimulationMode() {
             const pool = !section ? ROOT_HINTS : SECTIONS[section]?.hints || ROOT_HINTS;
             const cmd = matchCommand(text, pool);
             if (cmd) applyNavigate(cmd);
-            else if (text && text.trim().length >= 4) setStatus("Скажіть команду з підказок…");
+            else setStatus("Чую: «" + text + "» — скажіть точніше з підказки");
         },
         [mode, section, applyNavigate, applyWrite]
     );
 
-    const { supported, listening, interim, error } = useCommandSpeech({
-        lang: "uk-UA",
+    const { supported, listening, interim, lastHeard, error } = useCommandSpeech({
+        lang,
         enabled: micOn && entered,
         onFinal,
     });
@@ -179,6 +180,14 @@ export default function SimulationMode() {
                 <div className="flex items-center gap-2">
                     <button
                         type="button"
+                        onClick={() => setLang((l) => (l === "uk-UA" ? "ru-RU" : "uk-UA"))}
+                        className="inline-flex h-11 items-center rounded-full border border-[#0A44CA]/15 bg-white px-3 text-[12px] font-bold text-[#0A44CA] shadow-sm"
+                        title="Мова розпізнавання"
+                    >
+                        {lang === "uk-UA" ? "UK" : "RU"}
+                    </button>
+                    <button
+                        type="button"
                         onClick={() => setMicOn((v) => !v)}
                         className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#0A44CA]/15 bg-white text-[#0A44CA] shadow-sm"
                         aria-label={micOn ? "Вимкнути мікрофон" : "Увімкнути мікрофон"}
@@ -214,6 +223,9 @@ export default function SimulationMode() {
                         ? "Говоріть текст статті. Команди керування — внизу вікна."
                         : "Скажіть, наприклад: «відкрий блог» → «створити статтю» → «диктувати»"}
                 </p>
+                {lastHeard ? (
+                    <p className="mt-2 text-[12px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
+                ) : null}
             </div>
 
             {/* Writing desk */}
