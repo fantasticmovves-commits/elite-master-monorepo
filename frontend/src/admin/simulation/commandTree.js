@@ -161,11 +161,6 @@ export function parseVoiceNumber(text) {
     return null;
 }
 
-/**
- * Parses voice scroll commands for the accordion search drawer:
- * - "скроль вниз", "гортай вниз", "вниз", "на 2 вниз", "два вниз", "вниз на три"
- * - "скроль вверх", "гортай вгору", "вгору", "на 1 вверх", "один вгору"
- */
 export function parseSearchScrollCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;
@@ -197,22 +192,16 @@ export function parseSearchScrollCommand(transcript) {
     };
 }
 
-/**
- * Matches an article by spoken article number ("стаття 2", "номер 3", "відкрий 1", "друга")
- * or by spoken words from its title / preview.
- */
 export function matchArticleFromVoice(transcript, posts = []) {
     const t = norm(transcript);
     if (!t || !posts.length) return null;
 
-    // 1. Explicit number / ordinal match ("стаття 2", "номер 3", "відкрий 1", or standalone number)
     const hasArticleWord = /(статт[яію]|номер|пункт|позиц[іяію]|відкрий|открой|обери|выбери|прав[аи]|редагуй)/.test(t);
     const num = parseVoiceNumber(t);
     if (num && num >= 1 && num <= posts.length && (hasArticleWord || t.split(/\s+/).length <= 3)) {
         return { post: posts[num - 1], index: num - 1, reason: "number" };
     }
 
-    // 2. Title & snippet similarity match
     const queryTokens = t.split(/\s+/).filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
     if (!queryTokens.length) return null;
 
@@ -235,7 +224,6 @@ export function matchArticleFromVoice(transcript, posts = []) {
             else if (bodyStr.includes(tok)) score += 1.5;
         }
 
-        // Normalize slightly against query length so short exact title words still win cleanly
         const normalizedScore = score / Math.max(1, queryTokens.length * 0.75);
         if (normalizedScore > bestScore && score >= 4) {
             bestScore = normalizedScore;
