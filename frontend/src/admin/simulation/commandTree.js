@@ -82,7 +82,91 @@ export const SECTIONS = {
     },
 };
 
+export const EDITOR_FLOATING_HINTS = [
+    {
+        id: "close_article",
+        label: "Закрити статтю",
+        phrases: ["закрити статтю", "закрыть статью", "вийти зі статті", "выйти из статьи", "до пошуку", "к поиску"],
+    },
+    {
+        id: "create_new_article",
+        label: "Створити статтю",
+        phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья"],
+    },
+    {
+        id: "scroll_bottom",
+        label: "Скрол вниз",
+        phrases: ["скрол вниз", "скроль вниз", "вниз до кінця", "вниз до курсора", "в самый низ", "прокрути вниз"],
+    },
+    {
+        id: "scroll_top",
+        label: "Скрол вверх",
+        phrases: ["скрол вверх", "скроль вгору", "вгору", "вверх", "в самый верх", "на початок"],
+    },
+    {
+        id: "close_slug",
+        label: "Закрити слаг",
+        phrases: ["закрити слаг", "закрыть слаг", "готовий слаг", "готово слаг", "далі"],
+    },
+    {
+        id: "finish_title",
+        label: "Закінчити заголовок",
+        phrases: ["закінчити заголовок", "закончить заголовок", "закрити заголовок", "готовий заголовок"],
+    },
+    {
+        id: "new_paragraph",
+        label: "Новий абзац",
+        phrases: ["новий абзац", "новый абзац", "абзац"],
+    },
+    {
+        id: "delete_word",
+        label: "Стерти слово",
+        phrases: ["стерти останнє слово", "удали последнее слово", "стерти слово", "удали слово"],
+    },
+    {
+        id: "delete_sentence",
+        label: "Стерти речення",
+        phrases: ["стерти речення", "удали предложение", "стерти предложение"],
+    },
+    {
+        id: "period",
+        label: "Крапка",
+        phrases: ["крапка", "точка"],
+    },
+    {
+        id: "comma",
+        label: "Кома",
+        phrases: ["кома", "запятая"],
+    },
+    {
+        id: "save_post",
+        label: "Зберегти",
+        phrases: ["зберегти", "сохранить", "зберегти статтю", "готово"],
+    },
+    {
+        id: "publish_post",
+        label: "Опублікувати",
+        phrases: ["опублікувати", "опубликовать", "публікувати"],
+    },
+];
+
 export const WRITE_COMMANDS = [
+    {
+        id: "close_article",
+        phrases: ["закрити статтю", "закрыть статью", "вийти зі статті", "выйти из статьи", "до пошуку", "к поиску"],
+    },
+    {
+        id: "create_new_article",
+        phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья"],
+    },
+    {
+        id: "scroll_bottom",
+        phrases: ["скрол вниз", "скроль вниз", "вниз до кінця", "вниз до курсора", "в самый низ", "прокрути вниз"],
+    },
+    {
+        id: "scroll_top",
+        phrases: ["скрол вверх", "скроль вгору", "вгору", "вверх", "в самый верх", "на початок"],
+    },
     { id: "close_slug", phrases: ["закрити слаг", "закрыть слаг", "готовий слаг", "готово слаг", "далі"] },
     { id: "finish_title", phrases: ["закінчити заголовок", "закончить заголовок", "закрити заголовок", "закрыть заголовок", "готовий заголовок"] },
     { id: "delete_word", phrases: ["стерти останнє слово", "удали последнее слово", "стерти слово", "удали слово"] },
@@ -167,6 +251,33 @@ export function parseVoiceNumber(text) {
     if (digitMatch) return Number(digitMatch[1]);
     for (const token of clean.split(/\s+/)) {
         if (WORD_NUMBERS[token]) return WORD_NUMBERS[token];
+    }
+    return null;
+}
+
+/**
+ * Matches voice line navigation commands such as:
+ * "рядок 20", "строка 15", "перейди на рядок 8", "рядок 3"
+ */
+export function parseLineJumpCommand(transcript) {
+    const t = norm(transcript);
+    if (!t) return null;
+    const hasLineWord = /(рядок|рядка|рядку|строка|строку|линия|линию)/.test(t);
+    if (!hasLineWord) return null;
+    const num = parseVoiceNumber(t);
+    if (!num || num < 1) return null;
+    return { type: "jump_line", lineNumber: num };
+}
+
+/**
+ * Matches voice commands for toggling two-column / materials view in blog search:
+ * "дві колонки", "две колонки", "колонка матеріалів", "матеріали", "две колонки и материалы"
+ */
+export function parseSearchColumnsCommand(transcript) {
+    const t = norm(transcript);
+    if (!t) return null;
+    if (/(дв[іе]\s+колонк[иі]|колонк[аи]\s+матеріал[іів]|матеріали|материалы|дві\s+колонки\s+та\s+матеріали)/.test(t)) {
+        return { type: "toggle_two_columns_materials" };
     }
     return null;
 }

@@ -5,15 +5,19 @@ import VoiceOrb from "./VoiceOrb";
 import HintClouds from "./HintClouds";
 import WritingDesk from "./WritingDesk";
 import BlogSearchDrawer from "./BlogSearchDrawer";
+import EditorFloatingHints from "./EditorFloatingHints";
 import { useVoiceLevel } from "./useVoiceLevel";
 import { useCommandSpeech } from "./useCommandSpeech";
 import {
+    EDITOR_FLOATING_HINTS,
     ROOT_HINTS,
     SECTIONS,
     buildSeoSlug,
     matchArticleFromVoice,
     matchCommand,
     matchWriteCommand,
+    parseLineJumpCommand,
+    parseSearchColumnsCommand,
     parseSearchScrollCommand,
 } from "./commandTree";
 import api, { apiErrorText } from "@/api";
@@ -52,13 +56,14 @@ export default function SimulationMode() {
     const [searchQuery, setSearchQuery] = useState("");
     const [blogPosts, setBlogPosts] = useState([]);
     const [loadingPosts, setLoadingPosts] = useState(false);
+    const [twoColumnsWithMaterials, setTwoColumnsWithMaterials] = useState(false);
 
     const searchDrawerRef = useRef(null);
+    const writingDeskRef = useRef(null);
     const lastCmdAt = useRef(0);
 
     const generatedSlug = useMemo(() => buildSeoSlug(slugRaw), [slugRaw]);
 
-    // Enter animation: menus "leave", white stage appears
     useEffect(() => {
         const t = requestAnimationFrame(() => setEntered(true));
         document.body.style.overflow = "hidden";
@@ -93,6 +98,19 @@ export default function SimulationMode() {
         setSection("blog");
         setSearchOpen(true);
         setStatus("Пошук по блогу — скажіть назву або номер статті");
+        await fetchBlogPosts();
+    }, [fetchBlogPosts]);
+
+    const closeArticleToSearch = useCallback(async () => {
+        setEditingPostId(null);
+        setSlugRaw("");
+        setPostTitle("");
+        setDraft("");
+        setWriteStep("slug");
+        setMode("navigate");
+        setSection("blog");
+        setSearchOpen(true);
+        setStatus("Пошук по блогу — оберіть статтю для правки");
         await fetchBlogPosts();
     }, [fetchBlogPosts]);
 
@@ -173,13 +191,13 @@ export default function SimulationMode() {
         setSection("create_post");
         setMode("write");
         setWriteStep("slug");
-        setStatus("Крок 1: надиктуйте слаг, потім скажіть «закрити слаг»");
+        setStatus("Нова стаття — Крок 1: надиктуйте слаг, потім «закрити слаг»");
     }, []);
 
     const applyNavigate = useCallback((cmd) => {
         if (!cmd) return;
         const now = Date.now();
-        if (now - lastCmdAt.current < 900) return; // debounce
+        if (now - lastCmdAt.current < 900) return;
         lastCmdAt.current = now;
 
         if (cmd.id === "exit") {
@@ -223,17 +241,41 @@ export default function SimulationMode() {
             savePost(true);
             return;
         }
-        // Placeholder
         setStatus(`Симуляція: «${cmd.label}» (демо)`);
     }, [section, searchOpen, savePost, startArticleFlow, openBlogSearch]);
 
     const applyWrite = useCallback((transcript) => {
+        const lineCmd = parseLineJumpCommand(transcript);
+        if (lineCmd) {
+            writingDeskRef.current?.jumpToLine(lineCmd.lineNumber);
+            setStatus(`Перехід до рядка #${lineCmd.lineNumber}`);
+            return;
+        }
+
         const cmd = matchWriteCommand(transcript);
         if (cmd) {
             const now = Date.now();
             if (now - lastCmdAt.current < 700) return;
             lastCmdAt.current = now;
 
+            if (cmd.id === "close_article") {
+                closeArticleToSearch();
+                return;
+            }
+            if (cmd.id === "create_new_article") {
+                startArticleFlow();
+                return;
+            }
+            if (cmd.id === "scroll_bottom") {
+                writingDeskRef.current?.scrollToBottom();
+                setStatus("Прокручено статтю в самий низ до курсору");
+                return;
+            }
+            if (cmd.id === "scroll_top") {
+                writingDeskRef.current?.scrollToTop();
+                setStatus("Прокручено статтю вгору");
+                return;
+            }
             if (cmd.id === "close_slug") {
                 setWriteStep("title");
                 setStatus("Крок 2: скажіть назву статті, потім «закінчити заголовок»");
@@ -329,16 +371,29 @@ export default function SimulationMode() {
             return;
         }
 
-        // Body dictation
         setDraft((d) => {
             const needsSpace = d && !d.endsWith(" ") && !d.endsWith("\n");
             return d + (needsSpace ? " " : "") + t;
         });
-    }, [writeStep, savePost]);
+    }, [writeStep, savePost, closeArticleToSearch, startArticleFlow]);
 
     const onFinal = useCallback(
         (text) => {
             if (searchOpen && mode === "navigate") {
+                const colCmd = parseSearchColumnsCommand(text);
+                if (colCmd?.type === "toggle_two_columns_materials") {
+                    setTwoColumnsWithMaterials((prev) => {
+                        const next = !prev;
+                        setStatus(
+                            next
+                                ? "Увімкнено дві колонки та колонку матеріалів"
+                                : "Повернуто звичайний вигляд пошуку"
+                        );
+                        return next;
+                    });
+                    return;
+                }
+
                 const scrollCmd = parseSearchScrollCommand(text);
                 if (scrollCmd) {
                     if (scrollCmd.type === "close") {
@@ -382,7 +437,6 @@ export default function SimulationMode() {
         onFinal,
     });
 
-    // micOn button = push-to-talk trigger
     const toggleMic = () => {
         if (listening) stop();
         else start();
@@ -396,17 +450,14 @@ export default function SimulationMode() {
 
     const helperPrompt = useMemo(() => {
         if (searchOpen && mode === "navigate") {
-            return "Скажіть назву або номер статті (напр. «стаття 2»), або «скроль вниз / вверх», «на 2 вниз».";
+            return "Скажіть назву/номер статті, «скроль вниз / вверх» або «дві колонки».";
         }
         if (mode !== "write") return "Натисніть на мікрофон і скажіть: «блог», «пошук» або «заявки»";
-        if (writeStep === "slug") return "Крок 1/3: надиктуйте слова для URL (slug), потім скажіть «закрити слаг».";
-        if (writeStep === "title") return "Крок 2/3: продиктуйте назву статті, потім скажіть «закінчити заголовок».";
-        return "Крок 3/3: диктуйте текст статті. Команди керування — внизу вікна.";
-    }, [mode, writeStep, searchOpen]);
+        return "Редактор: «закрити статтю», «створити статтю», «скрол вниз» або «рядок 20».";
+    }, [mode, searchOpen]);
 
     return (
         <div className="fixed inset-0 z-[200] overflow-hidden bg-white">
-            {/* Stage entrance — white wash */}
             <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -414,7 +465,6 @@ export default function SimulationMode() {
                 className="absolute inset-0 bg-[#FAFBFF]"
             />
 
-            {/* Decorative grid (matrix feel, subtle) */}
             <div
                 className="pointer-events-none absolute inset-0 opacity-[0.04]"
                 style={{
@@ -463,7 +513,7 @@ export default function SimulationMode() {
                 </div>
             </div>
 
-            {/* Vertical Accordion Blog Search Drawer */}
+            {/* Vertical J.A.R.V.I.S. Blog Search Drawer */}
             <BlogSearchDrawer
                 ref={searchDrawerRef}
                 open={searchOpen && mode === "navigate"}
@@ -472,44 +522,64 @@ export default function SimulationMode() {
                 query={searchQuery}
                 onQueryChange={setSearchQuery}
                 onSelectPost={(post) => openPostForEditing(post)}
+                twoColumnsWithMaterials={twoColumnsWithMaterials}
+                onToggleTwoColumnsMaterials={() =>
+                    setTwoColumnsWithMaterials((prev) => !prev)
+                }
                 onClose={() => {
                     setSearchOpen(false);
                     setStatus("Блог — оберіть дію");
                 }}
             />
 
-            {/* Floating hints */}
+            {/* Floating navigation hints */}
             <AnimatePresence>
                 {mode === "navigate" && !searchOpen ? (
                     <HintClouds key={section || "root"} hints={hints} title={title} />
                 ) : null}
             </AnimatePresence>
 
-            {/* Center orb */}
-            <div
-                className={
-                    "absolute inset-0 z-10 flex flex-col items-center justify-center transition-all duration-300 " +
-                    (searchOpen && mode === "navigate" ? "md:pl-[340px]" : "")
-                }
-            >
-                <VoiceOrb
-                    level={level}
-                    listening={listening}
-                    label={listening ? (interim || "Слухаю…") : status}
-                />
-                {error ? <p className="mt-3 text-[13px] text-red-500">{error}</p> : null}
-                <p className="mt-6 max-w-md px-6 text-center text-[13px] leading-relaxed text-[#0A44CA]/55">
-                    {helperPrompt}
-                </p>
-                {lastHeard ? (
-                    <p className="mt-2 text-[12px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
+            {/* Floating editor hints on the right */}
+            <AnimatePresence>
+                {mode === "write" ? (
+                    <EditorFloatingHints
+                        key="editor-floating-hints"
+                        hints={EDITOR_FLOATING_HINTS}
+                        onTrigger={(hint) => {
+                            if (hint?.phrases?.[0]) applyWrite(hint.phrases[0]);
+                        }}
+                    />
                 ) : null}
-            </div>
+            </AnimatePresence>
+
+            {/* Center orb (shown in navigate mode) */}
+            {mode === "navigate" ? (
+                <div
+                    className={
+                        "absolute inset-0 z-10 flex flex-col items-center justify-center transition-all duration-300 " +
+                        (searchOpen ? "md:pl-[340px]" : "")
+                    }
+                >
+                    <VoiceOrb
+                        level={level}
+                        listening={listening}
+                        label={listening ? (interim || "Слухаю…") : status}
+                    />
+                    {error ? <p className="mt-3 text-[13px] text-red-500">{error}</p> : null}
+                    <p className="mt-6 max-w-md px-6 text-center text-[13px] leading-relaxed text-[#0A44CA]/55">
+                        {helperPrompt}
+                    </p>
+                    {lastHeard ? (
+                        <p className="mt-2 text-[12px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
+                    ) : null}
+                </div>
+            ) : null}
 
             {/* Writing desk */}
             <AnimatePresence>
                 {mode === "write" ? (
                     <WritingDesk
+                        ref={writingDeskRef}
                         key="desk"
                         step={writeStep}
                         slug={generatedSlug}
@@ -526,11 +596,7 @@ export default function SimulationMode() {
                                       : "Крок 3: диктуйте текст статті"
                             );
                         }}
-                        onClose={() => {
-                            setMode("navigate");
-                            setEditingPostId(null);
-                            setStatus("Нова стаття");
-                        }}
+                        onClose={closeArticleToSearch}
                     />
                 ) : null}
             </AnimatePresence>
