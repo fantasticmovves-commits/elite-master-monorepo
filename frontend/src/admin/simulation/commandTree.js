@@ -115,7 +115,7 @@ export function buildSeoSlug(input) {
     if (!raw) return "";
 
     const words = raw
-        .replace(/[«»""'.,!?;:()—–-]+/g, " ")
+        .replace(/[^a-zа-яіїєґёыэ0-9\s-]/gi, " ")
         .split(/\s+/)
         .filter(Boolean);
 
@@ -142,18 +142,28 @@ const WORD_NUMBERS = {
     два: 2, дві: 2, другий: 2, другу: 2, второй: 2, вторую: 2,
     три: 3, третій: 3, третю: 3, третий: 3, третью: 3,
     чотири: 4, четвертий: 4, четверту: 4, четвертый: 4,
-    пять: 5, "п'ять": 5, пʼять: 5, пятий: 5, п'яту: 5, пятый: 5,
+    пять: 5, пятий: 5, пяту: 5, пятый: 5,
     шість: 6, шостий: 6, шосту: 6, шестой: 6,
     сім: 7, сьомий: 7, сьому: 7, седьмой: 7,
     вісім: 8, восьмий: 8, восьму: 8, восьмой: 8,
-    дев'ять: 9, девʼять: 9, девять: 9, дев'ятий: 9, девятый: 9,
+    девять: 9, девятый: 9,
     десять: 10, десятий: 10, десяту: 10, десятый: 10,
 };
+
+function norm(s) {
+    return (s || "")
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .replace(/['’ʼ`"]/g, "")
+        .replace(/[^a-zа-яіїєґ0-9\s-]/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
 
 export function parseVoiceNumber(text) {
     const clean = norm(text);
     if (!clean) return null;
-    const digitMatch = clean.match(/(\d{1,3})/);
+    const digitMatch = clean.match(/\b(\d{1,3})\b/);
     if (digitMatch) return Number(digitMatch[1]);
     for (const token of clean.split(/\s+/)) {
         if (WORD_NUMBERS[token]) return WORD_NUMBERS[token];
@@ -174,11 +184,11 @@ export function parseSearchScrollCommand(transcript) {
         t === "закрій список";
     if (isClose) return { type: "close" };
 
-    const downRegex = /(вниз|вниз\s+список|гортай\s+вниз|скроль\s+вниз|прокрути\s+вниз|листай\s+вниз|перегорни\s+вниз|вниз\s+на|на\s+\d+\s+вниз)/i;
-    const upRegex = /(вверх|вгору|вгору\s+список|гортай\s+вверх|гортай\s+вгору|скроль\s+вверх|скроль\s+вгору|прокрути\s+вверх|прокрути\s+вгору|листай\s+вгору|перегорни\s+вгору|вверх\s+на|вгору\s+на|на\s+\d+\s+вверх|на\s+\d+\s+вгору)/i;
+    const downRegex = /(вниз|вниз список|гортай вниз|скроль вниз|прокрути вниз|листай вниз|перегорни вниз|вниз на|на \d+ вниз)/i;
+    const upRegex = /(вверх|вгору|вгору список|гортай вверх|гортай вгору|скроль вверх|скроль вгору|прокрути вверх|прокрути вгору|листай вверх|перегорни вверх|вверх на|вгору на|на \d+ вверх|на \d+ вгору)/i;
 
-    const hasDown = downRegex.test(t) || /вниз/.test(t);
-    const hasUp = upRegex.test(t) || /(вверх|вгору)/.test(t);
+    const hasDown = downRegex.test(t) || /\bвниз\b/.test(t);
+    const hasUp = upRegex.test(t) || /\b(вверх|вгору)\b/.test(t);
 
     if (!hasDown && !hasUp) return null;
 
@@ -232,15 +242,6 @@ export function matchArticleFromVoice(transcript, posts = []) {
     });
 
     return bestMatch;
-}
-
-function norm(s) {
-    return (s || "")
-        .toLowerCase()
-        .replace(/ё/g, "е")
-        .replace(/[«»""'.,!?;:()—–-]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
 }
 
 export function matchCommand(transcript, hints) {
