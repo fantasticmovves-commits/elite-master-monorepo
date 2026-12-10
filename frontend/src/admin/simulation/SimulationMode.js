@@ -452,8 +452,10 @@ export default function SimulationMode() {
         if (searchOpen && mode === "navigate") {
             return "Скажіть назву/номер статті, «скроль вниз / вверх» або «дві колонки».";
         }
-        if (mode !== "write") return "Натисніть на мікрофон і скажіть: «блог», «пошук» або «заявки»";
-        return "Редактор: «закрити статтю», «створити статтю», «скрол вниз» або «рядок 20».";
+        if (mode === "write") {
+            return "Редактор: «закрити статтю», «створити статтю», «скрол вниз» або «рядок 20».";
+        }
+        return "Натисніть на мікрофон і скажіть: «блог», «пошук» або «заявки»";
     }, [mode, searchOpen]);
 
     return (
@@ -478,7 +480,7 @@ export default function SimulationMode() {
             <div className="absolute left-0 right-0 top-14 z-30 flex items-center justify-between px-5 py-3">
                 <div className="flex items-center gap-3">
                     <span className="rounded-full bg-[#0A44CA]/10 px-3 py-1 text-[12px] font-semibold uppercase tracking-wider text-[#0A44CA]">
-                        Симуляція
+                        {mode === "write" ? "Редактор • Симуляція" : "Симуляція"}
                     </span>
                     {!supported ? (
                         <span className="text-[13px] text-red-500">Голос не підтримується в цьому браузері (потрібен Chrome)</span>
@@ -539,7 +541,7 @@ export default function SimulationMode() {
                 ) : null}
             </AnimatePresence>
 
-            {/* Floating editor hints on the right */}
+            {/* Chaotically floating editor hints to the RIGHT of the voice orb */}
             <AnimatePresence>
                 {mode === "write" ? (
                     <EditorFloatingHints
@@ -552,31 +554,17 @@ export default function SimulationMode() {
                 ) : null}
             </AnimatePresence>
 
-            {/* Center orb (shown in navigate mode) */}
-            {mode === "navigate" ? (
-                <div
-                    className={
-                        "absolute inset-0 z-10 flex flex-col items-center justify-center transition-all duration-300 " +
-                        (searchOpen ? "md:pl-[340px]" : "")
-                    }
-                >
-                    <VoiceOrb
-                        level={level}
-                        listening={listening}
-                        label={listening ? (interim || "Слухаю…") : status}
-                    />
-                    {error ? <p className="mt-3 text-[13px] text-red-500">{error}</p> : null}
-                    <p className="mt-6 max-w-md px-6 text-center text-[13px] leading-relaxed text-[#0A44CA]/55">
-                        {helperPrompt}
-                    </p>
-                    {lastHeard ? (
-                        <p className="mt-2 text-[12px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
-                    ) : null}
-                </div>
-            ) : null}
-
-            {/* Writing desk */}
-            <AnimatePresence>
+            {/* Main stage: Article on the LEFT, persistent Voice Orb in the CENTER, floating hints on the RIGHT */}
+            <div
+                className={
+                    "relative z-10 flex h-full w-full items-center justify-center px-4 pt-16 transition-all duration-300 " +
+                    (mode === "write"
+                        ? "flex-col gap-5 md:flex-row md:items-center md:justify-start md:gap-8 md:pl-8 md:pr-[24%]"
+                        : searchOpen
+                          ? "md:pl-[340px]"
+                          : "")
+                }
+            >
                 {mode === "write" ? (
                     <WritingDesk
                         ref={writingDeskRef}
@@ -599,7 +587,22 @@ export default function SimulationMode() {
                         onClose={closeArticleToSearch}
                     />
                 ) : null}
-            </AnimatePresence>
+
+                <div className="flex shrink-0 flex-col items-center justify-center">
+                    <VoiceOrb
+                        level={level}
+                        listening={listening}
+                        label={listening ? (interim || "Слухаю…") : status}
+                    />
+                    {error ? <p className="mt-3 text-[13px] text-red-500">{error}</p> : null}
+                    <p className="mt-5 max-w-md px-4 text-center text-[13px] leading-relaxed text-[#0A44CA]/55">
+                        {helperPrompt}
+                    </p>
+                    {lastHeard ? (
+                        <p className="mt-1.5 text-[12px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
+                    ) : null}
+                </div>
+            </div>
 
             {/* Quick save bar when editing an existing post in simulation */}
             {mode === "write" && editingPostId ? (

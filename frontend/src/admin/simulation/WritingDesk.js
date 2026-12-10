@@ -55,7 +55,6 @@ const WritingDesk = forwardRef(function WritingDesk(
             el.scrollTop = scrollTarget;
             el.focus();
 
-            // Place caret at start of requested line if available
             const allLines = (el.value || "").split("\n");
             let charPos = 0;
             for (let i = 0; i < Math.min(targetLine - 1, allLines.length); i++) {
@@ -92,24 +91,23 @@ const WritingDesk = forwardRef(function WritingDesk(
 
     return (
         <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            initial={{ opacity: 0, y: 20, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-20 mx-auto mt-28 w-[min(760px,calc(100vw-32px))] rounded-[28px] border border-[#0A44CA]/15 bg-white/95 p-6 shadow-[0_24px_70px_rgba(10,68,202,0.14)] backdrop-blur-xl"
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-[540px] rounded-[26px] border border-[#0A44CA]/15 bg-white/95 p-5 shadow-[0_22px_60px_rgba(10,68,202,0.14)] backdrop-blur-xl"
         >
-            {/* Header */}
-            <div className="flex items-center justify-between gap-3 border-b border-[#0A44CA]/10 pb-4">
+            <div className="flex items-center justify-between gap-3 border-b border-[#0A44CA]/10 pb-3.5">
                 <div className="flex items-center gap-2.5">
                     <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#0A44CA] text-white shadow-sm">
                         <Sparkles className="h-4 w-4" />
                     </span>
                     <div>
-                        <h2 className="text-[15px] font-bold text-[#0A44CA]">
+                        <h2 className="text-[14.5px] font-bold text-[#0A44CA]">
                             Голосовий редактор статті
                         </h2>
-                        <p className="text-[11.5px] text-[#0A44CA]/65">
-                            Рядок #{activeLine} з {lines.length} • скажіть «рядок 20» або «скрол вниз»
+                        <p className="text-[11px] text-[#0A44CA]/65">
+                            Рядок #{activeLine} з {lines.length} • «рядок 20» або «скрол вниз»
                         </p>
                     </div>
                 </div>
@@ -117,26 +115,25 @@ const WritingDesk = forwardRef(function WritingDesk(
                 <button
                     type="button"
                     onClick={onClose}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#0A44CA]/15 bg-white px-3.5 text-[12px] font-semibold text-[#0A44CA] transition hover:bg-[#0A44CA]/5"
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#0A44CA]/15 bg-white px-3 text-[11.5px] font-semibold text-[#0A44CA] transition hover:bg-[#0A44CA]/5"
                 >
                     <X className="h-3.5 w-3.5" />
                     Закрити статтю
                 </button>
             </div>
 
-            {/* Step Tabs */}
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap gap-1.5">
                 {[
-                    { id: "slug", label: "1. Слаг (URL)" },
+                    { id: "slug", label: "1. Слаг" },
                     { id: "title", label: "2. Заголовок" },
-                    { id: "body", label: "3. Текст статті" },
+                    { id: "body", label: "3. Текст" },
                 ].map((tab) => (
                     <button
                         key={tab.id}
                         type="button"
                         onClick={() => onStepChange?.(tab.id)}
                         className={
-                            "rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition " +
+                            "rounded-full px-3 py-1 text-[11.5px] font-semibold transition " +
                             (step === tab.id
                                 ? "bg-[#0A44CA] text-white shadow-sm"
                                 : "border border-[#0A44CA]/15 bg-[#F8FAFF] text-[#0A44CA]/75 hover:bg-[#0A44CA]/5")
@@ -147,36 +144,34 @@ const WritingDesk = forwardRef(function WritingDesk(
                 ))}
             </div>
 
-            {/* Fields */}
-            <div className="mt-4 space-y-3.5">
+            <div className="mt-3.5 space-y-3">
                 <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">
+                    <label className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">
                         SEO Slug
                     </label>
-                    <div className="mt-1 rounded-xl border border-[#0A44CA]/12 bg-[#F8FAFF] px-3.5 py-2 font-mono text-[12.5px] text-[#0A44CA]">
+                    <div className="mt-1 truncate rounded-xl border border-[#0A44CA]/12 bg-[#F8FAFF] px-3 py-1.5 font-mono text-[12px] text-[#0A44CA]">
                         /{slug || "slug-statti"}
                     </div>
                 </div>
 
                 <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">
+                    <label className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">
                         Заголовок статті
                     </label>
-                    <div className="mt-1 rounded-xl border border-[#0A44CA]/12 bg-[#F8FAFF] px-3.5 py-2.5 text-[14px] font-bold text-[#0A44CA]">
+                    <div className="mt-1 rounded-xl border border-[#0A44CA]/12 bg-[#F8FAFF] px-3 py-2 text-[13.5px] font-bold text-[#0A44CA]">
                         {postTitle || "Заголовок ще не задано…"}
                     </div>
                 </div>
 
                 <div>
-                    <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">
-                        <span>Текст статті (рядки та перелік)</span>
+                    <div className="flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">
+                        <span>Текст статті (рядки)</span>
                         <span className="font-mono text-[10.5px] text-[#0A44CA]">
                             {busy ? "Диктування…" : `Рядок ${activeLine}`}
                         </span>
                     </div>
 
-                    {/* Line index strip so user can see line numbers & say "рядок 20" */}
-                    <div className="mt-1.5 flex max-h-14 gap-1 overflow-x-auto rounded-xl border border-[#0A44CA]/10 bg-[#F2F6FF] px-2.5 py-1.5">
+                    <div className="mt-1.5 flex max-h-12 gap-1 overflow-x-auto rounded-xl border border-[#0A44CA]/10 bg-[#F2F6FF] px-2 py-1">
                         {lines.map((lineText, i) => {
                             const lineNum = i + 1;
                             const isCurrent = activeLine === lineNum;
@@ -187,7 +182,7 @@ const WritingDesk = forwardRef(function WritingDesk(
                                     onClick={() => jumpToLine(lineNum)}
                                     title={lineText || `Рядок ${lineNum}`}
                                     className={
-                                        "shrink-0 rounded-lg px-2 py-0.5 font-mono text-[10.5px] font-semibold transition " +
+                                        "shrink-0 rounded-lg px-2 py-0.5 font-mono text-[10px] font-semibold transition " +
                                         (isCurrent
                                             ? "bg-[#0A44CA] text-white shadow-2xs"
                                             : "border border-[#0A44CA]/12 bg-white text-[#0A44CA]/75 hover:border-[#0A44CA]/35")
@@ -200,7 +195,7 @@ const WritingDesk = forwardRef(function WritingDesk(
                     </div>
 
                     <div className="relative mt-2 flex overflow-hidden rounded-2xl border border-[#0A44CA]/15 bg-[#F8FAFF]">
-                        <div className="select-none border-r border-[#0A44CA]/10 bg-[#EFF4FF] px-2.5 py-3 text-right font-mono text-[11px] leading-[26px] text-[#0A44CA]/45">
+                        <div className="select-none border-r border-[#0A44CA]/10 bg-[#EFF4FF] px-2 py-2.5 text-right font-mono text-[10.5px] leading-[24px] text-[#0A44CA]/45">
                             {lines.map((_, i) => (
                                 <div
                                     key={i + 1}
@@ -212,11 +207,11 @@ const WritingDesk = forwardRef(function WritingDesk(
                         </div>
                         <textarea
                             ref={bodyRef}
-                            rows={9}
+                            rows={7}
                             value={text}
                             readOnly
                             placeholder="Текст статті з’являтиметься тут під час диктування…"
-                            className="w-full resize-none bg-transparent px-3.5 py-3 font-sans text-[13.5px] leading-[26px] text-[#0A44CA] outline-none"
+                            className="w-full resize-none bg-transparent px-3 py-2.5 font-sans text-[13px] leading-[24px] text-[#0A44CA] outline-none"
                         />
                     </div>
                 </div>
