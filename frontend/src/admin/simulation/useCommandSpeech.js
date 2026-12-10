@@ -2,10 +2,27 @@ import { useEffect, useRef, useState } from "react";
 
 const SR = typeof window !== "undefined" ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 
+/** Words Chrome often invents from silence / noise — ignore them. */
+const NOISE = new Set([
+    "trail", "tree", "the", "a", "an", "and", "or", "to", "of", "in", "on", "is", "it",
+    "you", "i", "he", "she", "we", "they", "this", "that", "null", "undefined",
+    "hmm", "uh", "um", "ah", "oh", "okay", "ok", "yes", "no", "yeah",
+    "шур", "е", "и", "а", "о", "м", "мм", "ем",
+]);
+
+function isNoise(text) {
+    const t = (text || "").trim().toLowerCase();
+    if (!t) return true;
+    if (t.length < 3) return true;
+    const parts = t.split(/\s+/).filter(Boolean);
+    if (parts.length === 1 && NOISE.has(parts[0])) return true;
+    if (parts.every((p) => NOISE.has(p) || p.length < 2)) return true;
+    return false;
+}
+
 /**
  * Continuous speech recognition for short voice commands.
- * Fires onFinal(transcript) when a phrase is finalized.
- * Also exposes interim text for UI.
+ * Ignores common Chrome noise transcripts like "trail".
  */
 export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
     const recRef = useRef(null);
@@ -19,7 +36,11 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
     useEffect(() => {
         if (!enabled || !SR) {
             wantRef.current = false;
-            recRef.current?.abort();
+            try {
+                recRef.current?.abort();
+            } catch (e) {
+                /* ignore */
+            }
             setListening(false);
             return undefined;
         }
@@ -39,13 +60,20 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
                 let finalText = "";
                 for (let i = e.resultIndex; i < e.results.length; i++) {
                     const r = e.results[i];
-                    if (r.isFinal) finalText += r[0].transcript;
-                    else interimText += r[0].transcript;
+                    const piece = (r[0] && r[0].transcript) || "";
+                    if (r.isFinal) finalText += piece;
+                    else interimText += piece;
                 }
-                if (interimText) setInterim(interimText.trim());
-                if (finalText.trim()) {
+                const interimTrim = interimText.trim();
+                if (interimTrim && !isNoise(interimTrim)) setInterim(interimTrim);
+                else if (!interimTrim) setInterim("");
+
+                const finalTrim = finalText.trim();
+                if (finalTrim) {
                     setInterim("");
-                    onFinalRef.current?.(finalText.trim());
+                    if (!isNoise(finalTrim)) {
+                        onFinalRef.current?.(finalTrim);
+                    }
                 }
             };
 
@@ -56,8 +84,6 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
                     setListening(false);
                 } else if (ev.error === "network") {
                     setError("Немає зв’язку з сервісом розпізнавання");
-                } else if (ev.error !== "aborted" && ev.error !== "no-speech") {
-                    setError("Не вдалося розпізнати мову");
                 }
             };
 
@@ -70,11 +96,11 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
                         }
                         try {
                             begin();
-                        } catch {
+                        } catch (err) {
                             wantRef.current = false;
                             setListening(false);
                         }
-                    }, 120);
+                    }, 150);
                     return;
                 }
                 setListening(false);
@@ -84,7 +110,7 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
             try {
                 rec.start();
                 setListening(true);
-            } catch {
+            } catch (err) {
                 setError("Не вдалося увімкнути мікрофон");
                 setListening(false);
             }
@@ -96,7 +122,7 @@ export function useCommandSpeech({ lang = "uk-UA", enabled, onFinal }) {
             wantRef.current = false;
             try {
                 recRef.current?.abort();
-            } catch {
+            } catch (e) {
                 /* ignore */
             }
             recRef.current = null;

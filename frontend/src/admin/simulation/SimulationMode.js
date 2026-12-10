@@ -131,7 +131,7 @@ export default function SimulationMode() {
             const pool = !section ? ROOT_HINTS : SECTIONS[section]?.hints || ROOT_HINTS;
             const cmd = matchCommand(text, pool);
             if (cmd) applyNavigate(cmd);
-            else setStatus(`Чую: «${text}»`);
+            else if (text && text.trim().length >= 4) setStatus("Скажіть команду з підказок…");
         },
         [mode, section, applyNavigate, applyWrite]
     );
