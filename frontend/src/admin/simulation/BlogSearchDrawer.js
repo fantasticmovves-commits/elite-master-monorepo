@@ -1,6 +1,17 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDown, ArrowUp, ChevronDown, Search, Sparkles, X } from "lucide-react";
+import {
+    ArrowDown,
+    ArrowUp,
+    CheckCircle2,
+    Clock,
+    ExternalLink,
+    FileText,
+    Layers,
+    Search,
+    Sparkles,
+    X,
+} from "lucide-react";
 
 function getTitleText(post) {
     if (!post) return "Без назви";
@@ -8,15 +19,33 @@ function getTitleText(post) {
     return post.title?.ua || post.title?.ru || "Без назви";
 }
 
+function getBodyRaw(post) {
+    if (!post) return "";
+    if (typeof post.body === "string") return post.body;
+    return post.body?.ua || post.body?.ru || "";
+}
+
 function getExcerptText(post) {
     if (!post) return "";
     const raw =
         typeof post.excerpt === "string"
             ? post.excerpt
-            : post.excerpt?.ua ||
-              post.excerpt?.ru ||
-              (typeof post.body === "string" ? post.body : post.body?.ua || post.body?.ru || "");
+            : post.excerpt?.ua || post.excerpt?.ru || getBodyRaw(post);
     return raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function getReadingMinutes(post) {
+    const plain = `${getTitleText(post)} ${getBodyRaw(post).replace(/<[^>]+>/g, " ")}`.trim();
+    const words = plain ? plain.split(/\s+/).length : 0;
+    return Math.max(1, Math.ceil(words / 180));
+}
+
+function getPostDateLabel(post) {
+    const rawDate = post?.updatedAt || post?.createdAt || post?.publishedAt || post?.date;
+    if (!rawDate) return "Архів";
+    const parsed = new Date(rawDate);
+    if (Number.isNaN(parsed.getTime())) return String(rawDate).slice(0, 10);
+    return parsed.toLocaleDateString("uk-UA", { day: "2-digit", month: "short" });
 }
 
 function normalizeSearch(s) {
@@ -34,9 +63,7 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
 ) {
     const listRef = useRef(null);
     const [activeIndex, setActiveIndex] = useState(0);
-    const [expandedId, setExpandedId] = useState(null);
-    const [stretchAxis, setStretchAxis] = useState("balanced"); // "balanced" | "wide" | "tall" | "compact"
-    const [pulseKey, setPulseKey] = useState(0);
+    const [density, setDensity] = useState("tiles"); // "tiles" | "grid"
 
     const filteredPosts = useMemo(() => {
         const q = normalizeSearch(query);
@@ -46,32 +73,25 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
             const title = normalizeSearch(getTitleText(post));
             const excerpt = normalizeSearch(getExcerptText(post));
             const slug = normalizeSearch(post.slug || "");
+            const category = normalizeSearch(
+                typeof post.category === "string"
+                    ? post.category
+                    : post.category?.ua || post.category?.ru || ""
+            );
             const numStr = String(idx + 1);
-            const hay = `${numStr} ${title} ${excerpt} ${slug}`;
+            const hay = `${numStr} ${title} ${excerpt} ${slug} ${category}`;
             return tokens.every((tok) => hay.includes(tok));
         });
     }, [posts, query]);
 
     useEffect(() => {
         setActiveIndex(0);
-        const firstPost = filteredPosts[0];
-        if (firstPost) {
-            const firstId = firstPost.id || firstPost._id || 0;
-            setExpandedId(firstId);
-        } else {
-            setExpandedId(null);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [query, open, filteredPosts.length]);
 
-    const triggerAccordionFlex = (axis = "balanced", nextIdx = null) => {
-        setStretchAxis(axis);
-        setPulseKey((k) => k + 1);
-        if (typeof nextIdx === "number" && filteredPosts[nextIdx]) {
-            const targetId = filteredPosts[nextIdx].id || filteredPosts[nextIdx]._id || nextIdx;
-            setExpandedId(targetId);
-        }
-    };
+    const publishedCount = useMemo(
+        () => posts.filter((p) => Boolean(p?.published ?? p?.isPublished ?? true)).length,
+        [posts]
+    );
 
     const scrollBySteps = (direction, steps = 1) => {
         const count = Math.max(1, Number(steps) || 1);
@@ -81,8 +101,6 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
                 : Math.max(0, activeIndex - count);
 
         setActiveIndex(nextIdx);
-        triggerAccordionFlex(direction === "down" ? "tall" : "wide", nextIdx);
-
         requestAnimationFrame(() => {
             const container = listRef.current;
             if (!container) return;
@@ -90,7 +108,7 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
             if (itemEl) {
                 itemEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
             } else {
-                const delta = (direction === "down" ? 1 : -1) * count * 190;
+                const delta = (direction === "down" ? 1 : -1) * count * 170;
                 container.scrollBy({ top: delta, behavior: "smooth" });
             }
         });
@@ -99,358 +117,321 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
     useImperativeHandle(ref, () => ({
         scrollDown: (steps = 1) => scrollBySteps("down", steps),
         scrollUp: (steps = 1) => scrollBySteps("up", steps),
-        flexHorizontal: () => triggerAccordionFlex("wide"),
-        flexVertical: () => triggerAccordionFlex("tall"),
-        flexBalanced: () => triggerAccordionFlex("balanced"),
     }));
-
-    const panelGeometry = useMemo(() => {
-        if (stretchAxis === "wide") {
-            return {
-                width: "min(620px, calc(100vw - 40px))",
-                maxHeight: "min(76vh, 690px)",
-                scaleX: 1.03,
-                scaleY: 0.985,
-                skewX: -0.8,
-            };
-        }
-        if (stretchAxis === "tall") {
-            return {
-                width: "min(450px, calc(100vw - 40px))",
-                maxHeight: "min(86vh, 820px)",
-                scaleX: 0.985,
-                scaleY: 1.03,
-                skewX: 0.7,
-            };
-        }
-        return {
-            width: "min(490px, calc(100vw - 40px))",
-            maxHeight: "min(82vh, 760px)",
-            scaleX: 1,
-            scaleY: 1,
-            skewX: 0,
-        };
-    }, [stretchAxis]);
 
     return (
         <AnimatePresence>
             {open ? (
                 <motion.aside
-                    key={`accordion-drawer-${pulseKey}`}
+                    key="jarvis-holo-drawer"
                     initial={{
                         opacity: 0,
-                        x: -36,
-                        y: 12,
-                        scaleX: 0.86,
-                        scaleY: 0.78,
-                        skewX: -2,
+                        x: -64,
+                        scale: 0.9,
+                        clipPath: "inset(0% 100% 0% 0% round 26px)",
+                        filter: "blur(8px)",
                     }}
                     animate={{
                         opacity: 1,
                         x: 0,
-                        y: 0,
-                        width: panelGeometry.width,
-                        maxHeight: panelGeometry.maxHeight,
-                        scaleX: [0.965, panelGeometry.scaleX * 1.015, panelGeometry.scaleX],
-                        scaleY: [0.955, panelGeometry.scaleY * 1.02, panelGeometry.scaleY],
-                        skewX: [panelGeometry.skewX, -panelGeometry.skewX * 0.5, 0],
+                        scale: 1,
+                        clipPath: "inset(0% 0% 0% 0% round 26px)",
+                        filter: "blur(0px)",
                     }}
                     exit={{
                         opacity: 0,
-                        x: -28,
-                        scaleX: 0.9,
-                        scaleY: 0.85,
-                        transition: { duration: 0.22, ease: "easeIn" },
+                        x: -48,
+                        scale: 0.94,
+                        clipPath: "inset(0% 100% 0% 0% round 26px)",
+                        filter: "blur(6px)",
+                        transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
                     }}
                     transition={{
-                        type: "spring",
-                        stiffness: 230,
-                        damping: 20,
-                        mass: 0.85,
+                        duration: 0.52,
+                        ease: [0.16, 1, 0.3, 1],
                     }}
-                    style={{ transformOrigin: "left top" }}
-                    className="fixed left-4 top-28 z-40 flex flex-col overflow-hidden rounded-[28px] border border-[#0A44CA]/20 bg-white/45 text-[#0A44CA] shadow-[0_20px_50px_rgba(10,68,202,0.14)] backdrop-blur-xl"
+                    style={{ transformOrigin: "left center" }}
+                    className="fixed left-4 top-28 z-40 flex max-h-[82vh] w-[min(450px,calc(100vw-32px))] flex-col overflow-hidden rounded-[26px] border border-[#0A44CA]/20 bg-[#F8FAFF]/92 text-[#0A44CA] shadow-[0_22px_60px_rgba(10,68,202,0.16)] backdrop-blur-xl"
                 >
-                    {/* Animated ambient harmonic sheen inside transparent glass */}
+                    {/* J.A.R.V.I.S. one-time holographic scanline sweep on entrance */}
                     <motion.div
                         aria-hidden="true"
-                        animate={{
-                            x: ["-25%", "35%", "-25%"],
-                            y: ["-15%", "20%", "-15%"],
-                            scale: [1, 1.16, 1],
-                            opacity: [0.22, 0.42, 0.22],
-                        }}
-                        transition={{
-                            duration: 5.5,
-                            repeat: Infinity,
-                            ease: "easeInOut",
-                        }}
-                        className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-gradient-to-br from-[#3B82F6]/30 via-[#60A5FA]/20 to-transparent blur-2xl"
+                        initial={{ x: "-115%", opacity: 0.85 }}
+                        animate={{ x: "220%", opacity: 0 }}
+                        transition={{ duration: 0.85, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+                        className="pointer-events-none absolute inset-y-0 z-30 w-24 -skew-x-12 bg-gradient-to-r from-transparent via-[#38BDF8]/30 to-transparent"
                     />
 
-                    {/* Header */}
-                    <div className="relative z-10 flex items-center justify-between border-b border-[#0A44CA]/12 bg-white/35 px-4 py-3.5 backdrop-blur-md">
-                        <div className="flex items-center gap-2.5">
-                            <motion.div
-                                animate={{
-                                    scaleY: [1, 1.18, 0.92, 1],
-                                    scaleX: [1, 0.95, 1.06, 1],
-                                }}
-                                transition={{
-                                    duration: 2.6,
-                                    repeat: Infinity,
-                                    ease: "easeInOut",
-                                }}
-                                className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#0A44CA]/90 text-white shadow-sm"
-                            >
-                                <Search className="h-4 w-4" />
-                            </motion.div>
-                            <div>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-[14px] font-bold tracking-tight text-[#0A44CA]">
-                                        Пошук по блогу
-                                    </span>
-                                    <span className="rounded-full border border-[#0A44CA]/20 bg-white/70 px-2 py-0.5 text-[11px] font-semibold text-[#0A44CA]">
-                                        {filteredPosts.length}
-                                    </span>
+                    {/* Top J.A.R.V.I.S. HUD Header */}
+                    <div className="relative z-10 border-b border-[#0A44CA]/12 bg-gradient-to-r from-[#EFF5FF] via-white to-[#F2F7FF] px-4 py-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-3">
+                                <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0A44CA] text-white shadow-[0_8px_20px_rgba(10,68,202,0.28)]">
+                                    <Search className="h-4 w-4" />
+                                    <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#2563EB]" />
                                 </div>
-                                <p className="text-[11px] text-[#0A44CA]/70">
-                                    Гармошка реагує на голос і розтягується динамічно
-                                </p>
+                                <div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-[14.5px] font-bold tracking-tight text-[#0A44CA]">
+                                            Пошук по блогу
+                                        </span>
+                                        <span className="rounded-full bg-[#0A44CA]/10 px-2 py-0.5 text-[11px] font-bold text-[#0A44CA]">
+                                            {filteredPosts.length}
+                                        </span>
+                                    </div>
+                                    <p className="text-[11px] text-[#0A44CA]/65">
+                                        J.A.R.V.I.S. індекс статей • скажіть назву або номер
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() => setDensity((d) => (d === "tiles" ? "grid" : "tiles"))}
+                                    title="Перемкнути компоновку плиток"
+                                    className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#0A44CA]/15 bg-white px-2.5 text-[11px] font-semibold text-[#0A44CA] shadow-2xs transition hover:border-[#0A44CA]/35 hover:bg-[#0A44CA]/5"
+                                >
+                                    <Layers className="h-3.5 w-3.5" />
+                                    {density === "tiles" ? "2 колонки" : "Картки"}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={onClose}
+                                    aria-label="Закрити пошук"
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#0A44CA]/15 bg-white text-[#0A44CA] shadow-2xs transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-1">
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    triggerAccordionFlex(stretchAxis === "wide" ? "tall" : "wide")
-                                }
-                                title="Розтягнути гармошку"
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#0A44CA]/15 bg-white/65 text-[#0A44CA] transition hover:bg-white"
-                            >
-                                <Sparkles className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                aria-label="Закрити пошук"
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#0A44CA]/15 bg-white/65 text-[#0A44CA] transition hover:bg-white"
-                            >
-                                <X className="h-4 w-4" />
-                            </button>
+                        {/* Telemetry Bento Strip (more informative than screenshot) */}
+                        <div className="mt-3 grid grid-cols-3 gap-2">
+                            <div className="rounded-xl border border-[#0A44CA]/12 bg-white/90 px-2.5 py-1.5">
+                                <div className="text-[10px] font-medium uppercase tracking-wider text-[#0A44CA]/55">
+                                    Усього в базі
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1 text-[12.5px] font-bold text-[#0A44CA]">
+                                    <FileText className="h-3.5 w-3.5 text-[#2563EB]" />
+                                    {posts.length}
+                                </div>
+                            </div>
+                            <div className="rounded-xl border border-[#0A44CA]/12 bg-white/90 px-2.5 py-1.5">
+                                <div className="text-[10px] font-medium uppercase tracking-wider text-[#0A44CA]/55">
+                                    Активні
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1 text-[12.5px] font-bold text-[#0A44CA]">
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                    {publishedCount}
+                                </div>
+                            </div>
+                            <div className="rounded-xl border border-[#0A44CA]/12 bg-white/90 px-2.5 py-1.5">
+                                <div className="text-[10px] font-medium uppercase tracking-wider text-[#0A44CA]/55">
+                                    Позиція HUD
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1 text-[12.5px] font-bold text-[#0A44CA]">
+                                    <Sparkles className="h-3.5 w-3.5 text-[#0A44CA]" />
+                                    {filteredPosts.length ? `#${Math.min(activeIndex + 1, filteredPosts.length)}` : "—"}
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    {/* Filter input */}
-                    <div className="relative z-10 border-b border-[#0A44CA]/10 bg-white/25 px-4 py-2.5 backdrop-blur-sm">
+                    {/* Search Filter Bar */}
+                    <div className="border-b border-[#0A44CA]/10 bg-white/80 px-4 py-2.5">
                         <div className="relative flex items-center">
-                            <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#0A44CA]/55" />
+                            <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#0A44CA]/50" />
                             <input
                                 type="text"
                                 value={query}
                                 onChange={(e) => onQueryChange?.(e.target.value)}
                                 placeholder="Фільтр статей або скажіть голос…"
-                                className="w-full rounded-2xl border border-[#0A44CA]/15 bg-white/75 py-2 pl-8 pr-8 text-[12.5px] font-medium text-[#0A44CA] placeholder-[#0A44CA]/45 outline-none transition focus:border-[#0A44CA]/40 focus:bg-white/95"
+                                className="w-full rounded-xl border border-[#0A44CA]/15 bg-[#F8FAFF] py-2 pl-8 pr-8 text-[12.5px] font-medium text-[#0A44CA] placeholder-[#0A44CA]/45 outline-none transition focus:border-[#0A44CA]/45 focus:bg-white"
                             />
                             {query ? (
                                 <button
                                     type="button"
                                     onClick={() => onQueryChange?.("")}
-                                    className="absolute right-2.5 text-[11px] font-semibold text-[#0A44CA]/65 hover:text-[#0A44CA]"
+                                    className="absolute right-2.5 text-[12px] font-bold text-[#0A44CA]/60 hover:text-[#0A44CA]"
                                 >
                                     ×
                                 </button>
                             ) : null}
                         </div>
-                        <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-[#0A44CA]/65">
-                            <span>«стаття 2», «скроль вниз/вверх», «на 2 вниз»</span>
-                            <span className="font-medium text-[#0A44CA]/80">
-                                {stretchAxis === "wide"
-                                    ? "↔ Ширше"
-                                    : stretchAxis === "tall"
-                                      ? "↕ Вище"
-                                      : "✦ Гармонія"}
-                            </span>
+                        <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-[#0A44CA]/60">
+                            <span>«скроль вниз / вверх», «на 2 вниз»</span>
+                            <span>Голосова активація готова</span>
                         </div>
                     </div>
 
-                    {/* Accordion Posts List */}
+                    {/* Staggered J.A.R.V.I.S. Tile Matrix */}
                     <div
                         ref={listRef}
-                        className="relative z-10 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3"
+                        className={
+                            "flex-1 overflow-y-auto px-3.5 py-3 " +
+                            (density === "grid"
+                                ? "grid grid-cols-2 gap-2.5 auto-rows-min"
+                                : "space-y-2.5")
+                        }
                     >
                         {loading ? (
-                            <div className="space-y-2.5 py-2">
+                            <div className="col-span-2 space-y-2.5 py-2">
                                 {[1, 2, 3, 4].map((n) => (
-                                    <motion.div
+                                    <div
                                         key={n}
-                                        animate={{ opacity: [0.45, 0.85, 0.45], scaleX: [0.98, 1.01, 0.98] }}
-                                        transition={{ duration: 1.5, repeat: Infinity, delay: n * 0.12 }}
-                                        className="h-16 rounded-2xl border border-[#0A44CA]/15 bg-white/50"
+                                        className="h-20 animate-pulse rounded-2xl border border-[#0A44CA]/12 bg-white/80"
                                     />
                                 ))}
                             </div>
                         ) : filteredPosts.length === 0 ? (
-                            <div className="rounded-2xl border border-[#0A44CA]/15 bg-white/55 px-4 py-8 text-center">
+                            <div className="col-span-2 rounded-2xl border border-[#0A44CA]/15 bg-white px-4 py-8 text-center">
                                 <p className="text-[13px] font-semibold text-[#0A44CA]">
                                     Статей не знайдено
                                 </p>
-                                <p className="mt-1 text-[11.5px] text-[#0A44CA]/65">
-                                    Спробуйте змінити запит або скажіть іншу назву голосом.
+                                <p className="mt-1 text-[11.5px] text-[#0A44CA]/60">
+                                    Спробуйте інший запит або скажіть номер/назву статті.
                                 </p>
                             </div>
                         ) : (
                             filteredPosts.map((post, idx) => {
                                 const postId = post.id || post._id || idx;
                                 const isSelected = idx === activeIndex;
-                                const isExpanded = expandedId === postId || isSelected;
                                 const titleText = getTitleText(post);
                                 const excerptText = getExcerptText(post);
+                                const readMins = getReadingMinutes(post);
+                                const dateLabel = getPostDateLabel(post);
+                                const categoryLabel =
+                                    typeof post.category === "string"
+                                        ? post.category
+                                        : post.category?.ua || post.category?.ru || "Стаття";
+                                const isPublished = Boolean(post?.published ?? post?.isPublished ?? true);
 
                                 return (
                                     <motion.div
                                         key={postId}
                                         data-post-idx={idx}
-                                        layout
-                                        initial={{ opacity: 0, y: 10, scaleY: 0.88 }}
+                                        initial={{
+                                            opacity: 0,
+                                            x: -24,
+                                            y: 14,
+                                            scale: 0.94,
+                                        }}
                                         animate={{
                                             opacity: 1,
+                                            x: 0,
                                             y: 0,
-                                            scaleY: isSelected ? [1, 1.035, 1] : [1, 1.01, 1],
-                                            scaleX: isSelected ? [1, 1.02, 1] : 1,
+                                            scale: 1,
                                         }}
                                         transition={{
-                                            layout: { type: "spring", stiffness: 260, damping: 24 },
-                                            scaleY: {
-                                                duration: isSelected ? 2.4 : 3.6 + (idx % 3) * 0.5,
-                                                repeat: Infinity,
-                                                ease: "easeInOut",
-                                                delay: idx * 0.14,
-                                            },
-                                            scaleX: {
-                                                duration: 2.8,
-                                                repeat: Infinity,
-                                                ease: "easeInOut",
-                                            },
+                                            duration: 0.36,
+                                            delay: Math.min(idx * 0.045, 0.45),
+                                            ease: [0.22, 1, 0.36, 1],
                                         }}
-                                        onMouseEnter={() => {
-                                            setActiveIndex(idx);
-                                            setExpandedId(postId);
-                                        }}
+                                        onMouseEnter={() => setActiveIndex(idx)}
                                         className={
-                                            "group overflow-hidden rounded-2xl border transition-colors " +
+                                            "group relative flex flex-col justify-between rounded-2xl border transition-all duration-200 " +
                                             (isSelected
-                                                ? "border-[#0A44CA]/45 bg-white/75 shadow-[0_10px_28px_rgba(10,68,202,0.14)] backdrop-blur-md"
-                                                : "border-[#0A44CA]/15 bg-white/45 hover:bg-white/65 backdrop-blur-sm")
+                                                ? "border-[#0A44CA]/50 bg-white shadow-[0_12px_28px_rgba(10,68,202,0.14)]"
+                                                : "border-[#0A44CA]/14 bg-white/92 hover:border-[#0A44CA]/35 hover:bg-white hover:shadow-[0_8px_20px_rgba(10,68,202,0.08)]")
                                         }
                                     >
                                         <button
                                             type="button"
                                             onClick={() => {
                                                 setActiveIndex(idx);
-                                                setExpandedId(postId);
                                                 onSelectPost?.(post);
                                             }}
-                                            className="flex w-full items-start justify-between gap-2.5 px-3.5 py-3 text-left"
+                                            className="flex w-full flex-1 flex-col justify-between p-3 text-left"
                                         >
-                                            <div className="flex min-w-0 items-start gap-2.5">
-                                                <motion.span
-                                                    animate={
-                                                        isSelected
-                                                            ? { scale: [1, 1.12, 1] }
-                                                            : { scale: 1 }
-                                                    }
-                                                    transition={{
-                                                        duration: 2,
-                                                        repeat: Infinity,
-                                                        ease: "easeInOut",
-                                                    }}
-                                                    className={
-                                                        "mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold " +
-                                                        (isSelected
-                                                            ? "bg-[#0A44CA] text-white shadow-sm"
-                                                            : "bg-[#0A44CA]/12 text-[#0A44CA]")
-                                                    }
-                                                >
-                                                    {idx + 1}
-                                                </motion.span>
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#0A44CA]">
-                                                        {titleText}
+                                            <div>
+                                                {/* Tile header row: index badge + category + status */}
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <div className="flex items-center gap-2 min-w-0">
+                                                        <span
+                                                            className={
+                                                                "inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold transition-colors " +
+                                                                (isSelected
+                                                                    ? "bg-[#0A44CA] text-white"
+                                                                    : "bg-[#0A44CA]/10 text-[#0A44CA] group-hover:bg-[#0A44CA] group-hover:text-white")
+                                                            }
+                                                        >
+                                                            {idx + 1}
+                                                        </span>
+                                                        <span className="truncate rounded-md bg-[#0A44CA]/7 px-2 py-0.5 text-[10.5px] font-semibold text-[#0A44CA]/80">
+                                                            {categoryLabel}
+                                                        </span>
                                                     </div>
-                                                    {excerptText ? (
-                                                        <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-[#0A44CA]/70">
-                                                            {excerptText}
-                                                        </p>
-                                                    ) : null}
+
+                                                    <span
+                                                        className={
+                                                            "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold " +
+                                                            (isPublished
+                                                                ? "bg-emerald-50 text-emerald-700"
+                                                                : "bg-amber-50 text-amber-700")
+                                                        }
+                                                    >
+                                                        {isPublished ? "Опубл." : "Чернетка"}
+                                                    </span>
                                                 </div>
+
+                                                {/* Title */}
+                                                <div className="mt-2 line-clamp-2 text-[13px] font-bold leading-snug text-[#0A44CA]">
+                                                    {titleText}
+                                                </div>
+
+                                                {/* Excerpt */}
+                                                {excerptText ? (
+                                                    <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-[#0A44CA]/68">
+                                                        {excerptText}
+                                                    </p>
+                                                ) : null}
                                             </div>
 
-                                            <ChevronDown
-                                                className={
-                                                    "mt-1 h-4 w-4 shrink-0 text-[#0A44CA]/65 transition-transform duration-300 " +
-                                                    (isExpanded ? "rotate-180 text-[#0A44CA]" : "")
-                                                }
-                                            />
-                                        </button>
+                                            {/* Tile footer telemetry: slug + reading time + date + voice cue */}
+                                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-[#0A44CA]/8 pt-2 text-[10.5px] text-[#0A44CA]/60">
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <span className="truncate font-mono text-[10px] text-[#0A44CA]/65">
+                                                        /{post.slug || "post"}
+                                                    </span>
+                                                    <span className="inline-flex shrink-0 items-center gap-0.5">
+                                                        <Clock className="h-3 w-3" />
+                                                        {readMins} хв
+                                                    </span>
+                                                    <span className="shrink-0">{dateLabel}</span>
+                                                </div>
 
-                                        {/* Accordion expandable action tray */}
-                                        <AnimatePresence initial={false}>
-                                            {isExpanded ? (
-                                                <motion.div
-                                                    key="accordion-tray"
-                                                    initial={{ height: 0, opacity: 0 }}
-                                                    animate={{ height: "auto", opacity: 1 }}
-                                                    exit={{ height: 0, opacity: 0 }}
-                                                    transition={{
-                                                        height: { type: "spring", stiffness: 280, damping: 26 },
-                                                        opacity: { duration: 0.2 },
-                                                    }}
-                                                    className="overflow-hidden border-t border-[#0A44CA]/10 bg-white/40"
-                                                >
-                                                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-                                                        <span className="max-w-[190px] truncate font-mono text-[10.5px] text-[#0A44CA]/65">
-                                                            /{post.slug || "article"}
-                                                        </span>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => onSelectPost?.(post)}
-                                                            className="rounded-xl bg-[#0A44CA] px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-[#0A44CA]/90"
-                                                        >
-                                                            Скажіть «{idx + 1}» або натисніть
-                                                        </button>
-                                                    </div>
-                                                </motion.div>
-                                            ) : null}
-                                        </AnimatePresence>
+                                                <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0A44CA]/8 px-2 py-0.5 text-[10px] font-semibold text-[#0A44CA]">
+                                                    «{idx + 1}»
+                                                    <ExternalLink className="h-2.5 w-2.5" />
+                                                </span>
+                                            </div>
+                                        </button>
                                     </motion.div>
                                 );
                             })
                         )}
                     </div>
 
-                    {/* Footer controls */}
-                    <div className="relative z-10 flex items-center justify-between border-t border-[#0A44CA]/12 bg-white/35 px-3.5 py-2.5 backdrop-blur-md">
+                    {/* Bottom Navigation Bar */}
+                    <div className="flex items-center justify-between border-t border-[#0A44CA]/12 bg-[#F2F6FF] px-3.5 py-2.5">
                         <div className="flex items-center gap-1.5">
-                            <motion.button
+                            <button
                                 type="button"
-                                whileTap={{ scale: 0.94, scaleY: 0.88 }}
                                 onClick={() => scrollBySteps("up", 1)}
-                                className="inline-flex items-center gap-1 rounded-xl border border-[#0A44CA]/15 bg-white/75 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#0A44CA] transition hover:bg-white"
+                                className="inline-flex items-center gap-1 rounded-xl border border-[#0A44CA]/15 bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[#0A44CA] transition hover:border-[#0A44CA]/35 hover:bg-[#0A44CA]/5"
                             >
                                 <ArrowUp className="h-3.5 w-3.5" />
                                 Вверх
-                            </motion.button>
-                            <motion.button
+                            </button>
+                            <button
                                 type="button"
-                                whileTap={{ scale: 0.94, scaleY: 1.08 }}
                                 onClick={() => scrollBySteps("down", 1)}
-                                className="inline-flex items-center gap-1 rounded-xl border border-[#0A44CA]/15 bg-white/75 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#0A44CA] transition hover:bg-white"
+                                className="inline-flex items-center gap-1 rounded-xl border border-[#0A44CA]/15 bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[#0A44CA] transition hover:border-[#0A44CA]/35 hover:bg-[#0A44CA]/5"
                             >
                                 <ArrowDown className="h-3.5 w-3.5" />
                                 Вниз
-                            </motion.button>
+                            </button>
                         </div>
 
                         <span className="text-[11px] font-semibold text-[#0A44CA]/75">
