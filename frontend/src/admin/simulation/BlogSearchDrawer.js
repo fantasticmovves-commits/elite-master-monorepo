@@ -54,12 +54,14 @@ const BlogSearchDrawer = forwardRef(function BlogSearchDrawer(
 
     useEffect(() => {
         setActiveIndex(0);
-        if (filteredPosts.length > 0) {
-            const firstId = filteredPosts[0].id || filteredPosts[0]._id || 0;
+        const firstPost = filteredPosts[0];
+        if (firstPost) {
+            const firstId = firstPost.id || firstPost._id || 0;
             setExpandedId(firstId);
         } else {
             setExpandedId(null);
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [query, open, filteredPosts.length]);
 
     const triggerAccordionFlex = (axis = "balanced", nextIdx = null) => {
