@@ -7,6 +7,8 @@ import WritingDesk from "./WritingDesk";
 import { useVoiceLevel } from "./useVoiceLevel";
 import { useCommandSpeech } from "./useCommandSpeech";
 import { ROOT_HINTS, SECTIONS, matchCommand, matchWriteCommand } from "./commandTree";
+import api, { apiErrorText } from "@/api";
+import { toast } from "sonner";
 
 /**
  * Full-screen cinematic voice simulation.
@@ -74,7 +76,15 @@ export default function SimulationMode() {
             setStatus("Диктуйте текст статті");
             return;
         }
-        // Placeholder actions — visual feedback only in simulation
+        if (cmd.id === "save_post") {
+            savePost(false);
+            return;
+        }
+        if (cmd.id === "publish_post") {
+            savePost(true);
+            return;
+        }
+        // Placeholder
         setStatus(`Симуляція: «${cmd.label}» (демо)`);
     }, [section]);
 
@@ -100,10 +110,12 @@ export default function SimulationMode() {
                 setStatus("Очищено");
                 return;
             }
-            if (cmd.id === "done") {
-                setStatus(`Збережено в симуляції (${draft.length} символів)`);
-                setMode("navigate");
-                setSection("create_post");
+            if (cmd.id === "done" || cmd.id === "save_post") {
+                savePost(false);
+                return;
+            }
+            if (cmd.id === "publish_post") {
+                savePost(true);
                 return;
             }
             if (cmd.id === "back") {
@@ -120,6 +132,32 @@ export default function SimulationMode() {
             return d + (needsSpace ? " " : "") + t;
         });
     }, [draft.length]);
+
+
+    const savePost = useCallback(async (published = false) => {
+        const title = draft.split("\n")[0]?.trim() || "Стаття з симуляції";
+        const slug = title
+            .toLowerCase()
+            .replace(/[^a-z0-9а-яіїєґ\s-]/gi, "")
+            .replace(/\s+/g, "-")
+            .slice(0, 60) || "post-" + Date.now();
+        try {
+            await api.post("/admin/posts", {
+                slug,
+                title: { ua: title, ru: title },
+                body: { ua: draft, ru: draft },
+                published,
+            });
+            toast.success(published ? "Статтю опубліковано" : "Статтю збережено");
+            setStatus(published ? "Опубліковано" : "Збережено");
+            setDraft("");
+            setMode("navigate");
+            setSection("blog");
+        } catch (e) {
+            toast.error(apiErrorText(e));
+            setStatus("Помилка збереження");
+        }
+    }, [draft]);
 
     const onFinal = useCallback(
         (text) => {
