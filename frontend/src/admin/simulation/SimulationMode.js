@@ -211,7 +211,7 @@ export default function SimulationMode() {
             />
 
             {/* Top bar */}
-            <div className="absolute left-0 right-0 top-0 z-30 flex items-center justify-between px-5 py-4">
+            <div className="absolute left-0 right-0 top-14 z-30 flex items-center justify-between px-5 py-3">
                 <div className="flex items-center gap-3">
                     <span className="rounded-full bg-[#0A44CA]/10 px-3 py-1 text-[12px] font-semibold uppercase tracking-wider text-[#0A44CA]">
                         Симуляція

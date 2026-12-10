@@ -18,11 +18,11 @@ export default function HintClouds({ hints = [], title = "" }) {
             // Keep away from center orb (~middle of screen)
             const side = i % 2 === 0 ? -1 : 1;
             const left = 8 + r1 * 28 + (side > 0 ? 52 : 0);
-            const top = 12 + r2 * 68;
+            const top = 22 + r2 * 56;
             return {
                 ...h,
                 left: `${Math.min(Math.max(left, 4), 78)}%`,
-                top: `${Math.min(Math.max(top, 8), 82)}%`,
+                top: `${Math.min(Math.max(top, 22), 76)}%`,
                 duration: 7 + r3 * 6,
                 delay: r1 * 0.4,
                 rotate: (r2 - 0.5) * 8,
@@ -36,7 +36,7 @@ export default function HintClouds({ hints = [], title = "" }) {
                 <motion.p
                     initial={{ opacity: 0, y: -12 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="absolute left-1/2 top-8 z-10 -translate-x-1/2 font-serif text-2xl font-medium tracking-tight text-[#0A44CA]/title}"
+                    className="absolute left-1/2 top-24 z-10 -translate-x-1/2 font-serif text-2xl font-medium tracking-tight text-[#0A44CA]/80"
                 >
                     {title}
                 </motion.p>
