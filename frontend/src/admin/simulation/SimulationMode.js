@@ -1,0 +1,258 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Mic, MicOff, X } from "lucide-react";
+import VoiceOrb from "./VoiceOrb";
+import HintClouds from "./HintClouds";
+import WritingDesk from "./WritingDesk";
+import { useVoiceLevel } from "./useVoiceLevel";
+import { useCommandSpeech } from "./useCommandSpeech";
+import { ROOT_HINTS, SECTIONS, matchCommand, matchWriteCommand } from "./commandTree";
+
+/**
+ * Full-screen cinematic voice simulation.
+ * Mounted at /admin/simulation — covers the entire admin UI.
+ */
+export default function SimulationMode() {
+    const [entered, setEntered] = useState(false);
+    const [section, setSection] = useState(null); // null = root
+    const [mode, setMode] = useState("navigate"); // navigate | write
+    const [draft, setDraft] = useState("");
+    const [status, setStatus] = useState("Скажіть команду…");
+    const [micOn, setMicOn] = useState(true);
+    const lastCmdAt = useRef(0);
+
+    // Enter animation: menus "leave", white stage appears
+    useEffect(() => {
+        const t = requestAnimationFrame(() => setEntered(true));
+        document.body.style.overflow = "hidden";
+        return () => {
+            cancelAnimationFrame(t);
+            document.body.style.overflow = "";
+        };
+    }, []);
+
+    const level = useVoiceLevel(micOn && entered);
+    const hints = useMemo(() => {
+        if (mode === "write") return [];
+        if (!section) return ROOT_HINTS.filter((h) => h.id !== "exit");
+        return SECTIONS[section]?.hints || ROOT_HINTS;
+    }, [section, mode]);
+
+    const title = section ? SECTIONS[section]?.title || "" : "Симуляція";
+
+    const applyNavigate = useCallback((cmd) => {
+        if (!cmd) return;
+        const now = Date.now();
+        if (now - lastCmdAt.current < 900) return; // debounce
+        lastCmdAt.current = now;
+
+        if (cmd.id === "exit") {
+            window.location.href = "/admin";
+            return;
+        }
+        if (cmd.id === "back") {
+            if (section === "create_post") {
+                setSection("blog");
+                setStatus("Блог — оберіть дію");
+                return;
+            }
+            setSection(null);
+            setStatus("Скажіть команду…");
+            return;
+        }
+        if (cmd.id === "blog" || cmd.id === "pages" || cmd.id === "media" || cmd.id === "leads" || cmd.id === "settings") {
+            setSection(cmd.id);
+            setStatus(`${SECTIONS[cmd.id].title} — оберіть дію`);
+            return;
+        }
+        if (cmd.id === "create_post") {
+            setSection("create_post");
+            setStatus("Нова стаття — скажіть «диктувати»");
+            return;
+        }
+        if (cmd.id === "write_body") {
+            setMode("write");
+            setStatus("Диктуйте текст статті");
+            return;
+        }
+        // Placeholder actions — visual feedback only in simulation
+        setStatus(`Симуляція: «${cmd.label}» (демо)`);
+    }, [section]);
+
+    const applyWrite = useCallback((transcript) => {
+        const cmd = matchWriteCommand(transcript);
+        if (cmd) {
+            const now = Date.now();
+            if (now - lastCmdAt.current < 700) return;
+            lastCmdAt.current = now;
+
+            if (cmd.id === "delete_word") {
+                setDraft((d) => d.trim().split(/\s+/).slice(0, -1).join(" ") + (d.endsWith(" ") ? "" : ""));
+                setStatus("Стерто останнє слово");
+                return;
+            }
+            if (cmd.id === "delete_sentence") {
+                setDraft((d) => d.replace(/[^.!?]*[.!?]?$/, "").trim());
+                setStatus("Стерто останнє речення");
+                return;
+            }
+            if (cmd.id === "clear_all") {
+                setDraft("");
+                setStatus("Очищено");
+                return;
+            }
+            if (cmd.id === "done") {
+                setStatus(`Збережено в симуляції (${draft.length} символів)`);
+                setMode("navigate");
+                setSection("create_post");
+                return;
+            }
+            if (cmd.id === "back") {
+                setMode("navigate");
+                setStatus("Нова стаття");
+                return;
+            }
+        }
+        // Append dictated text (skip if it was only a command phrase)
+        const t = transcript.trim();
+        if (!t) return;
+        setDraft((d) => {
+            const needsSpace = d && !d.endsWith(" ") && !d.endsWith("\n");
+            return d + (needsSpace ? " " : "") + t;
+        });
+    }, [draft.length]);
+
+    const onFinal = useCallback(
+        (text) => {
+            if (mode === "write") {
+                applyWrite(text);
+                return;
+            }
+            const pool = !section ? ROOT_HINTS : SECTIONS[section]?.hints || ROOT_HINTS;
+            const cmd = matchCommand(text, pool);
+            if (cmd) applyNavigate(cmd);
+            else setStatus(`Чую: «${text}»`);
+        },
+        [mode, section, applyNavigate, applyWrite]
+    );
+
+    const { supported, listening, interim, error } = useCommandSpeech({
+        lang: "uk-UA",
+        enabled: micOn && entered,
+        onFinal,
+    });
+
+    const exit = () => {
+        window.location.href = "/admin";
+    };
+
+    return (
+        <div className="fixed inset-0 z-[200] overflow-hidden bg-white">
+            {/* Stage entrance — white wash */}
+            <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.7 }}
+                className="absolute inset-0 bg-[#FAFBFF]"
+            />
+
+            {/* Decorative grid (matrix feel, subtle) */}
+            <div
+                className="pointer-events-none absolute inset-0 opacity-[0.04]"
+                style={{
+                    backgroundImage:
+                        "linear-gradient(#0A44CA 1px, transparent 1px), linear-gradient(90deg, #0A44CA 1px, transparent 1px)",
+                    backgroundSize: "48px 48px",
+                }}
+            />
+
+            {/* Top bar */}
+            <div className="absolute left-0 right-0 top-0 z-30 flex items-center justify-between px-5 py-4">
+                <div className="flex items-center gap-3">
+                    <span className="rounded-full bg-[#0A44CA]/10 px-3 py-1 text-[12px] font-semibold uppercase tracking-wider text-[#0A44CA]">
+                        Симуляція
+                    </span>
+                    {!supported ? (
+                        <span className="text-[13px] text-red-500">Голос не підтримується в цьому браузері (потрібен Chrome)</span>
+                    ) : null}
+                </div>
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setMicOn((v) => !v)}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#0A44CA]/15 bg-white text-[#0A44CA] shadow-sm"
+                        aria-label={micOn ? "Вимкнути мікрофон" : "Увімкнути мікрофон"}
+                    >
+                        {micOn ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={exit}
+                        className="inline-flex h-11 items-center gap-2 rounded-full border border-[#0A44CA]/15 bg-white px-4 text-[13px] font-semibold text-[#0A44CA] shadow-sm"
+                    >
+                        <X className="h-4 w-4" />
+                        Вийти
+                    </button>
+                </div>
+            </div>
+
+            {/* Floating hints */}
+            <AnimatePresence>
+                {mode === "navigate" ? <HintClouds key={section || "root"} hints={hints} title={title} /> : null}
+            </AnimatePresence>
+
+            {/* Center orb */}
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center">
+                <VoiceOrb
+                    level={level}
+                    listening={listening && micOn}
+                    label={interim ? `…${interim}` : status}
+                />
+                {error ? <p className="mt-3 text-[13px] text-red-500">{error}</p> : null}
+                <p className="mt-6 max-w-md px-6 text-center text-[13px] leading-relaxed text-[#0A44CA]/55">
+                    {mode === "write"
+                        ? "Говоріть текст статті. Команди керування — внизу вікна."
+                        : "Скажіть, наприклад: «відкрий блог» → «створити статтю» → «диктувати»"}
+                </p>
+            </div>
+
+            {/* Writing desk */}
+            <AnimatePresence>
+                {mode === "write" ? (
+                    <WritingDesk
+                        key="desk"
+                        text={draft}
+                        busy={level > 0.08 || Boolean(interim)}
+                        onClose={() => {
+                            setMode("navigate");
+                            setStatus("Нова стаття");
+                        }}
+                    />
+                ) : null}
+            </AnimatePresence>
+
+            {/* Clickable fallback chips (if voice fails) */}
+            {mode === "navigate" ? (
+                <div className="absolute bottom-5 left-0 right-0 z-30 flex flex-wrap justify-center gap-2 px-4">
+                    {hints.slice(0, 6).map((h) => (
+                        <button
+                            key={h.id}
+                            type="button"
+                            onClick={() => applyNavigate(h)}
+                            className="rounded-full border border-[#0A44CA]/15 bg-white/90 px-3 py-1.5 text-[12px] font-medium text-[#0A44CA] shadow-sm backdrop-blur hover:bg-[#0A44CA]/5"
+                        >
+                            {h.label}
+                        </button>
+                    ))}
+                    <button
+                        type="button"
+                        onClick={exit}
+                        className="rounded-full border border-red-200 bg-white/90 px-3 py-1.5 text-[12px] font-medium text-red-500 shadow-sm"
+                    >
+                        Вийти
+                    </button>
+                </div>
+            ) : null}
+        </div>
+    );
+}
