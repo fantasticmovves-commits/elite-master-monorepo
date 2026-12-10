@@ -1,14 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Mic, MicOff, X } from "lucide-react";
+import { Mic, MicOff, Save, X } from "lucide-react";
 import VoiceOrb from "./VoiceOrb";
 import HintClouds from "./HintClouds";
 import WritingDesk from "./WritingDesk";
+import BlogSearchDrawer from "./BlogSearchDrawer";
 import { useVoiceLevel } from "./useVoiceLevel";
 import { useCommandSpeech } from "./useCommandSpeech";
-import { ROOT_HINTS, SECTIONS, buildSeoSlug, matchCommand, matchWriteCommand } from "./commandTree";
+import {
+    ROOT_HINTS,
+    SECTIONS,
+    buildSeoSlug,
+    matchArticleFromVoice,
+    matchCommand,
+    matchWriteCommand,
+    parseSearchScrollCommand,
+} from "./commandTree";
 import api, { apiErrorText } from "@/api";
 import { toast } from "sonner";
+
+function normalizePostTitle(post) {
+    if (!post) return "";
+    if (typeof post.title === "string") return post.title;
+    return post.title?.ua || post.title?.ru || "";
+}
+
+function normalizePostBody(post) {
+    if (!post) return "";
+    if (typeof post.body === "string") return post.body;
+    return post.body?.ua || post.body?.ru || "";
+}
 
 /**
  * Full-screen cinematic voice simulation.
@@ -19,11 +40,20 @@ export default function SimulationMode() {
     const [section, setSection] = useState(null); // null = root
     const [mode, setMode] = useState("navigate"); // navigate | write
     const [writeStep, setWriteStep] = useState("slug"); // slug | title | body
+    const [editingPostId, setEditingPostId] = useState(null);
     const [slugRaw, setSlugRaw] = useState("");
     const [postTitle, setPostTitle] = useState("");
     const [draft, setDraft] = useState("");
     const [status, setStatus] = useState("Натисніть мікрофон і говоріть");
     const [lang, setLang] = useState("uk-UA");
+
+    // Blog search drawer state
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [blogPosts, setBlogPosts] = useState([]);
+    const [loadingPosts, setLoadingPosts] = useState(false);
+
+    const searchDrawerRef = useRef(null);
     const lastCmdAt = useRef(0);
 
     const generatedSlug = useMemo(() => buildSeoSlug(slugRaw), [slugRaw]);
@@ -38,6 +68,53 @@ export default function SimulationMode() {
         };
     }, []);
 
+    const fetchBlogPosts = useCallback(async () => {
+        setLoadingPosts(true);
+        try {
+            const res = await api.get("/admin/posts");
+            const items = Array.isArray(res.data)
+                ? res.data
+                : Array.isArray(res.data?.items)
+                  ? res.data.items
+                  : Array.isArray(res.data?.posts)
+                    ? res.data.posts
+                    : [];
+            setBlogPosts(items);
+            return items;
+        } catch (e) {
+            toast.error(apiErrorText(e));
+            return [];
+        } finally {
+            setLoadingPosts(false);
+        }
+    }, []);
+
+    const openBlogSearch = useCallback(async () => {
+        setSection("blog");
+        setSearchOpen(true);
+        setStatus("Пошук по блогу — скажіть назву або номер статті");
+        await fetchBlogPosts();
+    }, [fetchBlogPosts]);
+
+    const openPostForEditing = useCallback((post) => {
+        if (!post) return;
+        const id = post.id || post._id || null;
+        const titleText = normalizePostTitle(post);
+        const bodyText = normalizePostBody(post);
+        const slugText = post.slug || buildSeoSlug(titleText);
+
+        setEditingPostId(id);
+        setSlugRaw(slugText);
+        setPostTitle(titleText);
+        setDraft(bodyText);
+        setWriteStep("body");
+        setMode("write");
+        setSearchOpen(false);
+        setSection("create_post");
+        setStatus(`Редагування: «${titleText || slugText}»`);
+        toast.success(`Відкрито статтю для правки: ${titleText || slugText}`);
+    }, []);
+
     const hints = useMemo(() => {
         if (mode === "write") return [];
         if (!section) return ROOT_HINTS.filter((h) => h.id !== "exit");
@@ -47,30 +124,52 @@ export default function SimulationMode() {
     const title = section ? SECTIONS[section]?.title || "" : "Симуляція";
 
     const savePost = useCallback(async (published = false) => {
-        const finalTitle = postTitle.trim() || draft.split("\n")[0]?.trim() || "Стаття з симуляції";
+        const finalTitle = postTitle.trim() || draft.split("
+")[0]?.trim() || "Стаття з симуляції";
         const finalSlug = generatedSlug || buildSeoSlug(finalTitle) || "post-" + Date.now();
+        const payload = {
+            slug: finalSlug,
+            title: { ua: finalTitle, ru: finalTitle },
+            body: { ua: draft, ru: draft },
+            published,
+        };
+
         try {
-            await api.post("/admin/posts", {
-                slug: finalSlug,
-                title: { ua: finalTitle, ru: finalTitle },
-                body: { ua: draft, ru: draft },
-                published,
-            });
-            toast.success(published ? "Статтю опубліковано" : "Статтю збережено");
+            if (editingPostId) {
+                await api.put(`/admin/posts/${editingPostId}`, payload);
+            } else {
+                await api.post("/admin/posts", payload);
+            }
+            toast.success(
+                editingPostId
+                    ? published
+                        ? "Зміни збережено та опубліковано"
+                        : "Зміни до статті збережено"
+                    : published
+                      ? "Статтю опубліковано"
+                      : "Статтю збережено"
+            );
             setStatus(published ? "Опубліковано" : "Збережено");
+            setEditingPostId(null);
             setSlugRaw("");
             setPostTitle("");
             setDraft("");
             setWriteStep("slug");
             setMode("navigate");
             setSection("blog");
+            fetchBlogPosts();
         } catch (e) {
             toast.error(apiErrorText(e));
             setStatus("Помилка збереження");
         }
-    }, [postTitle, draft, generatedSlug]);
+    }, [postTitle, draft, generatedSlug, editingPostId, fetchBlogPosts]);
 
     const startArticleFlow = useCallback(() => {
+        setSearchOpen(false);
+        setEditingPostId(null);
+        setSlugRaw("");
+        setPostTitle("");
+        setDraft("");
         setSection("create_post");
         setMode("write");
         setWriteStep("slug");
@@ -87,7 +186,16 @@ export default function SimulationMode() {
             window.location.href = "/admin";
             return;
         }
+        if (cmd.id === "search_blog") {
+            openBlogSearch();
+            return;
+        }
         if (cmd.id === "back") {
+            if (searchOpen) {
+                setSearchOpen(false);
+                setStatus("Блог — оберіть дію");
+                return;
+            }
             if (section === "create_post") {
                 setSection("blog");
                 setStatus("Блог — оберіть дію");
@@ -98,6 +206,7 @@ export default function SimulationMode() {
             return;
         }
         if (cmd.id === "blog" || cmd.id === "pages" || cmd.id === "media" || cmd.id === "leads" || cmd.id === "settings") {
+            setSearchOpen(false);
             setSection(cmd.id);
             setStatus(`${SECTIONS[cmd.id].title} — оберіть дію`);
             return;
@@ -116,7 +225,7 @@ export default function SimulationMode() {
         }
         // Placeholder
         setStatus(`Симуляція: «${cmd.label}» (демо)`);
-    }, [section, savePost, startArticleFlow]);
+    }, [section, searchOpen, savePost, startArticleFlow, openBlogSearch]);
 
     const applyWrite = useCallback((transcript) => {
         const cmd = matchWriteCommand(transcript);
@@ -177,7 +286,9 @@ export default function SimulationMode() {
                 return;
             }
             if (cmd.id === "new_paragraph" && writeStep === "body") {
-                setDraft((d) => d.trimEnd() + "\n\n");
+                setDraft((d) => d.trimEnd() + "
+
+");
                 return;
             }
             if (cmd.id === "done" || cmd.id === "save_post") {
@@ -222,23 +333,50 @@ export default function SimulationMode() {
 
         // Body dictation
         setDraft((d) => {
-            const needsSpace = d && !d.endsWith(" ") && !d.endsWith("\n");
+            const needsSpace = d && !d.endsWith(" ") && !d.endsWith("
+");
             return d + (needsSpace ? " " : "") + t;
         });
     }, [writeStep, savePost]);
 
     const onFinal = useCallback(
         (text) => {
+            if (searchOpen && mode === "navigate") {
+                const scrollCmd = parseSearchScrollCommand(text);
+                if (scrollCmd) {
+                    if (scrollCmd.type === "close") {
+                        setSearchOpen(false);
+                        setStatus("Пошук закрито");
+                        return;
+                    }
+                    if (scrollCmd.direction === "down") {
+                        searchDrawerRef.current?.scrollDown(scrollCmd.steps);
+                        setStatus(scrollCmd.steps ? `Гортаємо вниз на ${scrollCmd.steps}` : "Гортаємо список вниз");
+                    } else {
+                        searchDrawerRef.current?.scrollUp(scrollCmd.steps);
+                        setStatus(scrollCmd.steps ? `Гортаємо вверх на ${scrollCmd.steps}` : "Гортаємо список вверх");
+                    }
+                    return;
+                }
+
+                const matched = matchArticleFromVoice(text, blogPosts);
+                if (matched) {
+                    openPostForEditing(matched.post);
+                    return;
+                }
+            }
+
             if (mode === "write") {
                 applyWrite(text);
                 return;
             }
+
             const pool = !section ? ROOT_HINTS : SECTIONS[section]?.hints || ROOT_HINTS;
             const cmd = matchCommand(text, pool);
             if (cmd) applyNavigate(cmd);
             else setStatus("Чую: «" + text + "» — скажіть точніше з підказки");
         },
-        [mode, section, applyNavigate, applyWrite]
+        [searchOpen, mode, section, blogPosts, openPostForEditing, applyNavigate, applyWrite]
     );
 
     const { supported, listening, interim, lastHeard, error, start, stop } = useCommandSpeech({
@@ -260,11 +398,14 @@ export default function SimulationMode() {
     };
 
     const helperPrompt = useMemo(() => {
-        if (mode !== "write") return "Натисніть на мікрофон і скажіть: «блог» або «заявки»";
+        if (searchOpen && mode === "navigate") {
+            return "Скажіть назву або номер статті (напр. «стаття 2»), або «скроль вниз / вверх», «на 2 вниз».";
+        }
+        if (mode !== "write") return "Натисніть на мікрофон і скажіть: «блог», «пошук» або «заявки»";
         if (writeStep === "slug") return "Крок 1/3: надиктуйте слова для URL (slug), потім скажіть «закрити слаг».";
         if (writeStep === "title") return "Крок 2/3: продиктуйте назву статті, потім скажіть «закінчити заголовок».";
         return "Крок 3/3: диктуйте текст статті. Команди керування — внизу вікна.";
-    }, [mode, writeStep]);
+    }, [mode, writeStep, searchOpen]);
 
     return (
         <div className="fixed inset-0 z-[200] overflow-hidden bg-white">
@@ -325,13 +466,35 @@ export default function SimulationMode() {
                 </div>
             </div>
 
+            {/* Vertical Accordion Blog Search Drawer */}
+            <BlogSearchDrawer
+                ref={searchDrawerRef}
+                open={searchOpen && mode === "navigate"}
+                posts={blogPosts}
+                loading={loadingPosts}
+                query={searchQuery}
+                onQueryChange={setSearchQuery}
+                onSelectPost={(post) => openPostForEditing(post)}
+                onClose={() => {
+                    setSearchOpen(false);
+                    setStatus("Блог — оберіть дію");
+                }}
+            />
+
             {/* Floating hints */}
             <AnimatePresence>
-                {mode === "navigate" ? <HintClouds key={section || "root"} hints={hints} title={title} /> : null}
+                {mode === "navigate" && !searchOpen ? (
+                    <HintClouds key={section || "root"} hints={hints} title={title} />
+                ) : null}
             </AnimatePresence>
 
             {/* Center orb */}
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center">
+            <div
+                className={
+                    "absolute inset-0 z-10 flex flex-col items-center justify-center transition-all duration-300 " +
+                    (searchOpen && mode === "navigate" ? "md:pl-[340px]" : "")
+                }
+            >
                 <VoiceOrb
                     level={level}
                     listening={listening}
@@ -368,11 +531,26 @@ export default function SimulationMode() {
                         }}
                         onClose={() => {
                             setMode("navigate");
+                            setEditingPostId(null);
                             setStatus("Нова стаття");
                         }}
                     />
                 ) : null}
             </AnimatePresence>
+
+            {/* Quick save bar when editing an existing post in simulation */}
+            {mode === "write" && editingPostId ? (
+                <div className="fixed bottom-5 right-6 z-30 flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => savePost(false)}
+                        className="inline-flex items-center gap-2 rounded-full bg-[#0A44CA] px-4 py-2.5 text-[12.5px] font-semibold text-white shadow-lg shadow-[#0A44CA]/25 hover:bg-[#0A44CA]/90"
+                    >
+                        <Save className="h-4 w-4" />
+                        Зберегти правки
+                    </button>
+                </div>
+            ) : null}
 
             {/* Clickable fallback chips (if voice fails) */}
             {mode === "navigate" ? (
