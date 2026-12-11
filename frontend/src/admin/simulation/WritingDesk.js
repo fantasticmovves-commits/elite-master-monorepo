@@ -1,15 +1,91 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ChevronDown, ChevronUp, Search, Sparkles, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Columns2, Maximize2, Search, X } from "lucide-react";
+
+const STEPS = [
+    { key: "slug", label: "1. Слаг (URL)" },
+    { key: "title", label: "2. Заголовок" },
+    { key: "body", label: "3. Текст статті" },
+];
+
+/**
+ * Calculates accurate scrollTop inside a textarea so the target character index
+ * is smoothly centered and clearly visible inside the viewport.
+ */
+function scrollTextareaToCharIndex(el, text, charIndex) {
+    if (!el) return;
+    const clampedIdx = Math.max(0, Math.min(charIndex, text.length));
+    const style = window.getComputedStyle(el);
+    const mirror = document.createElement("div");
+
+    const propsToCopy = [
+        "boxSizing",
+        "width",
+        "paddingTop",
+        "paddingRight",
+        "paddingBottom",
+        "paddingLeft",
+        "borderTopWidth",
+        "borderRightWidth",
+        "borderBottomWidth",
+        "borderLeftWidth",
+        "fontStyle",
+        "fontVariant",
+        "fontWeight",
+        "fontStretch",
+        "fontSize",
+        "lineHeight",
+        "fontFamily",
+        "letterSpacing",
+        "wordSpacing",
+        "textIndent",
+        "textTransform",
+    ];
+    propsToCopy.forEach((prop) => {
+        mirror.style[prop] = style[prop];
+    });
+
+    mirror.style.position = "absolute";
+    mirror.style.visibility = "hidden";
+    mirror.style.pointerEvents = "none";
+    mirror.style.top = "-9999px";
+    mirror.style.left = "-9999px";
+    mirror.style.whiteSpace = "pre-wrap";
+    mirror.style.wordWrap = "break-word";
+    mirror.style.overflowWrap = "break-word";
+    mirror.style.height = "auto";
+    mirror.style.minHeight = "0";
+    mirror.style.maxHeight = "none";
+    mirror.style.width = `${el.clientWidth}px`;
+
+    const beforeText = text.slice(0, clampedIdx);
+    const marker = document.createElement("span");
+    marker.textContent = text.slice(clampedIdx, clampedIdx + 1) || "|";
+
+    mirror.textContent = beforeText;
+    mirror.appendChild(marker);
+    document.body.appendChild(mirror);
+
+    const markerOffsetTop = marker.offsetTop;
+    document.body.removeChild(mirror);
+
+    const targetScrollTop = Math.max(0, markerOffsetTop - el.clientHeight * 0.42);
+    el.scrollTo({
+        top: targetScrollTop,
+        behavior: "smooth",
+    });
+}
 
 const WritingDesk = forwardRef(function WritingDesk(
     {
         step = "slug",
-        slug = "",
-        postTitle = "",
+        slug,
+        postTitle,
         metaDescription = "",
-        text = "",
-        busy = false,
+        text,
+        busy,
+        isFullscreen = false,
+        onToggleFullscreen,
         wordSearchQuery = "",
         onWordSearchQueryChange,
         onWordSearchMatch,
@@ -20,406 +96,291 @@ const WritingDesk = forwardRef(function WritingDesk(
 ) {
     const bodyRef = useRef(null);
     const searchInputRef = useRef(null);
-    const [activeLine, setActiveLine] = useState(1);
+    const [activeLine, setActiveLine] = useState(null);
     const [matchIndex, setMatchIndex] = useState(0);
-    const [totalMatches, setTotalMatches] = useState(0);
 
-    const lines = useMemo(() => {
-        const splitLines = String(text || "").split("\n");
-        return splitLines.length > 0 ? splitLines : [""];
-    }, [text]);
+    const lines = useMemo(() => String(text || "").split("\n"), [text]);
 
-    const scrollToLineIndex = (lineIdx) => {
-        const el = bodyRef.current;
-        if (!el) return;
-        const computed = window.getComputedStyle(el);
-        const lineHeight = parseFloat(computed.lineHeight) || 24;
-        const clampedIdx = Math.min(Math.max(0, lineIdx), Math.max(0, lines.length - 1));
-        const scrollTarget = Math.max(0, clampedIdx * lineHeight - el.clientHeight * 0.3);
-        el.scrollTop = scrollTarget;
-    };
-
-    const scrollToBottom = () => {
-        if (step !== "body") {
-            onStepChange?.("body");
-        }
-        requestAnimationFrame(() => {
-            const el = bodyRef.current;
-            if (!el) return;
-            el.scrollTop = el.scrollHeight;
-            el.focus();
-            const len = el.value?.length || 0;
-            el.setSelectionRange(len, len);
-            setActiveLine(lines.length);
-        });
-    };
-
-    const scrollToTop = () => {
-        requestAnimationFrame(() => {
-            const el = bodyRef.current;
-            if (!el) return;
-            el.scrollTop = 0;
-            el.focus();
-            el.setSelectionRange(0, 0);
-            setActiveLine(1);
-        });
-    };
-
-    const jumpToLine = (lineNumber) => {
-        const targetLine = Math.max(1, Number(lineNumber) || 1);
-        if (step !== "body") {
-            onStepChange?.("body");
-        }
-        requestAnimationFrame(() => {
-            const el = bodyRef.current;
-            if (!el) return;
-            scrollToLineIndex(targetLine - 1);
-            el.focus();
-
-            const allLines = (el.value || "").split("\n");
-            let charPos = 0;
-            for (let i = 0; i < Math.min(targetLine - 1, allLines.length); i++) {
-                charPos += allLines[i].length + 1;
-            }
-            el.setSelectionRange(charPos, charPos);
-            setActiveLine(targetLine);
-        });
-    };
-
-    const locateParagraphRange = (fullText, indexOrLast) => {
-        const paragraphs = fullText.split(/\n\s*\n/);
-        if (!paragraphs.length) return null;
-
-        const targetIdx =
-            indexOrLast === "last"
-                ? paragraphs.length - 1
-                : Math.min(Math.max(0, (Number(indexOrLast) || 1) - 1), paragraphs.length - 1);
-
-        let searchFrom = 0;
-        for (let i = 0; i < targetIdx; i++) {
-            const foundIdx = fullText.indexOf(paragraphs[i], searchFrom);
-            searchFrom = foundIdx >= 0 ? foundIdx + paragraphs[i].length : searchFrom;
-        }
-        const actualStart = fullText.indexOf(paragraphs[targetIdx], searchFrom);
-        const safeStart = actualStart >= 0 ? actualStart : 0;
-        const safeEnd = safeStart + paragraphs[targetIdx].length;
-        return { start: safeStart, end: safeEnd, index: targetIdx + 1 };
-    };
-
-    const jumpToParagraph = (indexOrLast, shouldSelect = false) => {
-        if (step !== "body") {
-            onStepChange?.("body");
-        }
-        requestAnimationFrame(() => {
-            const el = bodyRef.current;
-            if (!el) return;
-            const fullText = el.value || "";
-            const range = locateParagraphRange(fullText, indexOrLast);
-            if (!range) return;
-
-            const lineNum = fullText.slice(0, range.start).split("\n").length;
-            scrollToLineIndex(lineNum - 1);
-            el.focus();
-            if (shouldSelect) {
-                el.setSelectionRange(range.start, range.end);
-            } else {
-                el.setSelectionRange(range.start, range.start);
-            }
-            setActiveLine(lineNum);
-        });
-        return true;
-    };
-
-    const getSelectionInfo = () => {
-        const el = bodyRef.current;
-        if (!el) return null;
-        const start = el.selectionStart ?? 0;
-        const end = el.selectionEnd ?? 0;
-        return {
-            start,
-            end,
-            selectedText: end > start ? String(text || "").slice(start, end) : "",
-        };
-    };
-
-    const focusWordSearch = () => {
-        requestAnimationFrame(() => {
-            searchInputRef.current?.focus();
-        });
-    };
-
-    const selectOccurrence = (needle, occurrenceIdx = 0) => {
-        const el = bodyRef.current;
-        const fullText = String(text || "");
-        const cleanNeedle = (needle || "").trim();
-        if (!el || !cleanNeedle) return false;
-
-        const lowerText = fullText.toLowerCase();
-        const lowerNeedle = cleanNeedle.toLowerCase();
+    const matchPositions = useMemo(() => {
+        const term = (wordSearchQuery || "").trim().toLowerCase();
+        if (!term) return [];
+        const lower = String(text || "").toLowerCase();
         const positions = [];
-        let fromPos = 0;
-        while (fromPos < lowerText.length) {
-            const found = lowerText.indexOf(lowerNeedle, fromPos);
-            if (found === -1) break;
-            positions.push(found);
-            fromPos = found + Math.max(1, lowerNeedle.length);
+        let from = 0;
+        while (from < lower.length) {
+            const idx = lower.indexOf(term, from);
+            if (idx === -1) break;
+            positions.push(idx);
+            from = idx + Math.max(1, term.length);
         }
+        return positions;
+    }, [text, wordSearchQuery]);
 
+    useEffect(() => {
+        if (step === "body" && bodyRef.current && !wordSearchQuery) {
+            bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+        }
+    }, [text, step, wordSearchQuery]);
+
+    const jumpToMatchAt = (targetIdx, overrideTerm) => {
+        const term = (overrideTerm !== undefined ? overrideTerm : wordSearchQuery || "").trim();
+        if (!term) return false;
+        const src = String(text || "");
+        const lower = src.toLowerCase();
+        const positions = [];
+        let from = 0;
+        while (from < lower.length) {
+            const idx = lower.indexOf(term.toLowerCase(), from);
+            if (idx === -1) break;
+            positions.push(idx);
+            from = idx + Math.max(1, term.length);
+        }
         if (!positions.length) {
-            setTotalMatches(0);
-            setMatchIndex(0);
-            onWordSearchMatch?.(cleanNeedle, false, null, 0, 0);
+            onWordSearchMatch?.(term, false, null, 0, 0);
             return false;
         }
 
-        const safeIdx = ((occurrenceIdx % positions.length) + positions.length) % positions.length;
-        const pos = positions[safeIdx];
-        const lineNum = fullText.slice(0, pos).split("\n").length;
-
-        setTotalMatches(positions.length);
-        setMatchIndex(safeIdx);
-        scrollToLineIndex(lineNum - 1);
-        el.focus();
-        el.setSelectionRange(pos, pos + cleanNeedle.length);
+        const wrappedIdx = ((targetIdx % positions.length) + positions.length) % positions.length;
+        setMatchIndex(wrappedIdx);
+        const charIdx = positions[wrappedIdx];
+        const lineNum = src.slice(0, charIdx).split("\n").length;
         setActiveLine(lineNum);
-        onWordSearchMatch?.(cleanNeedle, true, lineNum, safeIdx + 1, positions.length);
-        return true;
-    };
-
-    const findAndJumpToPhrase = (phrase) => {
-        const needle = (phrase || "").trim();
-        if (!needle) return false;
-        onWordSearchQueryChange?.(needle);
 
         if (step !== "body") {
             onStepChange?.("body");
         }
-
         requestAnimationFrame(() => {
-            selectOccurrence(needle, 0);
+            const el = bodyRef.current;
+            if (!el) return;
+            el.focus({ preventScroll: true });
+            el.setSelectionRange(charIdx, charIdx + term.length);
+            scrollTextareaToCharIndex(el, src, charIdx);
         });
-        return true;
-    };
-
-    const cycleMatch = (delta = 1) => {
-        if (!wordSearchQuery.trim()) return false;
-        if (step !== "body") {
-            onStepChange?.("body");
-        }
-        requestAnimationFrame(() => {
-            selectOccurrence(wordSearchQuery.trim(), matchIndex + delta);
-        });
+        onWordSearchMatch?.(term, true, lineNum, wrappedIdx + 1, positions.length);
         return true;
     };
 
     useImperativeHandle(ref, () => ({
-        scrollToBottom,
-        scrollToTop,
-        jumpToLine,
-        jumpToParagraph,
-        getSelectionInfo,
-        focusWordSearch,
-        findAndJumpToPhrase,
-        nextMatch: () => cycleMatch(1),
-        prevMatch: () => cycleMatch(-1),
+        focusWordSearch: () => {
+            searchInputRef.current?.focus();
+        },
+        findAndJumpToPhrase: (phrase) => {
+            const clean = (phrase || "").trim();
+            onWordSearchQueryChange?.(clean);
+            setMatchIndex(0);
+            jumpToMatchAt(0, clean);
+        },
+        nextMatch: () => jumpToMatchAt(matchIndex + 1),
+        prevMatch: () => jumpToMatchAt(matchIndex - 1),
     }));
-
-    useEffect(() => {
-        const updateCurrentLineFromCaret = () => {
-            const el = bodyRef.current;
-            if (!el) return;
-            const pos = el.selectionStart || 0;
-            const lineNum = (el.value || "").slice(0, pos).split("\n").length;
-            setActiveLine(lineNum);
-        };
-        const el = bodyRef.current;
-        if (!el) return;
-        el.addEventListener("click", updateCurrentLineFromCaret);
-        el.addEventListener("keyup", updateCurrentLineFromCaret);
-        return () => {
-            el.removeEventListener("click", updateCurrentLineFromCaret);
-            el.removeEventListener("keyup", updateCurrentLineFromCaret);
-        };
-    }, [step]);
 
     return (
         <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.98 }}
-            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full max-w-[560px] rounded-[26px] border border-[#0A44CA]/15 bg-white/95 p-5 shadow-[0_22px_60px_rgba(10,68,202,0.14)] backdrop-blur-xl"
+            layout
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 12 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
+            className={
+                "pointer-events-auto flex flex-col border border-[#0A44CA]/15 bg-white/95 shadow-[0_24px_60px_rgba(10,68,202,0.14)] backdrop-blur-xl transition-all duration-300 " +
+                (isFullscreen
+                    ? "h-[calc(100vh-8.4rem)] w-full max-w-[44rem] rounded-3xl p-5 sm:p-6"
+                    : "w-full max-w-[33rem] rounded-3xl p-5")
+            }
         >
-            <div className="flex items-center justify-between gap-3 border-b border-[#0A44CA]/10 pb-3.5">
-                <div className="flex items-center gap-2.5">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#0A44CA] text-white shadow-sm">
-                        <Sparkles className="h-4 w-4" />
-                    </span>
-                    <div>
-                        <h2 className="text-[14.5px] font-bold text-[#0A44CA]">
-                            Голосовий редактор статті
-                        </h2>
-                        <p className="text-[11px] text-[#0A44CA]/65">
-                            Рядок #{activeLine} з {lines.length} • «стерти слово», «стерти виділене», «скасувати»
-                        </p>
-                    </div>
-                </div>
-
-                <button
-                    type="button"
-                    onClick={onClose}
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#0A44CA]/15 bg-white px-3 text-[11.5px] font-semibold text-[#0A44CA] transition hover:bg-[#0A44CA]/5"
-                >
-                    <X className="h-3.5 w-3.5" />
-                    Закрити статтю
-                </button>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap gap-1.5">
-                    {[
-                        { id: "slug", label: "1. Слаг" },
-                        { id: "title", label: "2. Заголовок" },
-                        { id: "body", label: "3. Текст" },
-                    ].map((tab) => (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => onStepChange?.(tab.id)}
-                            className={
-                                "rounded-full px-3 py-1 text-[11.5px] font-semibold transition " +
-                                (step === tab.id
-                                    ? "bg-[#0A44CA] text-white shadow-sm"
-                                    : "border border-[#0A44CA]/15 bg-[#F8FAFF] text-[#0A44CA]/75 hover:bg-[#0A44CA]/5")
-                            }
-                        >
-                            {tab.label}
-                        </button>
-                    ))}
-                </div>
-
-                {/* Word/phrase search input + match cycling inside article */}
-                <div className="flex items-center gap-1">
-                    <div className="relative flex items-center">
-                        <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#0A44CA]/50" />
-                        <input
-                            ref={searchInputRef}
-                            type="text"
-                            value={wordSearchQuery}
-                            onChange={(e) => {
-                                onWordSearchQueryChange?.(e.target.value);
-                                if (e.target.value.trim()) {
-                                    findAndJumpToPhrase(e.target.value);
-                                } else {
-                                    setTotalMatches(0);
-                                    setMatchIndex(0);
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#0A44CA]/10 pb-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                    {STEPS.map((s, idx) => {
+                        const active = step === s.key;
+                        const done =
+                            (s.key === "slug" && (step === "title" || step === "body")) ||
+                            (s.key === "title" && step === "body");
+                        return (
+                            <button
+                                key={s.key}
+                                type="button"
+                                onClick={() => onStepChange?.(s.key)}
+                                className={
+                                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition " +
+                                    (active
+                                        ? "bg-[#0A44CA] text-white shadow-sm"
+                                        : done
+                                          ? "bg-emerald-50 text-emerald-700"
+                                          : "bg-[#0A44CA]/[0.05] text-[#0A44CA]/60 hover:bg-[#0A44CA]/10")
                                 }
-                            }}
-                            placeholder="Пошук слова або фрази…"
-                            className="w-44 rounded-xl border border-[#0A44CA]/15 bg-[#F8FAFF] py-1.5 pl-8 pr-6 text-[11.5px] font-medium text-[#0A44CA] placeholder-[#0A44CA]/45 outline-none transition focus:border-[#0A44CA]/45 focus:bg-white"
-                        />
-                        {wordSearchQuery ? (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    onWordSearchQueryChange?.("");
-                                    setTotalMatches(0);
-                                    setMatchIndex(0);
-                                }}
-                                className="absolute right-2 text-[11px] font-bold text-[#0A44CA]/60 hover:text-[#0A44CA]"
                             >
-                                ×
+                                {done ? <Check className="h-3 w-3" /> : null}
+                                <span>{s.label}</span>
+                                {idx < STEPS.length - 1 ? <ChevronRight className="h-3 w-3 opacity-40" /> : null}
                             </button>
-                        ) : null}
-                    </div>
+                        );
+                    })}
+                </div>
 
-                    {totalMatches > 0 ? (
-                        <div className="flex items-center gap-0.5 rounded-xl border border-[#0A44CA]/15 bg-[#F2F6FF] px-1.5 py-1 text-[10.5px] font-semibold text-[#0A44CA]">
-                            <span>{matchIndex + 1}/{totalMatches}</span>
-                            <button
-                                type="button"
-                                onClick={() => cycleMatch(-1)}
-                                title="Попередній збіг"
-                                className="rounded p-0.5 hover:bg-white"
-                            >
-                                <ChevronUp className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => cycleMatch(1)}
-                                title="Наступний збіг"
-                                className="rounded p-0.5 hover:bg-white"
-                            >
-                                <ChevronDown className="h-3.5 w-3.5" />
-                            </button>
-                        </div>
+                <div className="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        onClick={() => onToggleFullscreen?.(false)}
+                        className={
+                            "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition " +
+                            (!isFullscreen
+                                ? "border-[#0A44CA] bg-[#0A44CA] text-white shadow-sm"
+                                : "border-[#0A44CA]/20 bg-white text-[#0A44CA] hover:bg-[#0A44CA]/5")
+                        }
+                    >
+                        <Columns2 className="h-3.5 w-3.5" />
+                        <span>Згорнути</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => onToggleFullscreen?.(true)}
+                        className={
+                            "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition " +
+                            (isFullscreen
+                                ? "border-[#0A44CA] bg-[#0A44CA] text-white shadow-sm"
+                                : "border-[#0A44CA]/20 bg-white text-[#0A44CA] hover:bg-[#0A44CA]/5")
+                        }
+                    >
+                        <Maximize2 className="h-3.5 w-3.5" />
+                        <span>Розкрити редактор</span>
+                    </button>
+
+                    {onClose ? (
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#0A44CA]/15 bg-white text-[#0A44CA]/70 transition hover:bg-red-50 hover:text-red-600"
+                        >
+                            <X className="h-3.5 w-3.5" />
+                        </button>
                     ) : null}
                 </div>
             </div>
 
-            <div className="mt-3.5 space-y-3">
-                <div>
-                    <label className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">
-                        SEO Slug
-                    </label>
-                    <div className="mt-1 truncate rounded-xl border border-[#0A44CA]/12 bg-[#F8FAFF] px-3 py-1.5 font-mono text-[12px] text-[#0A44CA]">
-                        /{slug || "slug-statti"}
-                    </div>
-                </div>
-
-                <div>
-                    <label className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">
-                        Заголовок статті
-                    </label>
-                    <div className="mt-1 rounded-xl border border-[#0A44CA]/12 bg-[#F8FAFF] px-3 py-2 text-[13.5px] font-bold text-[#0A44CA]">
-                        {postTitle || "Заголовок ще не задано…"}
-                    </div>
-                </div>
-
-                {metaDescription ? (
-                    <div>
-                        <label className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">
-                            SEO Meta Description
-                        </label>
-                        <div className="mt-1 rounded-xl border border-[#0A44CA]/12 bg-[#F2F6FF] px-3 py-1.5 text-[11.5px] text-[#0A44CA]/85">
-                            {metaDescription}
-                        </div>
+            {/* Word search bar with Next / Prev navigation */}
+            <div className="mb-3 flex items-center gap-1.5 rounded-xl border border-[#0A44CA]/15 bg-[#F8FAFF] px-3 py-1.5">
+                <Search className="h-3.5 w-3.5 shrink-0 text-[#0A44CA]/55" />
+                <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={wordSearchQuery}
+                    onChange={(e) => {
+                        const v = e.target.value;
+                        onWordSearchQueryChange?.(v);
+                        setMatchIndex(0);
+                        if (v.trim()) jumpToMatchAt(0, v);
+                    }}
+                    placeholder="Виділити слово («виділи слово ...»)"
+                    className="w-full bg-transparent text-[12px] text-slate-800 placeholder:text-[#0A44CA]/40 focus:outline-none"
+                />
+                {matchPositions.length > 0 ? (
+                    <div className="flex shrink-0 items-center gap-1">
+                        <span className="rounded bg-[#0A44CA]/10 px-1.5 py-0.5 text-[10.5px] font-bold text-[#0A44CA]">
+                            {Math.min(matchIndex + 1, matchPositions.length)}/{matchPositions.length}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => jumpToMatchAt(matchIndex - 1)}
+                            title="Попередній збіг"
+                            className="rounded p-0.5 text-[#0A44CA] hover:bg-[#0A44CA]/10"
+                        >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => jumpToMatchAt(matchIndex + 1)}
+                            title="Наступний збіг"
+                            className="rounded p-0.5 text-[#0A44CA] hover:bg-[#0A44CA]/10"
+                        >
+                            <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
                     </div>
                 ) : null}
+                {wordSearchQuery ? (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onWordSearchQueryChange?.("");
+                            setMatchIndex(0);
+                            setActiveLine(null);
+                        }}
+                        className="text-[#0A44CA]/45 hover:text-[#0A44CA]"
+                    >
+                        <X className="h-3.5 w-3.5" />
+                    </button>
+                ) : null}
+            </div>
 
-                <div>
-                    <div className="flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">
-                        <span>Текст статті • Рядків: {lines.length}</span>
-                        <span className="font-mono text-[10.5px] text-[#0A44CA]">
-                            {busy ? "Диктування…" : `Рядок ${activeLine} / ${lines.length}`}
+            <div
+                onClick={() => onStepChange?.("slug")}
+                className={
+                    "mb-2 cursor-pointer rounded-2xl border px-3.5 py-2 transition " +
+                    (step === "slug"
+                        ? "border-[#0A44CA]/40 bg-[#0A44CA]/[0.04]"
+                        : "border-transparent bg-slate-50/70 hover:border-[#0A44CA]/15")
+                }
+            >
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#0A44CA]/60">
+                    SEO Слаг (URL)
+                </div>
+                <div className="mt-0.5 truncate font-mono text-[12.5px] font-semibold text-[#0A44CA]">
+                    {slug ? `/blog/${slug}` : <span className="font-sans font-normal text-[#0A44CA]/35">Слаг…</span>}
+                </div>
+            </div>
+
+            <div
+                onClick={() => onStepChange?.("title")}
+                className={
+                    "mb-2 cursor-pointer rounded-2xl border px-3.5 py-2 transition " +
+                    (step === "title"
+                        ? "border-[#0A44CA]/40 bg-[#0A44CA]/[0.04]"
+                        : "border-transparent bg-slate-50/70 hover:border-[#0A44CA]/15")
+                }
+            >
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#0A44CA]/60">
+                    Заголовок статті
+                </div>
+                <div className="mt-0.5 line-clamp-1 text-[14px] font-bold text-[#0F172A]">
+                    {postTitle || <span className="font-normal text-[#0A44CA]/35">Заголовок…</span>}
+                </div>
+                {metaDescription ? (
+                    <div className="mt-1 line-clamp-1 text-[11px] text-slate-500">Meta: {metaDescription}</div>
+                ) : null}
+            </div>
+
+            <div
+                onClick={() => onStepChange?.("body")}
+                className={
+                    "flex min-h-0 flex-1 flex-col cursor-pointer rounded-2xl border px-3.5 py-2.5 transition " +
+                    (step === "body"
+                        ? "border-[#0A44CA]/40 bg-[#0A44CA]/[0.03]"
+                        : "border-transparent bg-slate-50/70 hover:border-[#0A44CA]/15")
+                }
+            >
+                <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#0A44CA]/60">
+                    <div className="flex items-center gap-2">
+                        <span>Текст статті</span>
+                        <span className="rounded bg-[#0A44CA]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#0A44CA]">
+                            Рядків: {lines.length}
+                            {activeLine ? ` • #${activeLine}` : ""}
                         </span>
                     </div>
-
-                    <div className="relative mt-2 flex max-h-[240px] overflow-y-auto rounded-2xl border border-[#0A44CA]/15 bg-[#F8FAFF]">
-                        <div className="select-none border-r border-[#0A44CA]/10 bg-[#EFF4FF] px-2.5 py-2.5 text-right font-mono text-[10.5px] leading-[24px] text-[#0A44CA]/50">
-                            {lines.map((_, i) => (
-                                <div
-                                    key={i + 1}
-                                    onClick={() => jumpToLine(i + 1)}
-                                    className={
-                                        "cursor-pointer transition hover:text-[#0A44CA] " +
-                                        (activeLine === i + 1 ? "font-bold text-[#0A44CA]" : "")
-                                    }
-                                >
-                                    {i + 1}
-                                </div>
-                            ))}
-                        </div>
-                        <textarea
-                            ref={bodyRef}
-                            rows={Math.max(7, Math.min(lines.length, 10))}
-                            value={text}
-                            readOnly
-                            placeholder="Текст статті з’являтиметься тут під час диктування…"
-                            className="w-full resize-none bg-transparent px-3 py-2.5 font-sans text-[13px] leading-[24px] text-[#0A44CA] outline-none"
-                        />
-                    </div>
+                    <span className="text-[10.5px] font-medium normal-case text-[#0A44CA]/65">
+                        {busy ? "Слухаю…" : "«виділи слово ...» • «наступний збіг»"}
+                    </span>
                 </div>
+
+                <textarea
+                    ref={bodyRef}
+                    readOnly
+                    value={text}
+                    placeholder="Текст статті…"
+                    className={
+                        "w-full flex-1 resize-none bg-transparent text-[14px] leading-relaxed text-[#0F172A] placeholder:text-[#0A44CA]/35 focus:outline-none selection:bg-[#2563EB] selection:text-white " +
+                        (isFullscreen ? "min-h-[260px]" : "h-40")
+                    }
+                />
             </div>
         </motion.div>
     );
