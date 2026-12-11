@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef, useEffect } from "react";
+import { useMemo, useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
@@ -13,41 +13,28 @@ const PRESETS = [
     { id: "aurora", label: "Aurora", className: "bg-gradient-to-br from-cyan-400/20 via-blue-500/10 to-violet-600/20 rounded-3xl" },
 ];
 
-function DraggableBlock({ block, index, selected, onSelect, onChange, pick }) {
+function SimBlock({ block, index, selected, onSelect, onChange, pick }) {
     const ref = useRef(null);
     const drag = useRef(null);
 
-    const x = block.posX ?? 40 + (index % 3) * 30;
-    const y = block.posY ?? 40 + Math.floor(index / 3) * 40;
-    const w = block.simW || 280;
-    const h = block.simH || 160;
+    const x = block.simX ?? 24 + (index % 2) * 20;
+    const y = block.simY ?? 24 + index * 12;
+    const w = block.simW || 300;
+    const h = block.simH || 140;
 
-    const startDrag = (e, type) => {
+    const start = (e, type) => {
         e.stopPropagation();
         e.preventDefault();
         onSelect(index);
-        const rect = ref.current.getBoundingClientRect();
-        drag.current = {
-            type,
-            startX: e.clientX,
-            startY: e.clientY,
-            origX: x,
-            origY: y,
-            origW: w,
-            origH: h,
-        };
+        drag.current = { type, sx: e.clientX, sy: e.clientY, ox: x, oy: y, ow: w, oh: h };
         const move = (ev) => {
             if (!drag.current) return;
-            const dx = ev.clientX - drag.current.startX;
-            const dy = ev.clientY - drag.current.startY;
+            const dx = ev.clientX - drag.current.sx;
+            const dy = ev.clientY - drag.current.sy;
             if (drag.current.type === "move") {
-                onChange(index, { posX: Math.max(0, drag.current.origX + dx), posY: Math.max(0, drag.current.origY + dy) });
+                onChange(index, { simX: Math.max(0, drag.current.ox + dx), simY: Math.max(0, drag.current.oy + dy) });
             } else {
-                onChange(index, {
-                    simW: Math.max(140, drag.current.origW + dx),
-                    simH: Math.max(80, drag.current.origH + dy),
-                    minHeight: Math.max(80, drag.current.origH + dy),
-                });
+                onChange(index, { simW: Math.max(160, drag.current.ow + dx), simH: Math.max(90, drag.current.oh + dy) });
             }
         };
         const up = () => {
@@ -62,24 +49,17 @@ function DraggableBlock({ block, index, selected, onSelect, onChange, pick }) {
     return (
         <div
             ref={ref}
-            onClick={() => onSelect(index)}
-            className={`absolute select-none overflow-hidden rounded-2xl border-2 p-3 text-sm ${
-                selected ? "border-accent shadow-xl z-20" : "border-transparent hover:border-accent/40 z-10"
-            } ${block.designClass || "bg-white border-border"}`}
+            className={`absolute overflow-hidden rounded-2xl border-2 p-3 text-sm ${
+                selected ? "border-accent shadow-xl z-20" : "border-white/40 z-10"
+            } ${block.designClass || "bg-white/90 border-border"}`}
             style={{ left: x, top: y, width: w, height: h }}
         >
-            <div
-                className="absolute inset-0 cursor-move"
-                onPointerDown={(e) => startDrag(e, "move")}
-            />
+            <div className="absolute inset-0 cursor-move" onPointerDown={(e) => start(e, "move")} />
             <div className="relative pointer-events-none">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{block.type}</p>
-                <p className="mt-1 font-medium leading-snug line-clamp-3">{pick(block.title) || pick(block.subtitle) || "Блок"}</p>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">{block.type}</p>
+                <p className="mt-1 font-medium leading-snug line-clamp-4">{pick(block.title) || pick(block.subtitle) || "Блок"}</p>
             </div>
-            <div
-                className="absolute bottom-0 right-0 h-5 w-5 cursor-se-resize bg-accent/50"
-                onPointerDown={(e) => startDrag(e, "resize")}
-            />
+            <div className="absolute bottom-0 right-0 h-5 w-5 cursor-se-resize bg-accent/60" onPointerDown={(e) => start(e, "resize")} />
         </div>
     );
 }
@@ -89,7 +69,6 @@ export default function DesignConstructor() {
     const { pick } = useLang();
     const [pageId, setPageId] = useState("");
     const [selected, setSelected] = useState(0);
-    const canvasRef = useRef(null);
 
     const { data: pages = [] } = useQuery({
         queryKey: ["admin-pages"],
@@ -109,16 +88,15 @@ export default function DesignConstructor() {
     const updateBlock = (idx, patch) => {
         if (!page) return;
         const next = blocks.map((b, i) => (i === idx ? { ...b, ...patch } : b));
-        // optimistic local update via query cache
         qc.setQueryData(["admin-pages"], (old = []) => old.map((p) => (p.id === page.id ? { ...p, blocks: next } : p)));
         save.mutate({ ...page, blocks: next });
     };
 
     return (
-        <div className="space-y-4" data-testid="lunos-design">
+        <div className="space-y-4">
             <div>
                 <h1 className="font-serif text-3xl font-medium">L.U.N.O.S. Design</h1>
-                <p className="text-sm text-muted-foreground">Симуляція сторінки · перетягни блок і розтягни за кут</p>
+                <p className="text-sm text-muted-foreground">Симуляція сторінки · перетягни і розтягни блоки (не впливає на живий сайт)</p>
             </div>
 
             <select
@@ -133,15 +111,12 @@ export default function DesignConstructor() {
             </select>
 
             {page ? (
-                <div
-                    ref={canvasRef}
-                    className="relative h-[640px] overflow-hidden rounded-3xl border bg-gradient-to-b from-slate-50 to-white"
-                >
+                <div className="relative h-[640px] overflow-hidden rounded-3xl border bg-gradient-to-b from-slate-50 to-white">
                     <div className="absolute left-4 top-3 z-30 text-xs text-muted-foreground">
                         Симуляція · {pick(page.title) || page.slug}
                     </div>
                     {blocks.map((b, i) => (
-                        <DraggableBlock
+                        <SimBlock
                             key={i}
                             block={b}
                             index={i}
@@ -161,7 +136,7 @@ export default function DesignConstructor() {
             {block ? (
                 <div className="grid gap-4 rounded-2xl border bg-card p-4 md:grid-cols-2">
                     <div>
-                        <p className="text-sm font-semibold mb-2">Стиль блоку #{selected + 1}</p>
+                        <p className="mb-2 text-sm font-semibold">Стиль #{selected + 1}</p>
                         <div className="grid grid-cols-3 gap-2">
                             {PRESETS.map((p) => (
                                 <button
@@ -175,13 +150,13 @@ export default function DesignConstructor() {
                             ))}
                         </div>
                     </div>
-                    <div className="space-y-2 text-sm">
-                        <p>Позиція: {Math.round(block.posX || 0)} × {Math.round(block.posY || 0)}</p>
-                        <p>Розмір: {Math.round(block.simW || 280)} × {Math.round(block.simH || 160)}</p>
+                    <div className="text-sm">
+                        <p>Позиція симуляції: {Math.round(block.simX || 0)} × {Math.round(block.simY || 0)}</p>
+                        <p>Розмір: {Math.round(block.simW || 300)} × {Math.round(block.simH || 140)}</p>
                         <button
                             type="button"
                             onClick={() => updateBlock(selected, { animated: !block.animated })}
-                            className={`mt-2 rounded-full px-4 py-1.5 text-xs font-semibold ${block.animated ? "bg-accent text-white" : "bg-muted"}`}
+                            className={`mt-3 rounded-full px-4 py-1.5 text-xs font-semibold ${block.animated ? "bg-accent text-white" : "bg-muted"}`}
                         >
                             Анімація: {block.animated ? "вкл" : "викл"}
                         </button>
