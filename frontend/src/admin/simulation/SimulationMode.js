@@ -22,7 +22,7 @@ export default function SimulationMode() {
     const [section, setSection] = useState(null);
     const [mode, setMode] = useState("navigate"); // navigate | write
     const [writeStep, setWriteStep] = useState("body");
-    const [editorExpanded, setEditorExpanded] = useState(false);
+    const [editorFullscreen, setEditorFullscreen] = useState(false);
     const [slugRaw, setSlugRaw] = useState("");
     const [postTitle, setPostTitle] = useState("");
     const [draft, setDraft] = useState("");
@@ -80,7 +80,7 @@ export default function SimulationMode() {
                 setSection("create_post");
                 setMode("write");
                 setWriteStep("body");
-                setStatus("Скажіть «розкрити редактор», «виділи слово ...» або «наступний збіг»");
+                setStatus("Скажіть «виділи слово ...» або «наступний збіг»");
                 return;
             }
             if (SECTIONS[cmd.id]) {
@@ -131,16 +131,6 @@ export default function SimulationMode() {
 
                 activateRelatedHints(cmd.id);
 
-                if (cmd.id === "expand_editor") {
-                    setEditorExpanded(true);
-                    setStatus("Редактор розкрито по центру, мікрофон переміщено вліво");
-                    return;
-                }
-                if (cmd.id === "collapse_editor") {
-                    setEditorExpanded(false);
-                    setStatus("Редактор повернуто у звичайний режим");
-                    return;
-                }
                 if (cmd.id === "select_word" || cmd.id === "start_word_search") {
                     setAwaitingWordSearchTerm(true);
                     writingDeskRef.current?.focusWordSearch();
@@ -209,8 +199,6 @@ export default function SimulationMode() {
     const exit = () => {
         window.location.href = "/admin";
     };
-
-    const isExpandedWrite = mode === "write" && editorExpanded;
 
     return (
         <div className="fixed inset-0 z-[200] overflow-hidden bg-white">
@@ -321,7 +309,7 @@ export default function SimulationMode() {
                         key="editor-floating-hints"
                         hints={EDITOR_FLOATING_HINTS}
                         highlightedIds={highlightedHintIds}
-                        isFullscreen={editorExpanded}
+                        isFullscreen={editorFullscreen}
                         level={level}
                         onTrigger={(hint) => {
                             if (hint?.phrases?.[0]) applyWrite(hint.phrases[0]);
@@ -332,71 +320,45 @@ export default function SimulationMode() {
 
             <div
                 className={
-                    "relative z-10 flex h-full w-full items-center pt-16 transition-all duration-300 " +
-                    (isExpandedWrite
-                        ? "justify-center px-4 md:pl-[14.5rem] md:pr-[20rem]"
-                        : mode === "write"
-                          ? "flex-col justify-center gap-5 px-4 md:flex-row md:items-center md:justify-start md:gap-8 md:pl-8 md:pr-[24%]"
-                          : "justify-center px-4")
+                    "relative z-10 flex h-full w-full items-center justify-center px-4 pt-16 transition-all duration-300 " +
+                    (mode === "write" && !editorFullscreen
+                        ? "flex-col gap-5 md:flex-row md:items-center md:justify-start md:gap-8 md:pl-8 md:pr-[24%]"
+                        : "")
                 }
             >
                 {mode === "write" ? (
-                    <div className={isExpandedWrite ? "flex w-full justify-center" : ""}>
-                        <WritingDesk
-                            ref={writingDeskRef}
-                            key="desk"
-                            step={writeStep}
-                            slug={generatedSlug}
-                            postTitle={postTitle}
-                            text={draft}
-                            busy={level > 0.08 || Boolean(interim)}
-                            isFullscreen={editorExpanded}
-                            onToggleFullscreen={(nextExpanded) => setEditorExpanded(Boolean(nextExpanded))}
-                            wordSearchQuery={wordSearchQuery}
-                            onWordSearchQueryChange={setWordSearchQuery}
-                            onWordSearchMatch={(term, found, lineNum, curIdx, total) => {
-                                if (found) {
-                                    setStatus(`Збіг ${curIdx}/${total} для «${term}» на рядку #${lineNum}`);
-                                } else {
-                                    setStatus(`Слово «${term}» не знайдено`);
-                                }
-                            }}
-                            onStepChange={setWriteStep}
-                            onClose={() => {
-                                setEditorExpanded(false);
-                                setMode("navigate");
-                                setSection("blog");
-                            }}
-                        />
-                    </div>
+                    <WritingDesk
+                        ref={writingDeskRef}
+                        key="desk"
+                        step={writeStep}
+                        slug={generatedSlug}
+                        postTitle={postTitle}
+                        text={draft}
+                        busy={level > 0.08 || Boolean(interim)}
+                        isFullscreen={editorFullscreen}
+                        onToggleFullscreen={(nextFull) => setEditorFullscreen(Boolean(nextFull))}
+                        wordSearchQuery={wordSearchQuery}
+                        onWordSearchQueryChange={setWordSearchQuery}
+                        onWordSearchMatch={(term, found, lineNum, curIdx, total) => {
+                            if (found) {
+                                setStatus(`Збіг ${curIdx}/${total} для «${term}» на рядку #${lineNum}`);
+                            } else {
+                                setStatus(`Слово «${term}» не знайдено`);
+                            }
+                        }}
+                        onStepChange={setWriteStep}
+                        onClose={() => {
+                            setMode("navigate");
+                            setSection("blog");
+                        }}
+                    />
                 ) : null}
 
-                <motion.div
-                    layout
-                    transition={{ type: "spring", stiffness: 260, damping: 26 }}
-                    className={
-                        isExpandedWrite
-                            ? "fixed left-5 top-28 z-40 flex flex-col items-center justify-center rounded-3xl border border-[#0A44CA]/10 bg-white/80 p-3 shadow-[0_14px_34px_rgba(10,68,202,0.1)] backdrop-blur-md"
-                            : "flex shrink-0 flex-col items-center justify-center"
-                    }
-                >
-                    <div className={isExpandedWrite ? "origin-center scale-[0.68]" : ""}>
-                        <VoiceOrb
-                            level={level}
-                            listening={listening}
-                            label={isExpandedWrite ? "" : listening ? interim || "Слухаю…" : status}
-                        />
-                    </div>
-                    {isExpandedWrite ? (
-                        <p className="-mt-3 max-w-[11rem] truncate text-center text-[11px] font-medium text-[#0A44CA]/80">
-                            {listening ? interim || "Слухаю…" : status}
-                        </p>
-                    ) : null}
-                    {!isExpandedWrite && error ? <p className="mt-3 text-[13px] text-red-500">{error}</p> : null}
-                    {!isExpandedWrite && lastHeard ? (
-                        <p className="mt-1.5 text-[12px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
-                    ) : null}
-                </motion.div>
+                <div className="flex shrink-0 flex-col items-center justify-center">
+                    <VoiceOrb level={level} listening={listening} label={listening ? interim || "Слухаю…" : status} />
+                    {error ? <p className="mt-3 text-[13px] text-red-500">{error}</p> : null}
+                    {lastHeard ? <p className="mt-1.5 text-[12px] text-[#0A44CA]/40">Останнє: {lastHeard}</p> : null}
+                </div>
             </div>
         </div>
     );
