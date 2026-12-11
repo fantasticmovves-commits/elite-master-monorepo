@@ -459,7 +459,7 @@ export default function SimulationMode() {
             return;
         }
         setStatus(`L.U.N.O.S. SPACE: «${cmd.label}» (демо)`);
-    }, [section, searchOpen, savePost, startArticleFlow, openBlogSearch]);
+    }, [section, searchOpen, savePost, startArticleFlow, openBlogSearch, openPageSearch]);
 
     const applyWrite = useCallback((transcript) => {
         const cleanTranscript = (transcript || "").trim();
