@@ -94,6 +94,26 @@ export const EDITOR_FLOATING_HINTS = [
         phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья"],
     },
     {
+        id: "find_word",
+        label: "Пошук слова",
+        phrases: ["пошук слова", "пошук слів", "знайти слово", "поиск слова", "найти слово"],
+    },
+    {
+        id: "next_match",
+        label: "Наступний збіг",
+        phrases: ["наступний збіг", "наступне слово", "наступний", "следующий", "следующее"],
+    },
+    {
+        id: "prev_match",
+        label: "Попередній збіг",
+        phrases: ["попередній збіг", "попереднє слово", "попередній", "предыдущий", "предыдущее"],
+    },
+    {
+        id: "generate_seo",
+        label: "Авто SEO",
+        phrases: ["згенерувати seo", "авто seo", "авто слаг і заголовок", "сгенерировать seo", "авто сео"],
+    },
+    {
         id: "scroll_bottom",
         label: "Скрол вниз",
         phrases: ["скрол вниз", "скроль вниз", "вниз до кінця", "вниз до курсора", "в самый низ", "прокрути вниз"],
@@ -102,11 +122,6 @@ export const EDITOR_FLOATING_HINTS = [
         id: "scroll_top",
         label: "Скрол вверх",
         phrases: ["скрол вверх", "скроль вгору", "вгору", "вверх", "в самый верх", "на початок"],
-    },
-    {
-        id: "find_word",
-        label: "Пошук слова",
-        phrases: ["пошук слова", "пошук слів", "знайти слово", "поиск слова", "найти слово"],
     },
     {
         id: "close_slug",
@@ -132,6 +147,11 @@ export const EDITOR_FLOATING_HINTS = [
         id: "delete_sentence",
         label: "Стерти речення",
         phrases: ["стерти речення", "удали предложение", "стерти предложение"],
+    },
+    {
+        id: "toggle_hints",
+        label: "Сховати підказки",
+        phrases: ["сховати підказки", "показати підказки", "сховати хмаринки", "показати хмаринки", "скрыть подсказки", "показать подсказки"],
     },
     {
         id: "period",
@@ -163,6 +183,22 @@ export const WRITE_COMMANDS = [
     {
         id: "create_new_article",
         phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья"],
+    },
+    {
+        id: "toggle_hints",
+        phrases: ["сховати підказки", "показати підказки", "сховати хмаринки", "показати хмаринки", "скрыть подсказки", "показать подсказки"],
+    },
+    {
+        id: "generate_seo",
+        phrases: ["згенерувати seo", "авто seo", "авто слаг і заголовок", "сгенерировать seo", "авто сео"],
+    },
+    {
+        id: "next_match",
+        phrases: ["наступний збіг", "наступне слово", "наступний", "следующий", "следующее"],
+    },
+    {
+        id: "prev_match",
+        phrases: ["попередній збіг", "попереднє слово", "попередній", "предыдущий", "предыдущее"],
     },
     {
         id: "scroll_bottom",
@@ -231,6 +267,56 @@ export function buildSeoSlug(input) {
         .slice(0, 70);
 }
 
+/**
+ * Generates title, slug, and meta description directly from dictated article body text.
+ */
+export function generateSeoFromBody(bodyText, currentTitle = "") {
+    const plain = String(bodyText || "")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    if (!plain) {
+        return {
+            title: currentTitle || "",
+            slug: "",
+            metaDescription: "",
+        };
+    }
+
+    const sentences = plain
+        .split(/(?<=[.!?])\s+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+    const firstSentence = sentences[0] || plain;
+    const cleanFirst = firstSentence.replace(/[.!?]+$/g, "").trim();
+
+    const generatedTitle =
+        currentTitle && currentTitle.trim().length > 3
+            ? currentTitle.trim()
+            : cleanFirst.length > 78
+              ? cleanFirst.slice(0, 75).replace(/\s+\S*$/, "") + "…"
+              : cleanFirst.charAt(0).toUpperCase() + cleanFirst.slice(1);
+
+    const generatedSlug = buildSeoSlug(generatedTitle || plain.slice(0, 60));
+
+    const metaSource =
+        sentences.length > 1
+            ? `${sentences[0]} ${sentences[1]}`.trim()
+            : plain;
+    const metaDescription =
+        metaSource.length > 160
+            ? metaSource.slice(0, 157).replace(/\s+\S*$/, "") + "…"
+            : metaSource;
+
+    return {
+        title: generatedTitle,
+        slug: generatedSlug,
+        metaDescription,
+    };
+}
+
 const WORD_NUMBERS = {
     один: 1, одна: 1, перший: 1, першу: 1, первый: 1, первую: 1,
     два: 2, дві: 2, другий: 2, другу: 2, второй: 2, вторую: 2,
@@ -271,6 +357,58 @@ export function parseVoiceNumber(text) {
     if (digitMatch) return Number(digitMatch[1]);
     for (const token of clean.split(/\s+/)) {
         if (WORD_NUMBERS[token]) return WORD_NUMBERS[token];
+    }
+    return null;
+}
+
+/**
+ * Parses voice replacement commands such as:
+ * "замінити на компресор", "замінити на тихо гуде", "замінити гуде на тріщить"
+ */
+export function parseReplaceWordCommand(transcript) {
+    const raw = (transcript || "").trim();
+    if (!raw) return null;
+
+    const betweenMatch = raw.match(/^(?:замінити|заменить|поміняти)\s+(.+?)\s+(?:на)\s+(.+)$/i);
+    if (betweenMatch?.[1] && betweenMatch?.[2]) {
+        return {
+            targetPhrase: betweenMatch[1].trim(),
+            replacement: betweenMatch[2].trim(),
+        };
+    }
+
+    const toMatch = raw.match(/^(?:замінити на|заменить на|поміняти на)\s+(.+)$/i);
+    if (toMatch?.[1]) {
+        return {
+            targetPhrase: null,
+            replacement: toMatch[1].trim(),
+        };
+    }
+
+    return null;
+}
+
+/**
+ * Parses paragraph jump or delete commands:
+ * "абзац 3", "останній абзац", "стерти абзац 2", "стерти останній абзац"
+ */
+export function parseParagraphCommand(transcript) {
+    const t = norm(transcript);
+    if (!t) return null;
+
+    const isDelete = /(стерт[иі]|видалит[иі]|удал[иіть])/.test(t);
+    const hasPara = /(абзац|абзацу|абзаца)/.test(t);
+    if (!hasPara) return null;
+
+    const isLast = /(останн[ійєі]|последн[ийе])/.test(t);
+    const num = parseVoiceNumber(t);
+
+    if (isDelete) {
+        if (isLast) return { action: "delete_last" };
+        if (num && num >= 1) return { action: "delete_index", index: num };
+    } else {
+        if (isLast) return { action: "jump_last" };
+        if (num && num >= 1) return { action: "jump_index", index: num };
     }
     return null;
 }
