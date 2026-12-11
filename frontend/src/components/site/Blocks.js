@@ -1402,10 +1402,17 @@ export function Blocks({ blocks }) {
         if (!Renderer) return null;
         const style = {};
         if (b.minHeight) style.minHeight = `${b.minHeight}px`;
+        if (b.simW) style.width = `${b.simW}px`;
+        if (b.simH) style.height = `${b.simH}px`;
+        if (b.posX != null || b.posY != null) {
+            style.position = "absolute";
+            style.left = `${b.posX || 0}px`;
+            style.top = `${b.posY || 0}px`;
+        }
         const cls = [
             b.designClass || "",
             b.animated ? "transition-all duration-500 hover:scale-[1.01]" : "",
-            b.colSpan ? `md:col-span-${Math.min(12, Math.max(1, b.colSpan))}` : "",
+            (b.posX == null && b.posY == null && b.colSpan) ? `md:col-span-${Math.min(12, Math.max(1, b.colSpan))}` : "",
         ].filter(Boolean).join(" ");
         return (
             <div key={b.id || `${b.type}-${i}`} className={cls} style={style}>
