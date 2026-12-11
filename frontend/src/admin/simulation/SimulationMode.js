@@ -334,42 +334,43 @@ export default function SimulationMode() {
                 className={
                     "relative z-10 flex h-full w-full items-center pt-16 transition-all duration-300 " +
                     (isExpandedWrite
-                        ? "justify-center px-4 md:pl-[15rem] md:pr-[19.5rem]"
+                        ? "justify-center px-4 md:pl-[14.5rem] md:pr-[20rem]"
                         : mode === "write"
                           ? "flex-col justify-center gap-5 px-4 md:flex-row md:items-center md:justify-start md:gap-8 md:pl-8 md:pr-[24%]"
                           : "justify-center px-4")
                 }
             >
                 {mode === "write" ? (
-                    <WritingDesk
-                        ref={writingDeskRef}
-                        key="desk"
-                        step={writeStep}
-                        slug={generatedSlug}
-                        postTitle={postTitle}
-                        text={draft}
-                        busy={level > 0.08 || Boolean(interim)}
-                        isFullscreen={editorExpanded}
-                        onToggleFullscreen={(nextExpanded) => setEditorExpanded(Boolean(nextExpanded))}
-                        wordSearchQuery={wordSearchQuery}
-                        onWordSearchQueryChange={setWordSearchQuery}
-                        onWordSearchMatch={(term, found, lineNum, curIdx, total) => {
-                            if (found) {
-                                setStatus(`Збіг ${curIdx}/${total} для «${term}» на рядку #${lineNum}`);
-                            } else {
-                                setStatus(`Слово «${term}» не знайдено`);
-                            }
-                        }}
-                        onStepChange={setWriteStep}
-                        onClose={() => {
-                            setEditorExpanded(false);
-                            setMode("navigate");
-                            setSection("blog");
-                        }}
-                    />
+                    <div className={isExpandedWrite ? "flex w-full justify-center" : ""}>
+                        <WritingDesk
+                            ref={writingDeskRef}
+                            key="desk"
+                            step={writeStep}
+                            slug={generatedSlug}
+                            postTitle={postTitle}
+                            text={draft}
+                            busy={level > 0.08 || Boolean(interim)}
+                            isFullscreen={editorExpanded}
+                            onToggleFullscreen={(nextExpanded) => setEditorExpanded(Boolean(nextExpanded))}
+                            wordSearchQuery={wordSearchQuery}
+                            onWordSearchQueryChange={setWordSearchQuery}
+                            onWordSearchMatch={(term, found, lineNum, curIdx, total) => {
+                                if (found) {
+                                    setStatus(`Збіг ${curIdx}/${total} для «${term}» на рядку #${lineNum}`);
+                                } else {
+                                    setStatus(`Слово «${term}» не знайдено`);
+                                }
+                            }}
+                            onStepChange={setWriteStep}
+                            onClose={() => {
+                                setEditorExpanded(false);
+                                setMode("navigate");
+                                setSection("blog");
+                            }}
+                        />
+                    </div>
                 ) : null}
 
-                {/* VoiceOrb smoothly moves to the top-left when the editor is expanded in the center */}
                 <motion.div
                     layout
                     transition={{ type: "spring", stiffness: 260, damping: 26 }}

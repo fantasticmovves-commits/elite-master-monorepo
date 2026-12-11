@@ -16,10 +16,8 @@ export default function EditorFloatingHints({
     return (
         <div
             className={
-                "pointer-events-none fixed right-3 z-50 flex flex-wrap content-start justify-end gap-2 overflow-y-auto p-2 " +
-                (isFullscreen
-                    ? "bottom-16 top-28 w-[18.5rem] max-w-[28vw]"
-                    : "bottom-16 top-28 md:left-[62%]")
+                "pointer-events-none fixed bottom-16 right-3 top-28 z-50 flex flex-wrap content-start justify-end gap-2 overflow-y-auto p-2 " +
+                (isFullscreen ? "w-[18.5rem] max-w-[28vw]" : "md:left-[62%]")
             }
         >
             {hints.map((hint, idx) => {
