@@ -40,6 +40,7 @@ import SecurityAdmin from "@/admin/SecurityAdmin";
 import AnalyticsAdmin from "@/admin/AnalyticsAdmin";
 import AgentAdmin from "@/admin/agent/AgentAdmin";
 import MenuBuilder from "@/admin/MenuBuilder";
+import DesignConstructor from "@/admin/DesignConstructor";
 import SimulationMode from "@/admin/simulation/SimulationMode";
 
 const NAV_ITEMS = [
@@ -47,7 +48,7 @@ const NAV_ITEMS = [
     { to: "/admin/analytics", label: "Відвідувачі", icon: Users, exact: false, key: "analytics", color: "#008A00" },
     { to: "/admin/agent", label: "AI агент", icon: Bot, exact: false, key: "agent", color: "#0E7C86" },
     { to: "/admin/pages", label: "Сторінки", icon: FileText, exact: false, key: "pages", color: "#603CBA" },
-    { to: "/admin/menus", label: "Меню", icon: Menu, exact: false, key: "menus", color: "#0F766E" },
+    { to: "/admin/menus", label: "L.U.N.O.S. Design", icon: Menu, exact: false, key: "menus", color: "#0F766E" },
     { to: "/admin/blog", label: "Блог", icon: BookOpen, exact: false, key: "blog", color: "#D24726" },
     { to: "/admin/media", label: "Медіа", icon: Image, exact: false, key: "media", color: "#D80073" },
     { to: "/admin/security", label: "Безпека", icon: ShieldCheck, exact: false, key: "security", color: "#B91C1C" },
@@ -1291,7 +1292,7 @@ function AdminShell() {
                         <Route path="agent" element={<AgentAdmin />} />
                         <Route path="pages" element={<PagesAdmin />} />
                         <Route path="pages/:id" element={<PageEditor />} />
-                        <Route path="menus" element={<MenuBuilder />} />
+                        <Route path="menus" element={<DesignConstructor />} />
                         <Route path="media" element={<MediaLibrary />} />
                         <Route path="blog" element={<BlogAdmin />} />
                         <Route path="blog/:id" element={<BlogEditor />} />
