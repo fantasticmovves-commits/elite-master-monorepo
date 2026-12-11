@@ -14,12 +14,15 @@ import {
     SECTIONS,
     buildSeoSlug,
     formatSmartPunctuation,
+    generateSeoFromBody,
     matchArticleFromVoice,
     matchCommand,
     matchWriteCommand,
     parseDeleteWordsCommand,
     parseLineJumpCommand,
+    parseParagraphCommand,
     parsePublishSelectedCommand,
+    parseReplaceWordCommand,
     parseSearchColumnsCommand,
     parseSearchScrollCommand,
 } from "./commandTree";
@@ -44,6 +47,27 @@ function removeLastNWords(text, count) {
     return words.slice(0, Math.max(0, words.length - count)).join(" ");
 }
 
+function deleteParagraphFromText(text, indexOrLast) {
+    const raw = String(text || "");
+    const parts = raw.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+    if (!parts.length) return "";
+    const targetIdx =
+        indexOrLast === "last"
+            ? parts.length - 1
+            : Math.min(Math.max(0, (Number(indexOrLast) || 1) - 1), parts.length - 1);
+    return parts.filter((_, i) => i !== targetIdx).join("\n\n");
+}
+
+function replaceFirstCaseInsensitive(source, needle, replacement) {
+    if (!source || !needle) return { next: source, replaced: false };
+    const idx = source.toLowerCase().indexOf(needle.toLowerCase());
+    if (idx === -1) return { next: source, replaced: false };
+    return {
+        next: source.slice(0, idx) + replacement + source.slice(idx + needle.length),
+        replaced: true,
+    };
+}
+
 /**
  * L.U.N.O.S. SPACE — full-screen voice command and editing interface.
  */
@@ -55,9 +79,11 @@ export default function SimulationMode() {
     const [editingPostId, setEditingPostId] = useState(null);
     const [slugRaw, setSlugRaw] = useState("");
     const [postTitle, setPostTitle] = useState("");
+    const [metaDescription, setMetaDescription] = useState("");
     const [draft, setDraft] = useState("");
     const [awaitingWordSearchTerm, setAwaitingWordSearchTerm] = useState(false);
     const [wordSearchQuery, setWordSearchQuery] = useState("");
+    const [hintsVisible, setHintsVisible] = useState(true);
     const [status, setStatus] = useState("Натисніть мікрофон і говоріть");
     const [lang, setLang] = useState("uk-UA");
 
@@ -115,6 +141,7 @@ export default function SimulationMode() {
         setEditingPostId(null);
         setSlugRaw("");
         setPostTitle("");
+        setMetaDescription("");
         setDraft("");
         setAwaitingWordSearchTerm(false);
         setWordSearchQuery("");
@@ -136,6 +163,7 @@ export default function SimulationMode() {
         setEditingPostId(id);
         setSlugRaw(slugText);
         setPostTitle(titleText);
+        setMetaDescription("");
         setDraft(bodyText);
         setAwaitingWordSearchTerm(false);
         setWordSearchQuery("");
@@ -194,6 +222,7 @@ export default function SimulationMode() {
             slug: finalSlug,
             title: { ua: finalTitle, ru: finalTitle },
             body: { ua: draft, ru: draft },
+            ...(metaDescription ? { excerpt: { ua: metaDescription, ru: metaDescription } } : {}),
             published,
         };
 
@@ -216,6 +245,7 @@ export default function SimulationMode() {
             setEditingPostId(null);
             setSlugRaw("");
             setPostTitle("");
+            setMetaDescription("");
             setDraft("");
             setWriteStep("slug");
             setMode("navigate");
@@ -225,13 +255,14 @@ export default function SimulationMode() {
             toast.error(apiErrorText(e));
             setStatus("Помилка збереження");
         }
-    }, [postTitle, draft, generatedSlug, editingPostId, fetchBlogPosts]);
+    }, [postTitle, draft, generatedSlug, editingPostId, metaDescription, fetchBlogPosts]);
 
     const startArticleFlow = useCallback(() => {
         setSearchOpen(false);
         setEditingPostId(null);
         setSlugRaw("");
         setPostTitle("");
+        setMetaDescription("");
         setDraft("");
         setAwaitingWordSearchTerm(false);
         setWordSearchQuery("");
@@ -300,7 +331,7 @@ export default function SimulationMode() {
         const cleanTranscript = (transcript || "").trim();
         if (!cleanTranscript) return;
 
-        // If user previously said "пошук слова", next spoken phrase is searched in text & cursor jumps there
+        // Awaiting spoken word/phrase after "пошук слова"
         if (awaitingWordSearchTerm) {
             setAwaitingWordSearchTerm(false);
             writingDeskRef.current?.findAndJumpToPhrase(cleanTranscript);
@@ -308,7 +339,7 @@ export default function SimulationMode() {
             return;
         }
 
-        // Direct voice phrase like "пошук слова компресор" or "знайти слово гуде"
+        // Direct voice search phrase: "пошук слова компресор" or "знайти слово тиск"
         const inlineSearchMatch = cleanTranscript.match(
             /^(?:пошук слова|пошук слів|знайти слово|пошук фрази|поиск слова|найти слово)\s+(.+)$/i
         );
@@ -317,6 +348,52 @@ export default function SimulationMode() {
             writingDeskRef.current?.findAndJumpToPhrase(term);
             setStatus(`Курсор переведено на: «${term}»`);
             return;
+        }
+
+        // Voice replacement: "замінити на ..." or "замінити X на Y"
+        const replaceCmd = parseReplaceWordCommand(cleanTranscript);
+        if (replaceCmd) {
+            const target = replaceCmd.targetPhrase || wordSearchQuery.trim();
+            if (!target) {
+                setStatus("Спочатку скажіть «пошук слова» або вкажіть «замінити старе на нове»");
+                return;
+            }
+            setDraft((prev) => {
+                const res = replaceFirstCaseInsensitive(prev, target, replaceCmd.replacement);
+                if (res.replaced) {
+                    setWordSearchQuery(replaceCmd.replacement);
+                    setStatus(`Замінено «${target}» на «${replaceCmd.replacement}»`);
+                    return res.next;
+                }
+                setStatus(`Не знайдено «${target}» для заміни`);
+                return prev;
+            });
+            return;
+        }
+
+        // Paragraph jump / delete: "абзац 2", "останній абзац", "стерти абзац 3"
+        const paraCmd = parseParagraphCommand(cleanTranscript);
+        if (paraCmd) {
+            if (paraCmd.action === "jump_index") {
+                writingDeskRef.current?.jumpToParagraph(paraCmd.index);
+                setStatus(`Перехід до абзацу #${paraCmd.index}`);
+                return;
+            }
+            if (paraCmd.action === "jump_last") {
+                writingDeskRef.current?.jumpToParagraph("last");
+                setStatus("Перехід до останнього абзацу");
+                return;
+            }
+            if (paraCmd.action === "delete_index") {
+                setDraft((d) => deleteParagraphFromText(d, paraCmd.index));
+                setStatus(`Стерто абзац #${paraCmd.index}`);
+                return;
+            }
+            if (paraCmd.action === "delete_last") {
+                setDraft((d) => deleteParagraphFromText(d, "last"));
+                setStatus("Стерто останній абзац");
+                return;
+            }
         }
 
         // Line jump 1..500: "рядок 20", "рядок 150", etc.
@@ -348,6 +425,37 @@ export default function SimulationMode() {
             if (now - lastCmdAt.current < 700) return;
             lastCmdAt.current = now;
 
+            if (cmd.id === "toggle_hints") {
+                setHintsVisible((prev) => {
+                    const next = !prev;
+                    setStatus(next ? "Підказки увімкнено" : "Підказки сховано");
+                    return next;
+                });
+                return;
+            }
+            if (cmd.id === "generate_seo") {
+                const seo = generateSeoFromBody(draft, postTitle);
+                if (!seo.slug && !seo.title) {
+                    setStatus("Спочатку надиктуйте текст статті для генерації SEO");
+                    return;
+                }
+                if (seo.title) setPostTitle(seo.title);
+                if (seo.slug) setSlugRaw(seo.slug);
+                if (seo.metaDescription) setMetaDescription(seo.metaDescription);
+                setStatus("Згенеровано заголовок, SEO-слаг та опис");
+                toast.success("SEO-дані згенеровано з тексту статті");
+                return;
+            }
+            if (cmd.id === "next_match") {
+                const ok = writingDeskRef.current?.nextMatch();
+                if (!ok) setStatus("Немає активного пошуку слова для переходу далі");
+                return;
+            }
+            if (cmd.id === "prev_match") {
+                const ok = writingDeskRef.current?.prevMatch();
+                if (!ok) setStatus("Немає активного пошуку слова для переходу назад");
+                return;
+            }
             if (cmd.id === "start_word_search") {
                 setAwaitingWordSearchTerm(true);
                 writingDeskRef.current?.focusWordSearch();
@@ -462,7 +570,7 @@ export default function SimulationMode() {
         }
 
         setDraft((d) => formatSmartPunctuation(d, cleanTranscript));
-    }, [awaitingWordSearchTerm, writeStep, savePost, closeArticleToSearch, startArticleFlow]);
+    }, [awaitingWordSearchTerm, wordSearchQuery, draft, postTitle, writeStep, savePost, closeArticleToSearch, startArticleFlow]);
 
     const onFinal = useCallback(
         (text) => {
@@ -545,7 +653,7 @@ export default function SimulationMode() {
             return "Скажіть назву/номер статті, «дві колонки», «одна колонка» або «опублікувати».";
         }
         if (mode === "write") {
-            return "L.U.N.O.S. SPACE: «рядок 1…500», «пошук слова», «стерти 2…20 слів» або «закрити статтю».";
+            return "L.U.N.O.S. SPACE: «пошук слова», «замінити на…», «абзац 2», «авто seo» або «рядок 1…500».";
         }
         return "Натисніть на мікрофон і скажіть: «блог», «пошук» або «заявки»";
     }, [mode, searchOpen]);
@@ -641,10 +749,11 @@ export default function SimulationMode() {
 
             {/* Chaotically floating editor hints to the RIGHT of the voice orb */}
             <AnimatePresence>
-                {mode === "write" ? (
+                {mode === "write" && hintsVisible ? (
                     <EditorFloatingHints
                         key="editor-floating-hints"
                         hints={EDITOR_FLOATING_HINTS}
+                        level={level}
                         onTrigger={(hint) => {
                             if (hint?.phrases?.[0]) applyWrite(hint.phrases[0]);
                         }}
@@ -670,13 +779,14 @@ export default function SimulationMode() {
                         step={writeStep}
                         slug={generatedSlug}
                         postTitle={postTitle}
+                        metaDescription={metaDescription}
                         text={draft}
                         busy={level > 0.08 || Boolean(interim)}
                         wordSearchQuery={wordSearchQuery}
                         onWordSearchQueryChange={setWordSearchQuery}
-                        onWordSearchMatch={(term, found, lineNum) => {
+                        onWordSearchMatch={(term, found, lineNum, curIdx, total) => {
                             if (found) {
-                                setStatus(`Знайдено «${term}» на рядку #${lineNum}`);
+                                setStatus(`Збіг ${curIdx}/${total} для «${term}» на рядку #${lineNum}`);
                             } else {
                                 setStatus(`Слово/фразу «${term}» не знайдено в тексті`);
                             }

@@ -1,12 +1,13 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Search, Sparkles, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Search, Sparkles, X } from "lucide-react";
 
 const WritingDesk = forwardRef(function WritingDesk(
     {
         step = "slug",
         slug = "",
         postTitle = "",
+        metaDescription = "",
         text = "",
         busy = false,
         wordSearchQuery = "",
@@ -20,11 +21,23 @@ const WritingDesk = forwardRef(function WritingDesk(
     const bodyRef = useRef(null);
     const searchInputRef = useRef(null);
     const [activeLine, setActiveLine] = useState(1);
+    const [matchIndex, setMatchIndex] = useState(0);
+    const [totalMatches, setTotalMatches] = useState(0);
 
     const lines = useMemo(() => {
         const splitLines = String(text || "").split("\n");
         return splitLines.length > 0 ? splitLines : [""];
     }, [text]);
+
+    const scrollToLineIndex = (lineIdx) => {
+        const el = bodyRef.current;
+        if (!el) return;
+        const computed = window.getComputedStyle(el);
+        const lineHeight = parseFloat(computed.lineHeight) || 24;
+        const clampedIdx = Math.min(Math.max(0, lineIdx), Math.max(0, lines.length - 1));
+        const scrollTarget = Math.max(0, clampedIdx * lineHeight - el.clientHeight * 0.3);
+        el.scrollTop = scrollTarget;
+    };
 
     const scrollToBottom = () => {
         if (step !== "body") {
@@ -60,11 +73,7 @@ const WritingDesk = forwardRef(function WritingDesk(
         requestAnimationFrame(() => {
             const el = bodyRef.current;
             if (!el) return;
-            const computed = window.getComputedStyle(el);
-            const lineHeight = parseFloat(computed.lineHeight) || 24;
-            const targetIdx = Math.min(targetLine - 1, Math.max(0, lines.length - 1));
-            const scrollTarget = Math.max(0, targetIdx * lineHeight - el.clientHeight * 0.3);
-            el.scrollTop = scrollTarget;
+            scrollToLineIndex(targetLine - 1);
             el.focus();
 
             const allLines = (el.value || "").split("\n");
@@ -77,10 +86,81 @@ const WritingDesk = forwardRef(function WritingDesk(
         });
     };
 
+    const jumpToParagraph = (indexOrLast) => {
+        if (step !== "body") {
+            onStepChange?.("body");
+        }
+        requestAnimationFrame(() => {
+            const el = bodyRef.current;
+            if (!el) return;
+            const fullText = el.value || "";
+            const paragraphs = fullText.split(/\n\s*\n/);
+            if (!paragraphs.length) return;
+
+            const targetIdx =
+                indexOrLast === "last"
+                    ? paragraphs.length - 1
+                    : Math.min(Math.max(0, (Number(indexOrLast) || 1) - 1), paragraphs.length - 1);
+
+            let charStart = 0;
+            for (let i = 0; i < targetIdx; i++) {
+                const foundIdx = fullText.indexOf(paragraphs[i], charStart);
+                charStart = foundIdx >= 0 ? foundIdx + paragraphs[i].length : charStart;
+            }
+            const actualStart = fullText.indexOf(paragraphs[targetIdx], charStart);
+            const safeStart = actualStart >= 0 ? actualStart : 0;
+            const lineNum = fullText.slice(0, safeStart).split("\n").length;
+
+            scrollToLineIndex(lineNum - 1);
+            el.focus();
+            el.setSelectionRange(safeStart, safeStart);
+            setActiveLine(lineNum);
+        });
+        return true;
+    };
+
     const focusWordSearch = () => {
         requestAnimationFrame(() => {
             searchInputRef.current?.focus();
         });
+    };
+
+    const selectOccurrence = (needle, occurrenceIdx = 0) => {
+        const el = bodyRef.current;
+        const fullText = String(text || "");
+        const cleanNeedle = (needle || "").trim();
+        if (!el || !cleanNeedle) return false;
+
+        const lowerText = fullText.toLowerCase();
+        const lowerNeedle = cleanNeedle.toLowerCase();
+        const positions = [];
+        let fromPos = 0;
+        while (fromPos < lowerText.length) {
+            const found = lowerText.indexOf(lowerNeedle, fromPos);
+            if (found === -1) break;
+            positions.push(found);
+            fromPos = found + Math.max(1, lowerNeedle.length);
+        }
+
+        if (!positions.length) {
+            setTotalMatches(0);
+            setMatchIndex(0);
+            onWordSearchMatch?.(cleanNeedle, false, null, 0, 0);
+            return false;
+        }
+
+        const safeIdx = ((occurrenceIdx % positions.length) + positions.length) % positions.length;
+        const pos = positions[safeIdx];
+        const lineNum = fullText.slice(0, pos).split("\n").length;
+
+        setTotalMatches(positions.length);
+        setMatchIndex(safeIdx);
+        scrollToLineIndex(lineNum - 1);
+        el.focus();
+        el.setSelectionRange(pos, pos + cleanNeedle.length);
+        setActiveLine(lineNum);
+        onWordSearchMatch?.(cleanNeedle, true, lineNum, safeIdx + 1, positions.length);
+        return true;
     };
 
     const findAndJumpToPhrase = (phrase) => {
@@ -93,26 +173,18 @@ const WritingDesk = forwardRef(function WritingDesk(
         }
 
         requestAnimationFrame(() => {
-            const el = bodyRef.current;
-            if (!el) return;
-            const fullText = el.value || "";
-            const idx = fullText.toLowerCase().indexOf(needle.toLowerCase());
-            if (idx === -1) {
-                onWordSearchMatch?.(needle, false, null);
-                return;
-            }
+            selectOccurrence(needle, 0);
+        });
+        return true;
+    };
 
-            const beforeMatch = fullText.slice(0, idx);
-            const lineNum = beforeMatch.split("\n").length;
-            const computed = window.getComputedStyle(el);
-            const lineHeight = parseFloat(computed.lineHeight) || 24;
-            const scrollTarget = Math.max(0, (lineNum - 1) * lineHeight - el.clientHeight * 0.3);
-
-            el.scrollTop = scrollTarget;
-            el.focus();
-            el.setSelectionRange(idx, idx + needle.length);
-            setActiveLine(lineNum);
-            onWordSearchMatch?.(needle, true, lineNum);
+    const cycleMatch = (delta = 1) => {
+        if (!wordSearchQuery.trim()) return false;
+        if (step !== "body") {
+            onStepChange?.("body");
+        }
+        requestAnimationFrame(() => {
+            selectOccurrence(wordSearchQuery.trim(), matchIndex + delta);
         });
         return true;
     };
@@ -121,8 +193,11 @@ const WritingDesk = forwardRef(function WritingDesk(
         scrollToBottom,
         scrollToTop,
         jumpToLine,
+        jumpToParagraph,
         focusWordSearch,
         findAndJumpToPhrase,
+        nextMatch: () => cycleMatch(1),
+        prevMatch: () => cycleMatch(-1),
     }));
 
     useEffect(() => {
@@ -161,7 +236,7 @@ const WritingDesk = forwardRef(function WritingDesk(
                             Голосовий редактор статті
                         </h2>
                         <p className="text-[11px] text-[#0A44CA]/65">
-                            Рядок #{activeLine} з {lines.length} • скажіть «рядок 1…500» або «пошук слова»
+                            Рядок #{activeLine} з {lines.length} • «рядок 1…500», «абзац 2», «замінити на…»
                         </p>
                     </div>
                 </div>
@@ -199,30 +274,61 @@ const WritingDesk = forwardRef(function WritingDesk(
                     ))}
                 </div>
 
-                {/* Word/phrase search input inside article */}
-                <div className="relative flex items-center">
-                    <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#0A44CA]/50" />
-                    <input
-                        ref={searchInputRef}
-                        type="text"
-                        value={wordSearchQuery}
-                        onChange={(e) => {
-                            onWordSearchQueryChange?.(e.target.value);
-                            if (e.target.value.trim()) {
-                                findAndJumpToPhrase(e.target.value);
-                            }
-                        }}
-                        placeholder="Пошук слова або фрази…"
-                        className="w-48 rounded-xl border border-[#0A44CA]/15 bg-[#F8FAFF] py-1.5 pl-8 pr-6 text-[11.5px] font-medium text-[#0A44CA] placeholder-[#0A44CA]/45 outline-none transition focus:border-[#0A44CA]/45 focus:bg-white"
-                    />
-                    {wordSearchQuery ? (
-                        <button
-                            type="button"
-                            onClick={() => onWordSearchQueryChange?.("")}
-                            className="absolute right-2 text-[11px] font-bold text-[#0A44CA]/60 hover:text-[#0A44CA]"
-                        >
-                            ×
-                        </button>
+                {/* Word/phrase search input + match cycling inside article */}
+                <div className="flex items-center gap-1">
+                    <div className="relative flex items-center">
+                        <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#0A44CA]/50" />
+                        <input
+                            ref={searchInputRef}
+                            type="text"
+                            value={wordSearchQuery}
+                            onChange={(e) => {
+                                onWordSearchQueryChange?.(e.target.value);
+                                if (e.target.value.trim()) {
+                                    findAndJumpToPhrase(e.target.value);
+                                } else {
+                                    setTotalMatches(0);
+                                    setMatchIndex(0);
+                                }
+                            }}
+                            placeholder="Пошук слова або фрази…"
+                            className="w-44 rounded-xl border border-[#0A44CA]/15 bg-[#F8FAFF] py-1.5 pl-8 pr-6 text-[11.5px] font-medium text-[#0A44CA] placeholder-[#0A44CA]/45 outline-none transition focus:border-[#0A44CA]/45 focus:bg-white"
+                        />
+                        {wordSearchQuery ? (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    onWordSearchQueryChange?.("");
+                                    setTotalMatches(0);
+                                    setMatchIndex(0);
+                                }}
+                                className="absolute right-2 text-[11px] font-bold text-[#0A44CA]/60 hover:text-[#0A44CA]"
+                            >
+                                ×
+                            </button>
+                        ) : null}
+                    </div>
+
+                    {totalMatches > 0 ? (
+                        <div className="flex items-center gap-0.5 rounded-xl border border-[#0A44CA]/15 bg-[#F2F6FF] px-1.5 py-1 text-[10.5px] font-semibold text-[#0A44CA]">
+                            <span>{matchIndex + 1}/{totalMatches}</span>
+                            <button
+                                type="button"
+                                onClick={() => cycleMatch(-1)}
+                                title="Попередній збіг"
+                                className="rounded p-0.5 hover:bg-white"
+                            >
+                                <ChevronUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => cycleMatch(1)}
+                                title="Наступний збіг"
+                                className="rounded p-0.5 hover:bg-white"
+                            >
+                                <ChevronDown className="h-3.5 w-3.5" />
+                            </button>
+                        </div>
                     ) : null}
                 </div>
             </div>
@@ -245,6 +351,17 @@ const WritingDesk = forwardRef(function WritingDesk(
                         {postTitle || "Заголовок ще не задано…"}
                     </div>
                 </div>
+
+                {metaDescription ? (
+                    <div>
+                        <label className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">
+                            SEO Meta Description
+                        </label>
+                        <div className="mt-1 rounded-xl border border-[#0A44CA]/12 bg-[#F2F6FF] px-3 py-1.5 text-[11.5px] text-[#0A44CA]/85">
+                            {metaDescription}
+                        </div>
+                    </div>
+                ) : null}
 
                 <div>
                     <div className="flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-wider text-[#0A44CA]/60">

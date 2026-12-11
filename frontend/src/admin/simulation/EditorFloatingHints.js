@@ -3,15 +3,18 @@ import { Sparkles } from "lucide-react";
 
 /**
  * Chaotically floating hint bubbles on the right side of the voice orb.
+ * Reacts subtly to voice level (`level`).
  */
-export default function EditorFloatingHints({ hints = [], onTrigger }) {
+export default function EditorFloatingHints({ hints = [], level = 0, onTrigger }) {
     if (!hints.length) return null;
+
+    const voiceBoost = Math.min(1, Math.max(0, level || 0));
 
     return (
         <div className="pointer-events-none fixed bottom-16 right-4 top-28 z-30 flex flex-wrap content-center justify-end gap-2.5 overflow-hidden p-2 md:left-[62%]">
             {hints.map((hint, idx) => {
-                const driftX = ((idx % 3) - 1) * 14;
-                const driftY = (idx % 2 === 0 ? -1 : 1) * (10 + (idx % 4) * 4);
+                const driftX = (((idx % 3) - 1) * 14) * (1 + voiceBoost * 0.45);
+                const driftY = ((idx % 2 === 0 ? -1 : 1) * (10 + (idx % 4) * 4)) * (1 + voiceBoost * 0.45);
                 const tilt = ((idx % 5) - 2) * 2.5;
                 const duration = 3.4 + (idx % 4) * 0.65;
 
@@ -26,7 +29,7 @@ export default function EditorFloatingHints({ hints = [], onTrigger }) {
                             x: [0, driftX, -driftX * 0.6, 0],
                             y: [0, driftY, -driftY * 0.75, 0],
                             rotate: [0, tilt, -tilt * 0.7, 0],
-                            scale: [1, 1.03, 0.985, 1],
+                            scale: [1, 1.03 + voiceBoost * 0.03, 0.985, 1],
                         }}
                         exit={{ opacity: 0, x: 24, scale: 0.9 }}
                         transition={{
