@@ -1400,6 +1400,10 @@ export function Blocks({ blocks }) {
     return list.map((b, i) => {
         const Renderer = RENDERERS[b?.type];
         if (!Renderer) return null;
+        const hasDesign = b.designClass || b.minHeight || b.animated || b.colSpan;
+        if (!hasDesign) {
+            return <Renderer key={b.id || `${b.type}-${i}`} b={b} asH1={i === firstH1Idx} />;
+        }
         const style = {};
         if (b.minHeight) style.minHeight = `${b.minHeight}px`;
         const cls = [
