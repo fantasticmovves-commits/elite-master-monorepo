@@ -76,11 +76,6 @@ function scrollTextareaToCharIndex(el, text, charIndex) {
     });
 }
 
-/**
- * Live 3-step article composer for L.U.N.O.S. SPACE.
- * Supports half-screen and fullscreen editor modes, accurate auto-scroll to selected words/matches,
- * line jump (1..500), and paragraph jump/select.
- */
 const WritingDesk = forwardRef(function WritingDesk(
     {
         step = "slug",
@@ -121,7 +116,6 @@ const WritingDesk = forwardRef(function WritingDesk(
         return positions;
     }, [text, wordSearchQuery]);
 
-    // Auto-scroll to bottom when dictating new text (unless searching/selecting a word)
     useEffect(() => {
         if (step === "body" && bodyRef.current && !wordSearchQuery) {
             bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
@@ -167,82 +161,6 @@ const WritingDesk = forwardRef(function WritingDesk(
     };
 
     useImperativeHandle(ref, () => ({
-        scrollToBottom: () => {
-            if (step !== "body") onStepChange?.("body");
-            requestAnimationFrame(() => {
-                const el = bodyRef.current;
-                if (!el) return;
-                el.focus({ preventScroll: true });
-                const len = el.value.length;
-                el.setSelectionRange(len, len);
-                el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-            });
-        },
-        scrollToTop: () => {
-            if (step !== "body") onStepChange?.("body");
-            requestAnimationFrame(() => {
-                const el = bodyRef.current;
-                if (!el) return;
-                el.focus({ preventScroll: true });
-                el.setSelectionRange(0, 0);
-                el.scrollTo({ top: 0, behavior: "smooth" });
-            });
-        },
-        jumpToLine: (lineNumber) => {
-            if (step !== "body") onStepChange?.("body");
-            requestAnimationFrame(() => {
-                const el = bodyRef.current;
-                if (!el) return;
-                const src = String(text || "");
-                const allLines = src.split("\n");
-                const targetLine = Math.min(Math.max(1, Number(lineNumber) || 1), Math.max(1, allLines.length));
-                let charStart = 0;
-                for (let i = 0; i < targetLine - 1; i++) {
-                    charStart += (allLines[i]?.length || 0) + 1;
-                }
-                const lineLen = allLines[targetLine - 1]?.length || 0;
-                setActiveLine(targetLine);
-                el.focus({ preventScroll: true });
-                el.setSelectionRange(charStart, charStart + lineLen);
-                scrollTextareaToCharIndex(el, src, charStart);
-            });
-        },
-        jumpToParagraph: (indexOrLast, selectWhole = false) => {
-            if (step !== "body") onStepChange?.("body");
-            requestAnimationFrame(() => {
-                const el = bodyRef.current;
-                if (!el) return;
-                const src = String(text || "");
-                const paraRegex = /[^\n]+(?:\n(?!\n)[^\n]+)*/g;
-                const blocks = [];
-                let m;
-                while ((m = paraRegex.exec(src)) !== null) {
-                    blocks.push({ start: m.index, end: m.index + m[0].length });
-                }
-                if (!blocks.length) return;
-                const targetIdx =
-                    indexOrLast === "last"
-                        ? blocks.length - 1
-                        : Math.min(Math.max(0, (Number(indexOrLast) || 1) - 1), blocks.length - 1);
-                const target = blocks[targetIdx];
-                const lineNum = src.slice(0, target.start).split("\n").length;
-                setActiveLine(lineNum);
-                el.focus({ preventScroll: true });
-                el.setSelectionRange(target.start, selectWhole ? target.end : target.start);
-                scrollTextareaToCharIndex(el, src, target.start);
-            });
-        },
-        getSelectionInfo: () => {
-            const el = bodyRef.current;
-            if (!el) return null;
-            const start = el.selectionStart ?? 0;
-            const end = el.selectionEnd ?? 0;
-            return {
-                start,
-                end,
-                selectedText: String(text || "").slice(start, end),
-            };
-        },
         focusWordSearch: () => {
             searchInputRef.current?.focus();
         },
@@ -269,7 +187,6 @@ const WritingDesk = forwardRef(function WritingDesk(
                     : "w-full max-w-[33rem] rounded-3xl p-5")
             }
         >
-            {/* Header + screen mode buttons + close button */}
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#0A44CA]/10 pb-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                     {STEPS.map((s, idx) => {
@@ -303,7 +220,6 @@ const WritingDesk = forwardRef(function WritingDesk(
                     <button
                         type="button"
                         onClick={() => onToggleFullscreen?.(false)}
-                        title="Голосовий еквівалент: «На пів екрана»"
                         className={
                             "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition " +
                             (!isFullscreen
@@ -318,7 +234,6 @@ const WritingDesk = forwardRef(function WritingDesk(
                     <button
                         type="button"
                         onClick={() => onToggleFullscreen?.(true)}
-                        title="Голосовий еквівалент: «На весь екран»"
                         className={
                             "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition " +
                             (isFullscreen
@@ -334,7 +249,6 @@ const WritingDesk = forwardRef(function WritingDesk(
                         <button
                             type="button"
                             onClick={onClose}
-                            title="Закрити статтю («закрити статтю»)"
                             className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#0A44CA]/15 bg-white text-[#0A44CA]/70 transition hover:bg-red-50 hover:text-red-600"
                         >
                             <X className="h-3.5 w-3.5" />
@@ -356,7 +270,7 @@ const WritingDesk = forwardRef(function WritingDesk(
                         setMatchIndex(0);
                         if (v.trim()) jumpToMatchAt(0, v);
                     }}
-                    placeholder="Пошук / виділення слова («виділи слово ...»)"
+                    placeholder="Виділити слово («виділи слово ...»)"
                     className="w-full bg-transparent text-[12px] text-slate-800 placeholder:text-[#0A44CA]/40 focus:outline-none"
                 />
                 {matchPositions.length > 0 ? (
@@ -397,7 +311,6 @@ const WritingDesk = forwardRef(function WritingDesk(
                 ) : null}
             </div>
 
-            {/* Step 1: Slug */}
             <div
                 onClick={() => onStepChange?.("slug")}
                 className={
@@ -407,16 +320,14 @@ const WritingDesk = forwardRef(function WritingDesk(
                         : "border-transparent bg-slate-50/70 hover:border-[#0A44CA]/15")
                 }
             >
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#0A44CA]/60">
-                    <span>SEO Слаг (URL)</span>
-                    {step === "slug" ? <span className="text-[#0A44CA]">Скажіть «закрити слаг»</span> : null}
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#0A44CA]/60">
+                    SEO Слаг (URL)
                 </div>
                 <div className="mt-0.5 truncate font-mono text-[12.5px] font-semibold text-[#0A44CA]">
-                    {slug ? `/blog/${slug}` : <span className="font-sans font-normal text-[#0A44CA]/35">Надиктуйте слаг…</span>}
+                    {slug ? `/blog/${slug}` : <span className="font-sans font-normal text-[#0A44CA]/35">Слаг…</span>}
                 </div>
             </div>
 
-            {/* Step 2: Article Title */}
             <div
                 onClick={() => onStepChange?.("title")}
                 className={
@@ -426,21 +337,17 @@ const WritingDesk = forwardRef(function WritingDesk(
                         : "border-transparent bg-slate-50/70 hover:border-[#0A44CA]/15")
                 }
             >
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#0A44CA]/60">
-                    <span>Заголовок статті</span>
-                    {step === "title" ? <span className="text-[#0A44CA]">Скажіть «закінчити заголовок»</span> : null}
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#0A44CA]/60">
+                    Заголовок статті
                 </div>
                 <div className="mt-0.5 line-clamp-1 text-[14px] font-bold text-[#0F172A]">
-                    {postTitle || <span className="font-normal text-[#0A44CA]/35">Назва з’явиться тут…</span>}
+                    {postTitle || <span className="font-normal text-[#0A44CA]/35">Заголовок…</span>}
                 </div>
                 {metaDescription ? (
-                    <div className="mt-1 line-clamp-1 text-[11px] text-slate-500">
-                        Meta: {metaDescription}
-                    </div>
+                    <div className="mt-1 line-clamp-1 text-[11px] text-slate-500">Meta: {metaDescription}</div>
                 ) : null}
             </div>
 
-            {/* Step 3: Article Body with line indicator + scroll controls */}
             <div
                 onClick={() => onStepChange?.("body")}
                 className={
@@ -459,7 +366,7 @@ const WritingDesk = forwardRef(function WritingDesk(
                         </span>
                     </div>
                     <span className="text-[10.5px] font-medium normal-case text-[#0A44CA]/65">
-                        {busy ? "Записую…" : "«скрол вниз» • «на весь екран»"}
+                        {busy ? "Слухаю…" : "«виділи слово ...» • «наступний збіг»"}
                     </span>
                 </div>
 
@@ -467,7 +374,7 @@ const WritingDesk = forwardRef(function WritingDesk(
                     ref={bodyRef}
                     readOnly
                     value={text}
-                    placeholder="Надиктуйте текст статті: «новий абзац», «крапка», «кома», «виділи слово ...»"
+                    placeholder="Текст статті…"
                     className={
                         "w-full flex-1 resize-none bg-transparent text-[14px] leading-relaxed text-[#0F172A] placeholder:text-[#0A44CA]/35 focus:outline-none selection:bg-[#2563EB] selection:text-white " +
                         (isFullscreen ? "min-h-[260px]" : "h-40")

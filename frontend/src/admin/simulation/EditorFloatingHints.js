@@ -1,10 +1,6 @@
 import { motion } from "framer-motion";
 import { Sparkles, Wand2 } from "lucide-react";
 
-/**
- * Chaotically floating hint bubbles on the right side of the voice orb.
- * Remains visible in both half-screen and fullscreen editor modes without overlapping the text area.
- */
 export default function EditorFloatingHints({
     hints = [],
     highlightedIds = [],
