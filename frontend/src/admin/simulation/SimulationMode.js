@@ -1022,6 +1022,22 @@ export default function SimulationMode() {
                 }}
             />
 
+            <PageSearchDrawer
+                open={pageSearchOpen && mode === "navigate"}
+                pages={pages}
+                loading={loadingPages}
+                query={pageSearchQuery}
+                onQueryChange={setPageSearchQuery}
+                onSelectPage={(page) => {
+                    setPageSearchOpen(false);
+                    setStatus("Обрано: " + (page.title?.ua || page.slug || "сторінка"));
+                }}
+                onPublishPage={() => {}}
+                twoColumnsWithMaterials={false}
+                onSetTwoColumnsMaterials={() => {}}
+                onClose={() => setPageSearchOpen(false)}
+            />
+
             {/* Floating navigation hints */}
             <AnimatePresence>
                 {mode === "navigate" && !searchOpen ? (
