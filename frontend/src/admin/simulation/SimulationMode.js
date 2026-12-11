@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Mic, MicOff, Save, X } from "lucide-react";
+import { Hand, Mic, MicOff, Radio, Save, X } from "lucide-react";
 import VoiceOrb from "./VoiceOrb";
 import HintClouds from "./HintClouds";
 import WritingDesk from "./WritingDesk";
@@ -47,9 +47,6 @@ function normalizePostBody(post) {
     return post.body?.ua || post.body?.ru || "";
 }
 
-/**
- * Deletes the last `count` words while preserving newlines/paragraphs cleanly.
- */
 function removeLastNWords(text, count) {
     const src = String(text || "");
     if (!src.trim()) return "";
@@ -69,16 +66,12 @@ function removeLastNWords(text, count) {
     return before;
 }
 
-/**
- * Deletes a specific range [start, end) and cleans duplicate spaces around the cut.
- */
 function deleteRangeClean(src, start, end) {
     const s = Math.max(0, Math.min(start, src.length));
     const e = Math.max(s, Math.min(end, src.length));
     const left = src.slice(0, s);
     const right = src.slice(e);
-    const joined = `${left}${right}`.replace(/[ \t]{2,}/g, " ");
-    return joined;
+    return `${left}${right}`.replace(/[ \t]{2,}/g, " ");
 }
 
 function insertAroundWord(src, anchorWord, content, position = "after") {
@@ -141,6 +134,7 @@ export default function SimulationMode() {
     const [section, setSection] = useState(null); // null = root
     const [mode, setMode] = useState("navigate"); // navigate | write
     const [writeStep, setWriteStep] = useState("slug"); // slug | title | body
+    const [editorFullscreen, setEditorFullscreen] = useState(false);
     const [editingPostId, setEditingPostId] = useState(null);
     const [slugRaw, setSlugRaw] = useState("");
     const [postTitle, setPostTitle] = useState("");
@@ -151,8 +145,12 @@ export default function SimulationMode() {
     const [wordSearchQuery, setWordSearchQuery] = useState("");
     const [highlightedHintIds, setHighlightedHintIds] = useState([]);
     const [hintsVisible, setHintsVisible] = useState(true);
-    const [status, setStatus] = useState("Натисніть мікрофон і говоріть");
+    const [status, setStatus] = useState("Відкритий мікрофон активний — говоріть");
     const [lang, setLang] = useState("uk-UA");
+
+    // Microphone mode: "open" (default hands-free) or "ptt" (push-to-talk)
+    const [micMode, setMicMode] = useState("open");
+    const [pttHolding, setPttHolding] = useState(false);
 
     // Blog search drawer state
     const [searchOpen, setSearchOpen] = useState(false);
@@ -241,6 +239,7 @@ export default function SimulationMode() {
 
     const closeArticleToSearch = useCallback(async () => {
         setEditingPostId(null);
+        setEditorFullscreen(false);
         setSlugRaw("");
         setPostTitle("");
         setMetaDescription("");
@@ -265,6 +264,7 @@ export default function SimulationMode() {
         const slugText = post.slug || buildSeoSlug(titleText);
 
         setEditingPostId(id);
+        setEditorFullscreen(false);
         setSlugRaw(slugText);
         setPostTitle(titleText);
         setMetaDescription("");
@@ -349,6 +349,7 @@ export default function SimulationMode() {
             );
             setStatus(published ? "Опубліковано" : "Збережено");
             setEditingPostId(null);
+            setEditorFullscreen(false);
             setSlugRaw("");
             setPostTitle("");
             setMetaDescription("");
@@ -368,6 +369,7 @@ export default function SimulationMode() {
     const startArticleFlow = useCallback(() => {
         setSearchOpen(false);
         setEditingPostId(null);
+        setEditorFullscreen(false);
         setSlugRaw("");
         setPostTitle("");
         setMetaDescription("");
@@ -441,7 +443,7 @@ export default function SimulationMode() {
         const cleanTranscript = (transcript || "").trim();
         if (!cleanTranscript) return;
 
-        // Voice language switching: "мова рус", "перемкнути на українську", etc.
+        // Voice language switching
         const langCmd = parseLanguageSwitchCommand(cleanTranscript);
         if (langCmd?.lang) {
             setLang(langCmd.lang);
@@ -449,7 +451,7 @@ export default function SimulationMode() {
             return;
         }
 
-        // Direct step jump: "перейти до заголовка", "перейти до тексту", "перейти до слагу"
+        // Direct step jump
         const stepCmd = parseStepJumpCommand(cleanTranscript);
         if (stepCmd?.step) {
             setWriteStep(stepCmd.step);
@@ -463,7 +465,7 @@ export default function SimulationMode() {
             return;
         }
 
-        // Select/highlight a specific word: "виділи слово автомобіль", "виділити слово насос"
+        // Select/highlight a specific word: "виділи слово автомобіль"
         const selectWordCmd = parseSelectWordCommand(cleanTranscript);
         if (selectWordCmd?.word) {
             writingDeskRef.current?.findAndJumpToPhrase(selectWordCmd.word);
@@ -481,7 +483,7 @@ export default function SimulationMode() {
             return;
         }
 
-        // Direct voice search phrase: "пошук слова компресор" or "знайти слово тиск"
+        // Direct voice search phrase: "пошук слова компресор"
         const inlineSearchMatch = cleanTranscript.match(
             /^(?:пошук слова|пошук слів|знайти слово|пошук фрази|поиск слова|найти слово)\s+(.+)$/i
         );
@@ -493,7 +495,7 @@ export default function SimulationMode() {
             return;
         }
 
-        // Insert before/after a word: "вставити після слово тиск ..."
+        // Insert before/after a word
         const insertCmd = parseInsertAroundWordCommand(cleanTranscript);
         if (insertCmd) {
             pushUndoSnapshot();
@@ -513,7 +515,7 @@ export default function SimulationMode() {
             return;
         }
 
-        // Voice replacement: "замінити на ..." or "замінити X на Y"
+        // Voice replacement
         const replaceCmd = parseReplaceWordCommand(cleanTranscript);
         if (replaceCmd) {
             const target = replaceCmd.targetPhrase || wordSearchQuery.trim();
@@ -535,7 +537,7 @@ export default function SimulationMode() {
             return;
         }
 
-        // Paragraph jump / select / delete: "абзац 2", "виділити абзац 2", "стерти абзац 3"
+        // Paragraph jump / select / delete
         const paraCmd = parseParagraphCommand(cleanTranscript);
         if (paraCmd) {
             if (paraCmd.action === "jump_index") {
@@ -576,7 +578,7 @@ export default function SimulationMode() {
             }
         }
 
-        // Line jump 1..500: "рядок 20", "рядок 150", etc.
+        // Line jump 1..500
         const lineCmd = parseLineJumpCommand(cleanTranscript);
         if (lineCmd) {
             writingDeskRef.current?.jumpToLine(lineCmd.lineNumber);
@@ -584,7 +586,7 @@ export default function SimulationMode() {
             return;
         }
 
-        // Delete 1..20 words or single word: "стерти слово", "стерти 2 слова", "стерти 5 слів", etc.
+        // Delete 1..20 words or single word
         const delWordsCmd = parseDeleteWordsCommand(cleanTranscript);
         if (delWordsCmd) {
             pushUndoSnapshot();
@@ -609,6 +611,16 @@ export default function SimulationMode() {
 
             activateRelatedHints(cmd.id);
 
+            if (cmd.id === "editor_fullscreen") {
+                setEditorFullscreen(true);
+                setStatus("Редактор розгорнуто на весь екран");
+                return;
+            }
+            if (cmd.id === "editor_halfscreen") {
+                setEditorFullscreen(false);
+                setStatus("Редактор відкрито на пів екрана");
+                return;
+            }
             if (cmd.id === "select_word") {
                 setAwaitingWordSearchTerm(true);
                 writingDeskRef.current?.focusWordSearch();
@@ -886,9 +898,31 @@ export default function SimulationMode() {
         onFinal,
     });
 
-    const toggleMic = () => {
-        if (listening) stop();
-        else start();
+    // Enforce mic mode behavior:
+    // - "open": open mic runs continuously by default
+    // - "ptt": push-to-talk listens only while holding the PTT button
+    useEffect(() => {
+        if (!entered) return;
+        if (micMode === "open") {
+            if (!listening) start();
+        } else if (micMode === "ptt") {
+            if (pttHolding && !listening) start();
+            if (!pttHolding && listening) stop();
+        }
+    }, [entered, micMode, pttHolding, listening, start, stop]);
+
+    const switchToOpenMic = () => {
+        setMicMode("open");
+        setPttHolding(false);
+        start();
+        setStatus("Відкритий мікрофон увімкнено");
+    };
+
+    const closeOpenMic = () => {
+        setMicMode("ptt");
+        setPttHolding(false);
+        stop();
+        setStatus("Відкритий мікрофон закрито — утримуйте кнопку «Тримати і говорити»");
     };
 
     const level = useVoiceLevel(listening && entered);
@@ -902,9 +936,9 @@ export default function SimulationMode() {
             return "Скажіть назву/номер статті, «дві колонки», «одна колонка» або «опублікувати».";
         }
         if (mode === "write") {
-            return "L.U.N.O.S. SPACE: «виділи слово ...» → підсвітить «стерти виділене слово» та наступні збіги.";
+            return "Скажіть «на весь екран», «на пів екрана», «виділи слово ...» або «наступний збіг».";
         }
-        return "Натисніть на мікрофон і скажіть: «блог», «пошук» або «заявки»";
+        return "Відкритий мікрофон активний — скажіть: «блог», «пошук» або «заявки»";
     }, [mode, searchOpen]);
 
     return (
@@ -925,8 +959,8 @@ export default function SimulationMode() {
                 }}
             />
 
-            {/* Top bar */}
-            <div className="absolute left-0 right-0 top-14 z-30 flex items-center justify-between px-5 py-3">
+            {/* Top bar with Open Mic + Close Open Mic + Push-to-Talk controls */}
+            <div className="absolute left-0 right-0 top-14 z-50 flex flex-wrap items-center justify-between gap-2 px-5 py-3">
                 <div className="flex items-center gap-3">
                     <span className="rounded-full bg-[#0A44CA]/10 px-3 py-1 text-[12px] font-semibold uppercase tracking-wider text-[#0A44CA]">
                         L.U.N.O.S. SPACE
@@ -935,7 +969,75 @@ export default function SimulationMode() {
                         <span className="text-[13px] text-red-500">Голос не підтримується в цьому браузері (потрібен Chrome)</span>
                     ) : null}
                 </div>
-                <div className="flex items-center gap-2">
+
+                <div className="flex flex-wrap items-center gap-2">
+                    {/* Open Mic control + Close Open Mic */}
+                    <div className="inline-flex items-center rounded-full border border-[#0A44CA]/20 bg-white p-1 shadow-sm">
+                        <button
+                            type="button"
+                            onClick={switchToOpenMic}
+                            className={
+                                "inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition " +
+                                (micMode === "open"
+                                    ? "bg-emerald-600 text-white shadow-sm"
+                                    : "text-[#0A44CA] hover:bg-[#0A44CA]/5")
+                            }
+                            title="Постійно відкритий мікрофон (по дефолту)"
+                        >
+                            <Radio className={"h-3.5 w-3.5 " + (micMode === "open" && listening ? "animate-pulse" : "")} />
+                            <span>Відкритий мікрофон</span>
+                        </button>
+                        {micMode === "open" ? (
+                            <button
+                                type="button"
+                                onClick={closeOpenMic}
+                                className="ml-1 inline-flex h-8 items-center gap-1 rounded-full bg-red-50 px-2.5 text-[11.5px] font-semibold text-red-600 transition hover:bg-red-100"
+                                title="Закрити відкритий мікрофон"
+                            >
+                                <MicOff className="h-3.5 w-3.5" />
+                                <span>Закрити</span>
+                            </button>
+                        ) : null}
+                    </div>
+
+                    {/* Push-to-talk (мікрофон по нажиманню) */}
+                    <button
+                        type="button"
+                        onPointerDown={() => {
+                            setMicMode("ptt");
+                            setPttHolding(true);
+                            start();
+                        }}
+                        onPointerUp={() => {
+                            if (micMode === "ptt") {
+                                setPttHolding(false);
+                                stop();
+                            }
+                        }}
+                        onPointerLeave={() => {
+                            if (micMode === "ptt" && pttHolding) {
+                                setPttHolding(false);
+                                stop();
+                            }
+                        }}
+                        className={
+                            "inline-flex h-11 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold shadow-sm select-none transition " +
+                            (micMode === "ptt" && pttHolding
+                                ? "border-[#0A44CA] bg-[#0A44CA] text-white scale-105"
+                                : micMode === "ptt"
+                                  ? "border-[#0A44CA]/35 bg-white text-[#0A44CA] hover:bg-[#0A44CA]/5"
+                                  : "border-[#0A44CA]/15 bg-white text-[#0A44CA]/75 hover:border-[#0A44CA]/35 hover:text-[#0A44CA]")
+                        }
+                        title="Натисніть і утримуйте, щоб говорити (мікрофон по нажиманню)"
+                    >
+                        {micMode === "ptt" && pttHolding ? (
+                            <Mic className="h-4 w-4 animate-pulse" />
+                        ) : (
+                            <Hand className="h-4 w-4" />
+                        )}
+                        <span>{micMode === "ptt" && pttHolding ? "Слухаю…" : "По нажиманню"}</span>
+                    </button>
+
                     <button
                         type="button"
                         onClick={() => setLang((l) => (l === "uk-UA" ? "ru-RU" : "uk-UA"))}
@@ -944,15 +1046,7 @@ export default function SimulationMode() {
                     >
                         {lang === "uk-UA" ? "UK" : "RU"}
                     </button>
-                    <button
-                        type="button"
-                        onClick={toggleMic}
-                        className={"inline-flex h-11 w-11 items-center justify-center rounded-full border shadow-sm " + (listening ? "border-red-300 bg-red-50 text-red-600" : "border-[#0A44CA]/15 bg-white text-[#0A44CA]")}
-                        aria-label={listening ? "Зупинити" : "Говорити"}
-                        title="Натисніть і скажіть команду"
-                    >
-                        {listening ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
-                    </button>
+
                     <button
                         type="button"
                         onClick={exit}
@@ -996,13 +1090,14 @@ export default function SimulationMode() {
                 ) : null}
             </AnimatePresence>
 
-            {/* Chaotically floating editor hints to the RIGHT of the voice orb */}
+            {/* Chaotically floating editor hints to the RIGHT — always visible and non-overlapping even in fullscreen */}
             <AnimatePresence>
                 {mode === "write" && hintsVisible ? (
                     <EditorFloatingHints
                         key="editor-floating-hints"
                         hints={EDITOR_FLOATING_HINTS}
                         highlightedIds={highlightedHintIds}
+                        isFullscreen={editorFullscreen}
                         level={level}
                         onTrigger={(hint) => {
                             if (hint?.phrases?.[0]) applyWrite(hint.phrases[0]);
@@ -1011,11 +1106,11 @@ export default function SimulationMode() {
                 ) : null}
             </AnimatePresence>
 
-            {/* Main stage: Article on the LEFT, persistent Voice Orb in the CENTER, floating hints on the RIGHT */}
+            {/* Main stage */}
             <div
                 className={
                     "relative z-10 flex h-full w-full items-center justify-center px-4 pt-16 transition-all duration-300 " +
-                    (mode === "write"
+                    (mode === "write" && !editorFullscreen
                         ? "flex-col gap-5 md:flex-row md:items-center md:justify-start md:gap-8 md:pl-8 md:pr-[24%]"
                         : searchOpen
                           ? "md:pl-[340px]"
@@ -1032,6 +1127,11 @@ export default function SimulationMode() {
                         metaDescription={metaDescription}
                         text={draft}
                         busy={level > 0.08 || Boolean(interim)}
+                        isFullscreen={editorFullscreen}
+                        onToggleFullscreen={(nextFull) => {
+                            setEditorFullscreen(Boolean(nextFull));
+                            setStatus(nextFull ? "Редактор розгорнуто на весь екран" : "Редактор відкрито на пів екрана");
+                        }}
                         wordSearchQuery={wordSearchQuery}
                         onWordSearchQueryChange={setWordSearchQuery}
                         onWordSearchMatch={(term, found, lineNum, curIdx, total) => {
@@ -1055,25 +1155,57 @@ export default function SimulationMode() {
                     />
                 ) : null}
 
-                <div className="flex shrink-0 flex-col items-center justify-center">
-                    <VoiceOrb
-                        level={level}
-                        listening={listening}
-                        label={listening ? (interim || "Слухаю…") : status}
-                    />
-                    {error ? <p className="mt-3 text-[13px] text-red-500">{error}</p> : null}
-                    <p className="mt-5 max-w-md px-4 text-center text-[13px] leading-relaxed text-[#0A44CA]/55">
-                        {helperPrompt}
-                    </p>
-                    {lastHeard ? (
-                        <p className="mt-1.5 text-[12px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
-                    ) : null}
+                {/* Voice Orb: centered in half-screen, docked cleanly in bottom-right corner in fullscreen */}
+                <div
+                    className={
+                        editorFullscreen && mode === "write"
+                            ? "fixed bottom-4 right-5 z-50 flex items-center gap-3 rounded-full border border-[#0A44CA]/20 bg-white/95 px-4 py-2 shadow-[0_18px_45px_rgba(10,68,202,0.2)] backdrop-blur-xl"
+                            : "flex shrink-0 flex-col items-center justify-center"
+                    }
+                >
+                    {editorFullscreen && mode === "write" ? (
+                        <>
+                            <div className="scale-[0.42] origin-center -my-12 -mx-10">
+                                <VoiceOrb level={level} listening={listening} label="" />
+                            </div>
+                            <div className="max-w-[14rem] pr-1">
+                                <div className="truncate text-[11.5px] font-semibold text-[#0A44CA]">
+                                    {listening ? (interim || status) : status}
+                                </div>
+                                {lastHeard ? (
+                                    <div className="truncate text-[10px] text-[#0A44CA]/50">
+                                        {lastHeard}
+                                    </div>
+                                ) : null}
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <VoiceOrb
+                                level={level}
+                                listening={listening}
+                                label={listening ? (interim || "Слухаю…") : status}
+                            />
+                            {error ? <p className="mt-3 text-[13px] text-red-500">{error}</p> : null}
+                            <p className="mt-5 max-w-md px-4 text-center text-[13px] leading-relaxed text-[#0A44CA]/55">
+                                {helperPrompt}
+                            </p>
+                            {lastHeard ? (
+                                <p className="mt-1.5 text-[12px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
+                            ) : null}
+                        </>
+                    )}
                 </div>
             </div>
 
             {/* Quick save bar when editing an existing post in simulation */}
             {mode === "write" && editingPostId ? (
-                <div className="fixed bottom-5 right-6 z-30 flex items-center gap-2">
+                <div
+                    className={
+                        "fixed z-50 flex items-center gap-2 " +
+                        (editorFullscreen ? "bottom-5 left-8" : "bottom-5 right-6")
+                    }
+                >
                     <button
                         type="button"
                         onClick={() => savePost(false)}

@@ -106,9 +106,35 @@ export const HINT_FOLLOWUPS = {
     scroll_top: ["scroll_bottom", "find_word"],
     scroll_bottom: ["scroll_top", "new_paragraph", "save_post"],
     undo_action: ["save_post", "find_word"],
+    editor_fullscreen: ["editor_halfscreen", "find_word", "save_post"],
+    editor_halfscreen: ["editor_fullscreen", "find_word", "save_post"],
 };
 
 export const EDITOR_FLOATING_HINTS = [
+    {
+        id: "editor_fullscreen",
+        label: "На весь екран",
+        phrases: [
+            "на весь екран",
+            "розгорнути редактор на весь екран",
+            "редактор на весь екран",
+            "весь екран",
+            "на весь экран",
+            "развернуть редактор на весь экран",
+        ],
+    },
+    {
+        id: "editor_halfscreen",
+        label: "На пів екрана",
+        phrases: [
+            "на пів екрана",
+            "відкрити редактор на пів екрана",
+            "редактор на пів екрана",
+            "пів екрана",
+            "на пол экрана",
+            "редактор на пол экрана",
+        ],
+    },
     {
         id: "close_article",
         label: "Закрити статтю",
@@ -232,6 +258,28 @@ export const EDITOR_FLOATING_HINTS = [
 ];
 
 export const WRITE_COMMANDS = [
+    {
+        id: "editor_fullscreen",
+        phrases: [
+            "на весь екран",
+            "розгорнути редактор на весь екран",
+            "редактор на весь екран",
+            "весь екран",
+            "на весь экран",
+            "развернуть редактор на весь экран",
+        ],
+    },
+    {
+        id: "editor_halfscreen",
+        phrases: [
+            "на пів екрана",
+            "відкрити редактор на пів екрана",
+            "редактор на пів екрана",
+            "пів екрана",
+            "на пол экрана",
+            "редактор на пол экрана",
+        ],
+    },
     {
         id: "close_article",
         phrases: ["закрити статтю", "закрыть статью", "вийти зі статті", "выйти из статьи", "до пошуку", "к поиску"],
