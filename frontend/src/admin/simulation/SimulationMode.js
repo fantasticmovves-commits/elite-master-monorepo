@@ -437,11 +437,20 @@ export default function SimulationMode() {
             return;
         }
         if (cmd.id === "search_pages") {
-                openPageSearch();
-                setStatus("Пошук сторінок");
-                return;
-            }
-            if (cmd.id === "create_post" || cmd.id === "write_body") {
+            openPageSearch();
+            setStatus("Пошук сторінок");
+            return;
+        }
+        if (cmd.id === "create_page") {
+            setStatus("Створення сторінки — функція в розробці");
+            return;
+        }
+        if (cmd.id === "edit_page") {
+            openPageSearch();
+            setStatus("Оберіть сторінку для редагування");
+            return;
+        }
+        if (cmd.id === "create_post" || cmd.id === "write_body") {
             startArticleFlow();
             return;
         }
