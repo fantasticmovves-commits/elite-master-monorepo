@@ -5,6 +5,7 @@ import VoiceOrb from "./VoiceOrb";
 import HintClouds from "./HintClouds";
 import WritingDesk from "./WritingDesk";
 import BlogSearchDrawer from "./BlogSearchDrawer";
+import PageSearchDrawer from "./PageSearchDrawer";
 import EditorFloatingHints from "./EditorFloatingHints";
 import { useVoiceLevel } from "./useVoiceLevel";
 import { useCommandSpeech } from "./useCommandSpeech";
@@ -158,6 +159,10 @@ export default function SimulationMode() {
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [blogPosts, setBlogPosts] = useState([]);
+    const [pages, setPages] = useState([]);
+    const [pageSearchOpen, setPageSearchOpen] = useState(false);
+    const [pageSearchQuery, setPageSearchQuery] = useState("");
+    const [loadingPages, setLoadingPages] = useState(false);
     const [loadingPosts, setLoadingPosts] = useState(false);
     const [twoColumnsWithMaterials, setTwoColumnsWithMaterials] = useState(false);
 
@@ -238,6 +243,20 @@ export default function SimulationMode() {
         setStatus("Пошук по блогу — скажіть назву або номер статті");
         await fetchBlogPosts();
     }, [fetchBlogPosts]);
+
+    const openPageSearch = useCallback(async () => {
+        setPageSearchOpen(true);
+        setLoadingPages(true);
+        try {
+            const res = await api.get("/admin/pages");
+            const items = Array.isArray(res.data) ? res.data : [];
+            setPages(items);
+        } catch (e) {
+            setPages([]);
+        } finally {
+            setLoadingPages(false);
+        }
+    }, []);
 
     const closeArticleToSearch = useCallback(async () => {
         setEditingPostId(null);
@@ -417,7 +436,12 @@ export default function SimulationMode() {
             setStatus(`${SECTIONS[cmd.id].title} — оберіть дію`);
             return;
         }
-        if (cmd.id === "create_post" || cmd.id === "write_body") {
+        if (cmd.id === "search_pages") {
+                openPageSearch();
+                setStatus("Пошук сторінок");
+                return;
+            }
+            if (cmd.id === "create_post" || cmd.id === "write_body") {
             startArticleFlow();
             return;
         }
