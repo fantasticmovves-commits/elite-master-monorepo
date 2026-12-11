@@ -109,3 +109,15 @@ export function matchCommand(transcript, hints) {
 export function matchWriteCommand(transcript) {
     return matchCommand(transcript, WRITE_COMMANDS);
 }
+
+export function buildSeoSlug(text) {
+    if (!text) return "";
+    return String(text)
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .replace(/[^a-z0-9а-яіїєґ\s-]/gi, "")
+        .replace(/\s+/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 80);
+}
