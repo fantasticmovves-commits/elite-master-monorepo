@@ -1400,7 +1400,18 @@ export function Blocks({ blocks }) {
     return list.map((b, i) => {
         const Renderer = RENDERERS[b?.type];
         if (!Renderer) return null;
-        return <Renderer key={b.id || `${b.type}-${i}`} b={b} asH1={i === firstH1Idx} />;
+        const style = {};
+        if (b.minHeight) style.minHeight = `${b.minHeight}px`;
+        const cls = [
+            b.designClass || "",
+            b.animated ? "transition-all duration-500 hover:scale-[1.01]" : "",
+            b.colSpan ? `md:col-span-${Math.min(12, Math.max(1, b.colSpan))}` : "",
+        ].filter(Boolean).join(" ");
+        return (
+            <div key={b.id || `${b.type}-${i}`} className={cls} style={style}>
+                <Renderer b={b} asH1={i === firstH1Idx} />
+            </div>
+        );
     });
 }
 
