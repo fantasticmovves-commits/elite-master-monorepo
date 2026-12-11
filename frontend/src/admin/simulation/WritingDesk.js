@@ -86,7 +86,27 @@ const WritingDesk = forwardRef(function WritingDesk(
         });
     };
 
-    const jumpToParagraph = (indexOrLast) => {
+    const locateParagraphRange = (fullText, indexOrLast) => {
+        const paragraphs = fullText.split(/\n\s*\n/);
+        if (!paragraphs.length) return null;
+
+        const targetIdx =
+            indexOrLast === "last"
+                ? paragraphs.length - 1
+                : Math.min(Math.max(0, (Number(indexOrLast) || 1) - 1), paragraphs.length - 1);
+
+        let searchFrom = 0;
+        for (let i = 0; i < targetIdx; i++) {
+            const foundIdx = fullText.indexOf(paragraphs[i], searchFrom);
+            searchFrom = foundIdx >= 0 ? foundIdx + paragraphs[i].length : searchFrom;
+        }
+        const actualStart = fullText.indexOf(paragraphs[targetIdx], searchFrom);
+        const safeStart = actualStart >= 0 ? actualStart : 0;
+        const safeEnd = safeStart + paragraphs[targetIdx].length;
+        return { start: safeStart, end: safeEnd, index: targetIdx + 1 };
+    };
+
+    const jumpToParagraph = (indexOrLast, shouldSelect = false) => {
         if (step !== "body") {
             onStepChange?.("body");
         }
@@ -94,29 +114,32 @@ const WritingDesk = forwardRef(function WritingDesk(
             const el = bodyRef.current;
             if (!el) return;
             const fullText = el.value || "";
-            const paragraphs = fullText.split(/\n\s*\n/);
-            if (!paragraphs.length) return;
+            const range = locateParagraphRange(fullText, indexOrLast);
+            if (!range) return;
 
-            const targetIdx =
-                indexOrLast === "last"
-                    ? paragraphs.length - 1
-                    : Math.min(Math.max(0, (Number(indexOrLast) || 1) - 1), paragraphs.length - 1);
-
-            let charStart = 0;
-            for (let i = 0; i < targetIdx; i++) {
-                const foundIdx = fullText.indexOf(paragraphs[i], charStart);
-                charStart = foundIdx >= 0 ? foundIdx + paragraphs[i].length : charStart;
-            }
-            const actualStart = fullText.indexOf(paragraphs[targetIdx], charStart);
-            const safeStart = actualStart >= 0 ? actualStart : 0;
-            const lineNum = fullText.slice(0, safeStart).split("\n").length;
-
+            const lineNum = fullText.slice(0, range.start).split("\n").length;
             scrollToLineIndex(lineNum - 1);
             el.focus();
-            el.setSelectionRange(safeStart, safeStart);
+            if (shouldSelect) {
+                el.setSelectionRange(range.start, range.end);
+            } else {
+                el.setSelectionRange(range.start, range.start);
+            }
             setActiveLine(lineNum);
         });
         return true;
+    };
+
+    const getSelectionInfo = () => {
+        const el = bodyRef.current;
+        if (!el) return null;
+        const start = el.selectionStart ?? 0;
+        const end = el.selectionEnd ?? 0;
+        return {
+            start,
+            end,
+            selectedText: end > start ? String(text || "").slice(start, end) : "",
+        };
     };
 
     const focusWordSearch = () => {
@@ -194,6 +217,7 @@ const WritingDesk = forwardRef(function WritingDesk(
         scrollToTop,
         jumpToLine,
         jumpToParagraph,
+        getSelectionInfo,
         focusWordSearch,
         findAndJumpToPhrase,
         nextMatch: () => cycleMatch(1),
@@ -236,7 +260,7 @@ const WritingDesk = forwardRef(function WritingDesk(
                             Голосовий редактор статті
                         </h2>
                         <p className="text-[11px] text-[#0A44CA]/65">
-                            Рядок #{activeLine} з {lines.length} • «рядок 1…500», «абзац 2», «замінити на…»
+                            Рядок #{activeLine} з {lines.length} • «стерти слово», «стерти виділене», «скасувати»
                         </p>
                     </div>
                 </div>

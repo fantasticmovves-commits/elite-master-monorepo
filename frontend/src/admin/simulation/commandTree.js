@@ -99,6 +99,11 @@ export const EDITOR_FLOATING_HINTS = [
         phrases: ["пошук слова", "пошук слів", "знайти слово", "поиск слова", "найти слово"],
     },
     {
+        id: "delete_selected",
+        label: "Стерти виділене",
+        phrases: ["стерти виділене", "стерти виділене слово", "видалити виділене", "видалити збіг", "удалить выделенное", "стереть выделенное"],
+    },
+    {
         id: "next_match",
         label: "Наступний збіг",
         phrases: ["наступний збіг", "наступне слово", "наступний", "следующий", "следующее"],
@@ -109,9 +114,19 @@ export const EDITOR_FLOATING_HINTS = [
         phrases: ["попередній збіг", "попереднє слово", "попередній", "предыдущий", "предыдущее"],
     },
     {
+        id: "undo_action",
+        label: "Скасувати дію",
+        phrases: ["скасувати дію", "скасувати", "відмінити", "назад крок", "отменить", "отмени"],
+    },
+    {
         id: "generate_seo",
         label: "Авто SEO",
         phrases: ["згенерувати seo", "авто seo", "авто слаг і заголовок", "сгенерировать seo", "авто сео"],
+    },
+    {
+        id: "audit_seo",
+        label: "Перевірити SEO",
+        phrases: ["перевірити seo", "перевірка seo", "статистика тексту", "порахувати слова", "проверить seo"],
     },
     {
         id: "scroll_bottom",
@@ -141,7 +156,7 @@ export const EDITOR_FLOATING_HINTS = [
     {
         id: "delete_word",
         label: "Стерти слово",
-        phrases: ["стерти останнє слово", "удали последнее слово", "стерти слово", "удали слово"],
+        phrases: ["стерти останнє слово", "удали последнее слово", "стерти слово", "удали слово", "прибрати слово", "видалити слово"],
     },
     {
         id: "delete_sentence",
@@ -183,6 +198,18 @@ export const WRITE_COMMANDS = [
     {
         id: "create_new_article",
         phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья"],
+    },
+    {
+        id: "delete_selected",
+        phrases: ["стерти виділене", "стерти виділене слово", "видалити виділене", "видалити збіг", "удалить выделенное", "стереть выделенное"],
+    },
+    {
+        id: "undo_action",
+        phrases: ["скасувати дію", "скасувати", "відмінити", "назад крок", "отменить", "отмени"],
+    },
+    {
+        id: "audit_seo",
+        phrases: ["перевірити seo", "перевірка seo", "статистика тексту", "порахувати слова", "проверить seo"],
     },
     {
         id: "toggle_hints",
@@ -317,6 +344,31 @@ export function generateSeoFromBody(bodyText, currentTitle = "") {
     };
 }
 
+/**
+ * Audits article SEO & text metrics.
+ */
+export function auditArticleSeo({ slug = "", postTitle = "", metaDescription = "", text = "" }) {
+    const plain = String(text || "").replace(/\s+/g, " ").trim();
+    const words = plain ? plain.split(/\s+/).length : 0;
+    const chars = plain.length;
+    const issues = [];
+
+    if (!slug.trim()) issues.push("немає slug");
+    if (!postTitle.trim()) issues.push("немає заголовка");
+    if (!metaDescription.trim()) issues.push("немає meta description");
+    if (words < 40) issues.push(`мало слів (${words})`);
+
+    return {
+        words,
+        chars,
+        ok: issues.length === 0,
+        summary:
+            issues.length === 0
+                ? `SEO ок: ${words} слів, ${chars} симв.`
+                : `SEO: ${words} слів • ${issues.join(", ")}`,
+    };
+}
+
 const WORD_NUMBERS = {
     один: 1, одна: 1, перший: 1, першу: 1, первый: 1, первую: 1,
     два: 2, дві: 2, другий: 2, другу: 2, второй: 2, вторую: 2,
@@ -362,6 +414,69 @@ export function parseVoiceNumber(text) {
 }
 
 /**
+ * Parses voice step jump commands:
+ * "перейти до заголовка", "перейти до тексту", "перейти до слагу", "крок 2", "шаг 3"
+ */
+export function parseStepJumpCommand(transcript) {
+    const t = norm(transcript);
+    if (!t) return null;
+    if (/(перейти\s+до\s+слаг[уа]?|в\s+слаг|крок\s+1|шаг\s+1)/.test(t)) return { step: "slug" };
+    if (/(перейти\s+до\s+заголовк[ау]?|в\s+заголовок|на\s+заголовок|крок\s+2|шаг\s+2)/.test(t)) return { step: "title" };
+    if (/(перейти\s+до\s+текст[уа]?|в\s+текст|до\s+текст[уа]?|крок\s+3|шаг\s+3)/.test(t)) return { step: "body" };
+    return null;
+}
+
+/**
+ * Parses voice language switch commands:
+ * "перемкнути на російську", "мова рус", "перемкнути на українську", "мова укр"
+ */
+export function parseLanguageSwitchCommand(transcript) {
+    const t = norm(transcript);
+    if (!t) return null;
+    if (/(російськ[ауі]|русск[ийаю]|мова\s+рус|язык\s+рус|на\s+русский)/.test(t)) {
+        return { lang: "ru-RU" };
+    }
+    if (/(українськ[ауі]|украинск[ийаю]|мова\s+укр|язык\s+укр|на\s+украинский)/.test(t)) {
+        return { lang: "uk-UA" };
+    }
+    return null;
+}
+
+/**
+ * Parses voice insert after/before word commands:
+ * "вставити після слово тиск перевірити тиск фреону"
+ * "вставити перед слово компресор новий"
+ */
+export function parseInsertAroundWordCommand(transcript) {
+    const raw = (transcript || "").trim();
+    if (!raw) return null;
+
+    const afterMatch = raw.match(
+        /^(?:вставити|добавити|додати|вставить)\s+(?:після|после)\s+(?:слова|слово)?\s*(\S+)\s+(.+)$/i
+    );
+    if (afterMatch?.[1] && afterMatch?.[2]) {
+        return {
+            position: "after",
+            anchorWord: afterMatch[1].trim(),
+            content: afterMatch[2].trim(),
+        };
+    }
+
+    const beforeMatch = raw.match(
+        /^(?:вставити|добавити|додати|вставить)\s+(?:перед|до)\s+(?:слова|слово)?\s*(\S+)\s+(.+)$/i
+    );
+    if (beforeMatch?.[1] && beforeMatch?.[2]) {
+        return {
+            position: "before",
+            anchorWord: beforeMatch[1].trim(),
+            content: beforeMatch[2].trim(),
+        };
+    }
+
+    return null;
+}
+
+/**
  * Parses voice replacement commands such as:
  * "замінити на компресор", "замінити на тихо гуде", "замінити гуде на тріщить"
  */
@@ -389,14 +504,15 @@ export function parseReplaceWordCommand(transcript) {
 }
 
 /**
- * Parses paragraph jump or delete commands:
- * "абзац 3", "останній абзац", "стерти абзац 2", "стерти останній абзац"
+ * Parses paragraph jump, select, or delete commands:
+ * "абзац 3", "останній абзац", "виділити абзац 2", "стерти абзац 2", "стерти останній абзац"
  */
 export function parseParagraphCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;
 
-    const isDelete = /(стерт[иі]|видалит[иі]|удал[иіть])/.test(t);
+    const isDelete = /(стерт[иі]|видалит[иі]|удал[иіть]|прибрат[иі])/.test(t);
+    const isSelect = /(виділит[иі]|выделит[иі]|підсвітит[иі])/.test(t);
     const hasPara = /(абзац|абзацу|абзаца)/.test(t);
     if (!hasPara) return null;
 
@@ -406,6 +522,9 @@ export function parseParagraphCommand(transcript) {
     if (isDelete) {
         if (isLast) return { action: "delete_last" };
         if (num && num >= 1) return { action: "delete_index", index: num };
+    } else if (isSelect) {
+        if (isLast) return { action: "select_last" };
+        if (num && num >= 1) return { action: "select_index", index: num };
     } else {
         if (isLast) return { action: "jump_last" };
         if (num && num >= 1) return { action: "jump_index", index: num };
@@ -414,13 +533,13 @@ export function parseParagraphCommand(transcript) {
 }
 
 /**
- * Parses commands like "стерти 2 слова", "стерти 15 слів", "стерти 20 слов", or "стерти слово".
- * Supports 1 to 20 words.
+ * Parses commands like "стерти 2 слова", "стерти 15 слів", "стерти 20 слов", "стерти слово",
+ * or colloquial ASR variants like "стерти слова", "стерти слів".
  */
 export function parseDeleteWordsCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;
-    const hasDeleteWord = /(стерт[иі]|видалит[иі]|удал[иіть])/.test(t);
+    const hasDeleteWord = /(стерт[иі]|видалит[иі]|удал[иіть]|прибрат[иі]|убер[иіть])/.test(t);
     const hasWordNoun = /(слов[оаів]|слово|слова|слов)/.test(t);
     if (!hasDeleteWord || !hasWordNoun) return null;
 
@@ -428,7 +547,7 @@ export function parseDeleteWordsCommand(transcript) {
     if (num && num >= 1 && num <= 20) {
         return { count: num };
     }
-    if (/\b(останнє слово|слово|последнее слово|слово)\b/.test(t)) {
+    if (/\b(останнє слово|слово|слова|слів|последнее слово|слово|слова|слов)\b/.test(t)) {
         return { count: 1 };
     }
     return null;

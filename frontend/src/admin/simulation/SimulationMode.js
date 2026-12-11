@@ -12,6 +12,7 @@ import {
     EDITOR_FLOATING_HINTS,
     ROOT_HINTS,
     SECTIONS,
+    auditArticleSeo,
     buildSeoSlug,
     formatSmartPunctuation,
     generateSeoFromBody,
@@ -19,12 +20,15 @@ import {
     matchCommand,
     matchWriteCommand,
     parseDeleteWordsCommand,
+    parseInsertAroundWordCommand,
+    parseLanguageSwitchCommand,
     parseLineJumpCommand,
     parseParagraphCommand,
     parsePublishSelectedCommand,
     parseReplaceWordCommand,
     parseSearchColumnsCommand,
     parseSearchScrollCommand,
+    parseStepJumpCommand,
 } from "./commandTree";
 import api, { apiErrorText } from "@/api";
 import { toast } from "sonner";
@@ -41,10 +45,69 @@ function normalizePostBody(post) {
     return post.body?.ua || post.body?.ru || "";
 }
 
+/**
+ * Deletes the last `count` words while preserving newlines/paragraphs cleanly.
+ */
 function removeLastNWords(text, count) {
-    const words = String(text || "").trim().split(/\s+/).filter(Boolean);
-    if (!words.length) return "";
-    return words.slice(0, Math.max(0, words.length - count)).join(" ");
+    const src = String(text || "");
+    if (!src.trim()) return "";
+    const n = Math.max(1, Number(count) || 1);
+
+    const tokenRegex = /\S+/g;
+    const matches = [];
+    let m;
+    while ((m = tokenRegex.exec(src)) !== null) {
+        matches.push({ start: m.index, end: m.index + m[0].length });
+    }
+    if (!matches.length) return "";
+
+    const cutFrom = matches[Math.max(0, matches.length - n)].start;
+    let before = src.slice(0, cutFrom);
+    before = before.replace(/[ \t]+$/g, "");
+    return before;
+}
+
+/**
+ * Deletes a specific range [start, end) and cleans duplicate spaces around the cut.
+ */
+function deleteRangeClean(src, start, end) {
+    const s = Math.max(0, Math.min(start, src.length));
+    const e = Math.max(s, Math.min(end, src.length));
+    const left = src.slice(0, s);
+    const right = src.slice(e);
+    const joined = `${left}${right}`.replace(/[ \t]{2,}/g, " ");
+    return joined;
+}
+
+function insertAroundWord(src, anchorWord, content, position = "after") {
+    const text = String(src || "");
+    const anchor = String(anchorWord || "").trim();
+    const ins = String(content || "").trim();
+    if (!text || !anchor || !ins) return { next: text, inserted: false };
+
+    const lowerText = text.toLowerCase();
+    const lowerAnchor = anchor.toLowerCase();
+    const idx = lowerText.indexOf(lowerAnchor);
+    if (idx === -1) return { next: text, inserted: false };
+
+    if (position === "before") {
+        const before = text.slice(0, idx).trimEnd();
+        const after = text.slice(idx).trimStart();
+        const spacerBefore = before ? " " : "";
+        return {
+            next: `${before}${spacerBefore}${ins} ${after}`,
+            inserted: true,
+        };
+    }
+
+    const insertAt = idx + anchor.length;
+    const before = text.slice(0, insertAt).trimEnd();
+    const after = text.slice(insertAt).trimStart();
+    const spacerAfter = after ? " " : "";
+    return {
+        next: `${before} ${ins}${spacerAfter}${after}`,
+        inserted: true,
+    };
 }
 
 function deleteParagraphFromText(text, indexOrLast) {
@@ -81,6 +144,7 @@ export default function SimulationMode() {
     const [postTitle, setPostTitle] = useState("");
     const [metaDescription, setMetaDescription] = useState("");
     const [draft, setDraft] = useState("");
+    const [undoStack, setUndoStack] = useState([]);
     const [awaitingWordSearchTerm, setAwaitingWordSearchTerm] = useState(false);
     const [wordSearchQuery, setWordSearchQuery] = useState("");
     const [hintsVisible, setHintsVisible] = useState(true);
@@ -99,6 +163,36 @@ export default function SimulationMode() {
     const lastCmdAt = useRef(0);
 
     const generatedSlug = useMemo(() => buildSeoSlug(slugRaw), [slugRaw]);
+
+    const pushUndoSnapshot = useCallback(() => {
+        setUndoStack((prev) => [
+            ...prev.slice(-14),
+            {
+                slugRaw,
+                postTitle,
+                metaDescription,
+                draft,
+                writeStep,
+            },
+        ]);
+    }, [slugRaw, postTitle, metaDescription, draft, writeStep]);
+
+    const handleUndo = useCallback(() => {
+        setUndoStack((prev) => {
+            if (!prev.length) {
+                setStatus("Немає дій для скасування");
+                return prev;
+            }
+            const last = prev[prev.length - 1];
+            setSlugRaw(last.slugRaw);
+            setPostTitle(last.postTitle);
+            setMetaDescription(last.metaDescription);
+            setDraft(last.draft);
+            setWriteStep(last.writeStep || "body");
+            setStatus("Скасовано останню зміну");
+            return prev.slice(0, -1);
+        });
+    }, []);
 
     useEffect(() => {
         const t = requestAnimationFrame(() => setEntered(true));
@@ -143,6 +237,7 @@ export default function SimulationMode() {
         setPostTitle("");
         setMetaDescription("");
         setDraft("");
+        setUndoStack([]);
         setAwaitingWordSearchTerm(false);
         setWordSearchQuery("");
         setWriteStep("slug");
@@ -165,6 +260,7 @@ export default function SimulationMode() {
         setPostTitle(titleText);
         setMetaDescription("");
         setDraft(bodyText);
+        setUndoStack([]);
         setAwaitingWordSearchTerm(false);
         setWordSearchQuery("");
         setWriteStep("body");
@@ -247,6 +343,7 @@ export default function SimulationMode() {
             setPostTitle("");
             setMetaDescription("");
             setDraft("");
+            setUndoStack([]);
             setWriteStep("slug");
             setMode("navigate");
             setSection("blog");
@@ -264,6 +361,7 @@ export default function SimulationMode() {
         setPostTitle("");
         setMetaDescription("");
         setDraft("");
+        setUndoStack([]);
         setAwaitingWordSearchTerm(false);
         setWordSearchQuery("");
         setSection("create_post");
@@ -331,6 +429,28 @@ export default function SimulationMode() {
         const cleanTranscript = (transcript || "").trim();
         if (!cleanTranscript) return;
 
+        // Voice language switching: "мова рус", "перемкнути на українську", etc.
+        const langCmd = parseLanguageSwitchCommand(cleanTranscript);
+        if (langCmd?.lang) {
+            setLang(langCmd.lang);
+            setStatus(langCmd.lang === "ru-RU" ? "Мову розпізнавання змінено на RU" : "Мову розпізнавання змінено на UK");
+            return;
+        }
+
+        // Direct step jump: "перейти до заголовка", "перейти до тексту", "перейти до слагу"
+        const stepCmd = parseStepJumpCommand(cleanTranscript);
+        if (stepCmd?.step) {
+            setWriteStep(stepCmd.step);
+            setStatus(
+                stepCmd.step === "slug"
+                    ? "Перейшли до кроку 1: Слаг"
+                    : stepCmd.step === "title"
+                      ? "Перейшли до кроку 2: Заголовок"
+                      : "Перейшли до кроку 3: Текст статті"
+            );
+            return;
+        }
+
         // Awaiting spoken word/phrase after "пошук слова"
         if (awaitingWordSearchTerm) {
             setAwaitingWordSearchTerm(false);
@@ -350,6 +470,26 @@ export default function SimulationMode() {
             return;
         }
 
+        // Insert before/after a word: "вставити після слово тиск ..."
+        const insertCmd = parseInsertAroundWordCommand(cleanTranscript);
+        if (insertCmd) {
+            pushUndoSnapshot();
+            setDraft((prev) => {
+                const res = insertAroundWord(prev, insertCmd.anchorWord, insertCmd.content, insertCmd.position);
+                if (res.inserted) {
+                    setStatus(
+                        insertCmd.position === "before"
+                            ? `Вставлено перед «${insertCmd.anchorWord}»`
+                            : `Вставлено після «${insertCmd.anchorWord}»`
+                    );
+                    return res.next;
+                }
+                setStatus(`Слово «${insertCmd.anchorWord}» не знайдено для вставки`);
+                return prev;
+            });
+            return;
+        }
+
         // Voice replacement: "замінити на ..." or "замінити X на Y"
         const replaceCmd = parseReplaceWordCommand(cleanTranscript);
         if (replaceCmd) {
@@ -358,6 +498,7 @@ export default function SimulationMode() {
                 setStatus("Спочатку скажіть «пошук слова» або вкажіть «замінити старе на нове»");
                 return;
             }
+            pushUndoSnapshot();
             setDraft((prev) => {
                 const res = replaceFirstCaseInsensitive(prev, target, replaceCmd.replacement);
                 if (res.replaced) {
@@ -371,25 +512,37 @@ export default function SimulationMode() {
             return;
         }
 
-        // Paragraph jump / delete: "абзац 2", "останній абзац", "стерти абзац 3"
+        // Paragraph jump / select / delete: "абзац 2", "виділити абзац 2", "стерти абзац 3"
         const paraCmd = parseParagraphCommand(cleanTranscript);
         if (paraCmd) {
             if (paraCmd.action === "jump_index") {
-                writingDeskRef.current?.jumpToParagraph(paraCmd.index);
+                writingDeskRef.current?.jumpToParagraph(paraCmd.index, false);
                 setStatus(`Перехід до абзацу #${paraCmd.index}`);
                 return;
             }
             if (paraCmd.action === "jump_last") {
-                writingDeskRef.current?.jumpToParagraph("last");
+                writingDeskRef.current?.jumpToParagraph("last", false);
                 setStatus("Перехід до останнього абзацу");
                 return;
             }
+            if (paraCmd.action === "select_index") {
+                writingDeskRef.current?.jumpToParagraph(paraCmd.index, true);
+                setStatus(`Виділено абзац #${paraCmd.index}`);
+                return;
+            }
+            if (paraCmd.action === "select_last") {
+                writingDeskRef.current?.jumpToParagraph("last", true);
+                setStatus("Виділено останній абзац");
+                return;
+            }
             if (paraCmd.action === "delete_index") {
+                pushUndoSnapshot();
                 setDraft((d) => deleteParagraphFromText(d, paraCmd.index));
                 setStatus(`Стерто абзац #${paraCmd.index}`);
                 return;
             }
             if (paraCmd.action === "delete_last") {
+                pushUndoSnapshot();
                 setDraft((d) => deleteParagraphFromText(d, "last"));
                 setStatus("Стерто останній абзац");
                 return;
@@ -404,9 +557,10 @@ export default function SimulationMode() {
             return;
         }
 
-        // Delete 1..20 words: "стерти 2 слова", "стерти 5 слів", "стерти 20 слів", etc.
+        // Delete 1..20 words or single word: "стерти слово", "стерти 2 слова", "стерти 5 слів", etc.
         const delWordsCmd = parseDeleteWordsCommand(cleanTranscript);
         if (delWordsCmd) {
+            pushUndoSnapshot();
             const count = delWordsCmd.count;
             if (writeStep === "slug") {
                 setSlugRaw((s) => removeLastNWords(s, count));
@@ -425,6 +579,48 @@ export default function SimulationMode() {
             if (now - lastCmdAt.current < 700) return;
             lastCmdAt.current = now;
 
+            if (cmd.id === "delete_selected") {
+                const sel = writingDeskRef.current?.getSelectionInfo?.();
+                if (sel && sel.end > sel.start) {
+                    pushUndoSnapshot();
+                    setDraft((d) => deleteRangeClean(d, sel.start, sel.end));
+                    setWordSearchQuery("");
+                    setStatus(`Стерто виділене: «${sel.selectedText.slice(0, 28)}»`);
+                    return;
+                }
+                if (wordSearchQuery.trim()) {
+                    pushUndoSnapshot();
+                    setDraft((prev) => {
+                        const res = replaceFirstCaseInsensitive(prev, wordSearchQuery.trim(), "");
+                        if (res.replaced) {
+                            const cleaned = res.next.replace(/[ \t]{2,}/g, " ").trim();
+                            setWordSearchQuery("");
+                            setStatus(`Стерто знайдене слово: «${wordSearchQuery.trim()}»`);
+                            return cleaned;
+                        }
+                        setStatus(`Не знайдено «${wordSearchQuery.trim()}» для видалення`);
+                        return prev;
+                    });
+                    return;
+                }
+                setStatus("Немає виділеного слова або активного пошуку");
+                return;
+            }
+            if (cmd.id === "undo_action") {
+                handleUndo();
+                return;
+            }
+            if (cmd.id === "audit_seo") {
+                const audit = auditArticleSeo({
+                    slug: generatedSlug,
+                    postTitle,
+                    metaDescription,
+                    text: draft,
+                });
+                setStatus(audit.summary);
+                toast.info(audit.summary);
+                return;
+            }
             if (cmd.id === "toggle_hints") {
                 setHintsVisible((prev) => {
                     const next = !prev;
@@ -434,6 +630,7 @@ export default function SimulationMode() {
                 return;
             }
             if (cmd.id === "generate_seo") {
+                pushUndoSnapshot();
                 const seo = generateSeoFromBody(draft, postTitle);
                 if (!seo.slug && !seo.title) {
                     setStatus("Спочатку надиктуйте текст статті для генерації SEO");
@@ -492,12 +689,14 @@ export default function SimulationMode() {
             }
             if (cmd.id === "delete_sentence") {
                 if (writeStep === "body") {
+                    pushUndoSnapshot();
                     setDraft((d) => d.replace(/[^.!?]*[.!?]?$/, "").trim());
                     setStatus("Стерто останнє речення");
                 }
                 return;
             }
             if (cmd.id === "clear_all") {
+                pushUndoSnapshot();
                 if (writeStep === "slug") setSlugRaw("");
                 else if (writeStep === "title") setPostTitle("");
                 else setDraft("");
@@ -570,7 +769,20 @@ export default function SimulationMode() {
         }
 
         setDraft((d) => formatSmartPunctuation(d, cleanTranscript));
-    }, [awaitingWordSearchTerm, wordSearchQuery, draft, postTitle, writeStep, savePost, closeArticleToSearch, startArticleFlow]);
+    }, [
+        awaitingWordSearchTerm,
+        wordSearchQuery,
+        draft,
+        postTitle,
+        metaDescription,
+        generatedSlug,
+        writeStep,
+        pushUndoSnapshot,
+        handleUndo,
+        savePost,
+        closeArticleToSearch,
+        startArticleFlow,
+    ]);
 
     const onFinal = useCallback(
         (text) => {
@@ -653,7 +865,7 @@ export default function SimulationMode() {
             return "Скажіть назву/номер статті, «дві колонки», «одна колонка» або «опублікувати».";
         }
         if (mode === "write") {
-            return "L.U.N.O.S. SPACE: «пошук слова», «замінити на…», «абзац 2», «авто seo» або «рядок 1…500».";
+            return "L.U.N.O.S. SPACE: «стерти слово», «стерти виділене», «скасувати», «абзац 2» або «авто seo».";
         }
         return "Натисніть на мікрофон і скажіть: «блог», «пошук» або «заявки»";
     }, [mode, searchOpen]);
