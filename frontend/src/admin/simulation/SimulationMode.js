@@ -245,14 +245,16 @@ export default function SimulationMode() {
     }, [fetchBlogPosts]);
 
     const openPageSearch = useCallback(async () => {
-        setPageSearchOpen(true);
-        setLoadingPages(true);
         try {
+            setPageSearchOpen(true);
+            setLoadingPages(true);
             const res = await api.get("/admin/pages");
-            const items = Array.isArray(res.data) ? res.data : [];
+            const items = Array.isArray(res.data) ? res.data : (res.data?.pages || []);
             setPages(items);
         } catch (e) {
+            console.error("page search error", e);
             setPages([]);
+            setStatus("Помилка завантаження сторінок");
         } finally {
             setLoadingPages(false);
         }
