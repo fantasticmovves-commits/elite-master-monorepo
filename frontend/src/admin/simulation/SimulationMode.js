@@ -5,6 +5,7 @@ import VoiceOrb from "./VoiceOrb";
 import HintClouds from "./HintClouds";
 import WritingDesk from "./WritingDesk";
 import EditorFloatingHints from "./EditorFloatingHints";
+import PageSearchDrawer from "./PageSearchDrawer";
 import { useVoiceLevel } from "./useVoiceLevel";
 import { useCommandSpeech } from "./useCommandSpeech";
 import {
@@ -30,6 +31,10 @@ export default function SimulationMode() {
     const [wordSearchQuery, setWordSearchQuery] = useState("");
     const [highlightedHintIds, setHighlightedHintIds] = useState([]);
     const [status, setStatus] = useState("Відкритий мікрофон активний — говоріть");
+    const [pageSearchOpen, setPageSearchOpen] = useState(false);
+    const [pageSearchQuery, setPageSearchQuery] = useState("");
+    const [pages, setPages] = useState([]);
+    const [pagesLoading, setPagesLoading] = useState(false);
     const [lang, setLang] = useState("uk-UA");
 
     const [micMode, setMicMode] = useState("open");
@@ -74,6 +79,11 @@ export default function SimulationMode() {
             if (cmd.id === "back") {
                 setSection(null);
                 setStatus("Скажіть команду…");
+                return;
+            }
+            if (cmd.id === "search_pages") {
+                openPageSearch();
+                setStatus("Пошук сторінок");
                 return;
             }
             if (cmd.id === "create_post" || cmd.id === "write_body") {
@@ -200,6 +210,21 @@ export default function SimulationMode() {
         window.location.href = "/admin";
     };
 
+    
+    const openPageSearch = async () => {
+        setPageSearchOpen(true);
+        setPagesLoading(true);
+        try {
+            const res = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/admin/pages`, { credentials: "include" });
+            const data = await res.json();
+            setPages(Array.isArray(data) ? data : []);
+        } catch (e) {
+            setPages([]);
+        } finally {
+            setPagesLoading(false);
+        }
+    };
+
     return (
         <div className="fixed inset-0 z-[200] overflow-hidden bg-white">
             <motion.div
@@ -302,6 +327,20 @@ export default function SimulationMode() {
             <AnimatePresence>
                 {mode === "navigate" ? <HintClouds key={section || "root"} hints={hints} title={title} /> : null}
             </AnimatePresence>
+            <PageSearchDrawer
+                open={pageSearchOpen}
+                pages={pages}
+                loading={pagesLoading}
+                query={pageSearchQuery}
+                onQueryChange={setPageSearchQuery}
+                onSelect={(page) => {
+                    setPageSearchOpen(false);
+                    setStatus(`Обрано сторінку: ${page.title?.ua || page.slug}`);
+                    // можна тут відкрити редагування
+                }}
+                onClose={() => setPageSearchOpen(false)}
+            />
+
 
             <AnimatePresence>
                 {mode === "write" ? (
