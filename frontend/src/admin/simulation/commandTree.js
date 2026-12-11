@@ -121,3 +121,24 @@ export function buildSeoSlug(text) {
         .replace(/^-|-$/g, "")
         .slice(0, 80);
 }
+
+export const HINT_FOLLOWUPS = {
+    blog: ["створити статтю", "список статей", "назад"],
+    pages: ["пошук сторінок", "створити сторінку", "назад"],
+    create_post: ["диктувати", "зберегти", "назад"],
+    write: ["крапка", "кома", "готово"],
+};
+
+export const EDITOR_FLOATING_HINTS = [
+    { id: "period", label: "Крапка", phrases: ["крапка", "точка"] },
+    { id: "comma", label: "Кома", phrases: ["кома", "запятая"] },
+    { id: "done", label: "Готово", phrases: ["готово", "зберегти"] },
+    { id: "back", label: "Назад", phrases: ["назад", "вийти"] },
+];
+
+
+export function parseSelectWordCommand(transcript) {
+    const t = (transcript || "").toLowerCase().trim();
+    const m = t.match(/(?:виділи|выдели|select)\s+(?:слово\s+)?(.+)/);
+    return m ? m[1].trim() : null;
+}
