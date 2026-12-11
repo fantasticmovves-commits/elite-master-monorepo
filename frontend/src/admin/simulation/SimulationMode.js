@@ -167,6 +167,7 @@ export default function SimulationMode() {
     const [twoColumnsWithMaterials, setTwoColumnsWithMaterials] = useState(false);
 
     const searchDrawerRef = useRef(null);
+    const pageSearchRef = useRef(null);
     const writingDeskRef = useRef(null);
     const lastCmdAt = useRef(0);
 
@@ -442,6 +443,13 @@ export default function SimulationMode() {
             openPageSearch();
             setStatus("Пошук сторінок");
             return;
+        }
+        if (pageSearchOpen) {
+            const t = (cmd.label || "").toLowerCase();
+            if (t.includes("вниз") || t.includes("скрол")) { pageSearchRef.current?.move(1); return; }
+            if (t.includes("вгору") || t.includes("вверх")) { pageSearchRef.current?.move(-1); return; }
+            if (t.includes("колонк")) { pageSearchRef.current?.toggleColumns(); return; }
+            if (t.includes("відкрий") || t.includes("открыть")) { pageSearchRef.current?.selectActive(); return; }
         }
         if (cmd.id === "create_page") {
             setStatus("Створення сторінки — функція в розробці");
@@ -1025,6 +1033,7 @@ export default function SimulationMode() {
             />
 
             <PageSearchDrawer
+                ref={pageSearchRef}
                 open={pageSearchOpen && mode === "navigate"}
                 pages={pages}
                 loading={loadingPages}
