@@ -10,6 +10,7 @@ import { useVoiceLevel } from "./useVoiceLevel";
 import { useCommandSpeech } from "./useCommandSpeech";
 import {
     EDITOR_FLOATING_HINTS,
+    HINT_FOLLOWUPS,
     ROOT_HINTS,
     SECTIONS,
     auditArticleSeo,
@@ -28,6 +29,7 @@ import {
     parseReplaceWordCommand,
     parseSearchColumnsCommand,
     parseSearchScrollCommand,
+    parseSelectWordCommand,
     parseStepJumpCommand,
 } from "./commandTree";
 import api, { apiErrorText } from "@/api";
@@ -147,6 +149,7 @@ export default function SimulationMode() {
     const [undoStack, setUndoStack] = useState([]);
     const [awaitingWordSearchTerm, setAwaitingWordSearchTerm] = useState(false);
     const [wordSearchQuery, setWordSearchQuery] = useState("");
+    const [highlightedHintIds, setHighlightedHintIds] = useState([]);
     const [hintsVisible, setHintsVisible] = useState(true);
     const [status, setStatus] = useState("Натисніть мікрофон і говоріть");
     const [lang, setLang] = useState("uk-UA");
@@ -163,6 +166,11 @@ export default function SimulationMode() {
     const lastCmdAt = useRef(0);
 
     const generatedSlug = useMemo(() => buildSeoSlug(slugRaw), [slugRaw]);
+
+    const activateRelatedHints = useCallback((triggerId) => {
+        const nextIds = HINT_FOLLOWUPS[triggerId] || [];
+        setHighlightedHintIds(nextIds);
+    }, []);
 
     const pushUndoSnapshot = useCallback(() => {
         setUndoStack((prev) => [
@@ -238,6 +246,7 @@ export default function SimulationMode() {
         setMetaDescription("");
         setDraft("");
         setUndoStack([]);
+        setHighlightedHintIds([]);
         setAwaitingWordSearchTerm(false);
         setWordSearchQuery("");
         setWriteStep("slug");
@@ -261,6 +270,7 @@ export default function SimulationMode() {
         setMetaDescription("");
         setDraft(bodyText);
         setUndoStack([]);
+        setHighlightedHintIds([]);
         setAwaitingWordSearchTerm(false);
         setWordSearchQuery("");
         setWriteStep("body");
@@ -344,6 +354,7 @@ export default function SimulationMode() {
             setMetaDescription("");
             setDraft("");
             setUndoStack([]);
+            setHighlightedHintIds([]);
             setWriteStep("slug");
             setMode("navigate");
             setSection("blog");
@@ -362,6 +373,7 @@ export default function SimulationMode() {
         setMetaDescription("");
         setDraft("");
         setUndoStack([]);
+        setHighlightedHintIds([]);
         setAwaitingWordSearchTerm(false);
         setWordSearchQuery("");
         setSection("create_post");
@@ -451,11 +463,21 @@ export default function SimulationMode() {
             return;
         }
 
+        // Select/highlight a specific word: "виділи слово автомобіль", "виділити слово насос"
+        const selectWordCmd = parseSelectWordCommand(cleanTranscript);
+        if (selectWordCmd?.word) {
+            writingDeskRef.current?.findAndJumpToPhrase(selectWordCmd.word);
+            activateRelatedHints("select_word");
+            setStatus(`Виділено «${selectWordCmd.word}» — можете сказати «стерти виділене слово»`);
+            return;
+        }
+
         // Awaiting spoken word/phrase after "пошук слова"
         if (awaitingWordSearchTerm) {
             setAwaitingWordSearchTerm(false);
             writingDeskRef.current?.findAndJumpToPhrase(cleanTranscript);
-            setStatus(`Пошук слова/фрази: «${cleanTranscript}»`);
+            activateRelatedHints("find_word");
+            setStatus(`Пошук слова/фрази: «${cleanTranscript}» — підсвічено наступні дії`);
             return;
         }
 
@@ -466,6 +488,7 @@ export default function SimulationMode() {
         if (inlineSearchMatch?.[1]) {
             const term = inlineSearchMatch[1].trim();
             writingDeskRef.current?.findAndJumpToPhrase(term);
+            activateRelatedHints("find_word");
             setStatus(`Курсор переведено на: «${term}»`);
             return;
         }
@@ -527,23 +550,27 @@ export default function SimulationMode() {
             }
             if (paraCmd.action === "select_index") {
                 writingDeskRef.current?.jumpToParagraph(paraCmd.index, true);
+                activateRelatedHints("select_word");
                 setStatus(`Виділено абзац #${paraCmd.index}`);
                 return;
             }
             if (paraCmd.action === "select_last") {
                 writingDeskRef.current?.jumpToParagraph("last", true);
+                activateRelatedHints("select_word");
                 setStatus("Виділено останній абзац");
                 return;
             }
             if (paraCmd.action === "delete_index") {
                 pushUndoSnapshot();
                 setDraft((d) => deleteParagraphFromText(d, paraCmd.index));
+                activateRelatedHints("delete_sentence");
                 setStatus(`Стерто абзац #${paraCmd.index}`);
                 return;
             }
             if (paraCmd.action === "delete_last") {
                 pushUndoSnapshot();
                 setDraft((d) => deleteParagraphFromText(d, "last"));
+                activateRelatedHints("delete_sentence");
                 setStatus("Стерто останній абзац");
                 return;
             }
@@ -569,6 +596,7 @@ export default function SimulationMode() {
             } else {
                 setDraft((d) => removeLastNWords(d, count));
             }
+            activateRelatedHints("delete_word");
             setStatus(`Стерто ${count} ${count === 1 ? "слово" : count < 5 ? "слова" : "слів"}`);
             return;
         }
@@ -579,13 +607,21 @@ export default function SimulationMode() {
             if (now - lastCmdAt.current < 700) return;
             lastCmdAt.current = now;
 
+            activateRelatedHints(cmd.id);
+
+            if (cmd.id === "select_word") {
+                setAwaitingWordSearchTerm(true);
+                writingDeskRef.current?.focusWordSearch();
+                setStatus("Скажіть яке слово виділити (наприклад: «автомобіль»)");
+                return;
+            }
             if (cmd.id === "delete_selected") {
                 const sel = writingDeskRef.current?.getSelectionInfo?.();
                 if (sel && sel.end > sel.start) {
                     pushUndoSnapshot();
                     setDraft((d) => deleteRangeClean(d, sel.start, sel.end));
                     setWordSearchQuery("");
-                    setStatus(`Стерто виділене: «${sel.selectedText.slice(0, 28)}»`);
+                    setStatus(`Стерто виділене слово: «${sel.selectedText.slice(0, 28)}»`);
                     return;
                 }
                 if (wordSearchQuery.trim()) {
@@ -595,7 +631,7 @@ export default function SimulationMode() {
                         if (res.replaced) {
                             const cleaned = res.next.replace(/[ \t]{2,}/g, " ").trim();
                             setWordSearchQuery("");
-                            setStatus(`Стерто знайдене слово: «${wordSearchQuery.trim()}»`);
+                            setStatus(`Стерто виділене слово: «${wordSearchQuery.trim()}»`);
                             return cleaned;
                         }
                         setStatus(`Не знайдено «${wordSearchQuery.trim()}» для видалення`);
@@ -603,7 +639,7 @@ export default function SimulationMode() {
                     });
                     return;
                 }
-                setStatus("Немає виділеного слова або активного пошуку");
+                setStatus("Спочатку скажіть «виділи слово ...» або «пошук слова»");
                 return;
             }
             if (cmd.id === "undo_action") {
@@ -777,6 +813,7 @@ export default function SimulationMode() {
         metaDescription,
         generatedSlug,
         writeStep,
+        activateRelatedHints,
         pushUndoSnapshot,
         handleUndo,
         savePost,
@@ -865,7 +902,7 @@ export default function SimulationMode() {
             return "Скажіть назву/номер статті, «дві колонки», «одна колонка» або «опублікувати».";
         }
         if (mode === "write") {
-            return "L.U.N.O.S. SPACE: «стерти слово», «стерти виділене», «скасувати», «абзац 2» або «авто seo».";
+            return "L.U.N.O.S. SPACE: «виділи слово ...» → підсвітить «стерти виділене слово» та наступні збіги.";
         }
         return "Натисніть на мікрофон і скажіть: «блог», «пошук» або «заявки»";
     }, [mode, searchOpen]);
@@ -965,6 +1002,7 @@ export default function SimulationMode() {
                     <EditorFloatingHints
                         key="editor-floating-hints"
                         hints={EDITOR_FLOATING_HINTS}
+                        highlightedIds={highlightedHintIds}
                         level={level}
                         onTrigger={(hint) => {
                             if (hint?.phrases?.[0]) applyWrite(hint.phrases[0]);

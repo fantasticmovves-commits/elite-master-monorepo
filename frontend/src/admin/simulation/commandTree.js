@@ -82,6 +82,32 @@ export const SECTIONS = {
     },
 };
 
+/**
+ * Logical follow-up map: when a hint/command ID is used, which related hints
+ * should glow/highlight so the user immediately sees natural next steps.
+ */
+export const HINT_FOLLOWUPS = {
+    find_word: ["delete_selected", "next_match", "prev_match"],
+    select_word: ["delete_selected", "next_match", "prev_match"],
+    next_match: ["delete_selected", "prev_match", "next_match"],
+    prev_match: ["delete_selected", "next_match", "prev_match"],
+    delete_selected: ["undo_action", "find_word", "save_post"],
+    delete_word: ["undo_action", "delete_word", "delete_sentence"],
+    delete_sentence: ["undo_action", "new_paragraph", "save_post"],
+    new_paragraph: ["period", "comma", "delete_word"],
+    period: ["new_paragraph", "delete_word", "generate_seo"],
+    comma: ["period", "delete_word"],
+    generate_seo: ["audit_seo", "save_post", "publish_post"],
+    audit_seo: ["generate_seo", "save_post", "publish_post"],
+    save_post: ["publish_post", "create_new_article", "close_article"],
+    publish_post: ["create_new_article", "close_article"],
+    close_slug: ["finish_title", "generate_seo"],
+    finish_title: ["period", "new_paragraph", "generate_seo"],
+    scroll_top: ["scroll_bottom", "find_word"],
+    scroll_bottom: ["scroll_top", "new_paragraph", "save_post"],
+    undo_action: ["save_post", "find_word"],
+};
+
 export const EDITOR_FLOATING_HINTS = [
     {
         id: "close_article",
@@ -99,9 +125,24 @@ export const EDITOR_FLOATING_HINTS = [
         phrases: ["пошук слова", "пошук слів", "знайти слово", "поиск слова", "найти слово"],
     },
     {
+        id: "select_word",
+        label: "Виділити слово",
+        phrases: ["виділити слово", "выделить слово", "виділи слово", "выдели слово"],
+    },
+    {
         id: "delete_selected",
-        label: "Стерти виділене",
-        phrases: ["стерти виділене", "стерти виділене слово", "видалити виділене", "видалити збіг", "удалить выделенное", "стереть выделенное"],
+        label: "Стерти виділене слово",
+        phrases: [
+            "стерти виділене слово",
+            "стерти виділене",
+            "видалити виділене слово",
+            "видалити виділене",
+            "видалити збіг",
+            "удалить выделенное слово",
+            "удалить выделенное",
+            "стереть выделенное слово",
+            "стереть выделенное",
+        ],
     },
     {
         id: "next_match",
@@ -200,8 +241,22 @@ export const WRITE_COMMANDS = [
         phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья"],
     },
     {
+        id: "select_word",
+        phrases: ["виділити слово", "выделить слово", "виділи слово", "выдели слово"],
+    },
+    {
         id: "delete_selected",
-        phrases: ["стерти виділене", "стерти виділене слово", "видалити виділене", "видалити збіг", "удалить выделенное", "стереть выделенное"],
+        phrases: [
+            "стерти виділене слово",
+            "стерти виділене",
+            "видалити виділене слово",
+            "видалити виділене",
+            "видалити збіг",
+            "удалить выделенное слово",
+            "удалить выделенное",
+            "стереть выделенное слово",
+            "стереть выделенное",
+        ],
     },
     {
         id: "undo_action",
@@ -411,6 +466,19 @@ export function parseVoiceNumber(text) {
         if (WORD_NUMBERS[token]) return WORD_NUMBERS[token];
     }
     return null;
+}
+
+/**
+ * Parses commands like "виділи слово автомобіль", "виділити слово компресор", "выдели слово насос".
+ */
+export function parseSelectWordCommand(transcript) {
+    const raw = (transcript || "").trim();
+    if (!raw) return null;
+    const m = raw.match(/^(?:виділи|виділити|выдели|выделить|підсвіти|підсвітити)\s+слово\s+(.+)$/i);
+    if (!m?.[1]) return null;
+    const word = m[1].replace(/[.!?]+$/g, "").trim();
+    if (!word) return null;
+    return { word };
 }
 
 /**
