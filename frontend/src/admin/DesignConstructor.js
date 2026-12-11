@@ -1,36 +1,57 @@
-import { useMemo, useState, useRef } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import { useLang } from "@/context/LangContext";
 
 const PRESETS = [
-    { id: "glass", label: "Glass", className: "bg-white/20 backdrop-blur-xl border border-white/30 shadow-lg" },
-    { id: "bento", label: "Bento", className: "bg-white rounded-3xl border border-border shadow-md" },
-    { id: "mesh", label: "Mesh", className: "bg-gradient-to-br from-indigo-500/20 via-purple-500/10 to-pink-500/20 rounded-3xl" },
-    { id: "neo", label: "Neo", className: "bg-[#e0e5ec] rounded-3xl shadow-[8px_8px_16px_#b8bdc4,-8px_-8px_16px_#ffffff]" },
-    { id: "minimal", label: "Minimal", className: "bg-transparent border border-border/40" },
+    { id: "glass", label: "Glass", className: "bg-white/20 backdrop-blur-xl border border-white/30" },
+    { id: "bento", label: "Bento", className: "bg-white rounded-3xl border border-border shadow" },
+    { id: "mesh", label: "Mesh", className: "bg-gradient-to-br from-indigo-500/15 via-purple-500/10 to-pink-500/15 rounded-3xl" },
+    { id: "neo", label: "Neo", className: "bg-[#e0e5ec] rounded-3xl shadow-[6px_6px_12px_#b8bdc4,-6px_-6px_12px_#fff]" },
+    { id: "minimal", label: "Minimal", className: "bg-white/80 border border-border/50" },
     { id: "aurora", label: "Aurora", className: "bg-gradient-to-br from-cyan-400/20 via-blue-500/10 to-violet-600/20 rounded-3xl" },
 ];
 
-function BlockCard({ block, index, selected, onSelect, onResize, pick }) {
+function DraggableBlock({ block, index, selected, onSelect, onChange, pick }) {
     const ref = useRef(null);
-    const resizing = useRef(false);
-    const start = useRef({ x: 0, y: 0, w: 0, h: 0 });
+    const drag = useRef(null);
 
-    const onPointerDown = (e) => {
-        if (e.target.dataset.handle !== "resize") return;
+    const x = block.posX ?? 40 + (index % 3) * 30;
+    const y = block.posY ?? 40 + Math.floor(index / 3) * 40;
+    const w = block.simW || 280;
+    const h = block.simH || 160;
+
+    const startDrag = (e, type) => {
+        e.stopPropagation();
         e.preventDefault();
-        resizing.current = true;
-        start.current = { x: e.clientX, y: e.clientY, w: block.simW || 320, h: block.simH || 180 };
+        onSelect(index);
+        const rect = ref.current.getBoundingClientRect();
+        drag.current = {
+            type,
+            startX: e.clientX,
+            startY: e.clientY,
+            origX: x,
+            origY: y,
+            origW: w,
+            origH: h,
+        };
         const move = (ev) => {
-            if (!resizing.current) return;
-            const dw = ev.clientX - start.current.x;
-            const dh = ev.clientY - start.current.y;
-            onResize(index, Math.max(160, start.current.w + dw), Math.max(100, start.current.h + dh));
+            if (!drag.current) return;
+            const dx = ev.clientX - drag.current.startX;
+            const dy = ev.clientY - drag.current.startY;
+            if (drag.current.type === "move") {
+                onChange(index, { posX: Math.max(0, drag.current.origX + dx), posY: Math.max(0, drag.current.origY + dy) });
+            } else {
+                onChange(index, {
+                    simW: Math.max(140, drag.current.origW + dx),
+                    simH: Math.max(80, drag.current.origH + dy),
+                    minHeight: Math.max(80, drag.current.origH + dy),
+                });
+            }
         };
         const up = () => {
-            resizing.current = false;
+            drag.current = null;
             window.removeEventListener("pointermove", move);
             window.removeEventListener("pointerup", up);
         };
@@ -42,18 +63,22 @@ function BlockCard({ block, index, selected, onSelect, onResize, pick }) {
         <div
             ref={ref}
             onClick={() => onSelect(index)}
-            onPointerDown={onPointerDown}
-            className={`relative cursor-move rounded-2xl border-2 p-4 transition-all ${
-                selected ? "border-accent shadow-lg" : "border-transparent hover:border-accent/30"
+            className={`absolute select-none overflow-hidden rounded-2xl border-2 p-3 text-sm ${
+                selected ? "border-accent shadow-xl z-20" : "border-transparent hover:border-accent/40 z-10"
             } ${block.designClass || "bg-white border-border"}`}
-            style={{ width: block.simW || 320, minHeight: block.simH || 180 }}
+            style={{ left: x, top: y, width: w, height: h }}
         >
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{block.type}</p>
-            <p className="mt-1 font-medium line-clamp-2">{pick(block.title) || pick(block.subtitle) || "Блок"}</p>
-            {block.animated ? <span className="mt-2 inline-block text-[10px] text-accent">анімація</span> : null}
             <div
-                data-handle="resize"
-                className="absolute bottom-1 right-1 h-4 w-4 cursor-se-resize rounded-sm bg-accent/40"
+                className="absolute inset-0 cursor-move"
+                onPointerDown={(e) => startDrag(e, "move")}
+            />
+            <div className="relative pointer-events-none">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{block.type}</p>
+                <p className="mt-1 font-medium leading-snug line-clamp-3">{pick(block.title) || pick(block.subtitle) || "Блок"}</p>
+            </div>
+            <div
+                className="absolute bottom-0 right-0 h-5 w-5 cursor-se-resize bg-accent/50"
+                onPointerDown={(e) => startDrag(e, "resize")}
             />
         </div>
     );
@@ -64,7 +89,7 @@ export default function DesignConstructor() {
     const { pick } = useLang();
     const [pageId, setPageId] = useState("");
     const [selected, setSelected] = useState(0);
-    const [sim, setSim] = useState(true);
+    const canvasRef = useRef(null);
 
     const { data: pages = [] } = useQuery({
         queryKey: ["admin-pages"],
@@ -77,32 +102,23 @@ export default function DesignConstructor() {
 
     const save = useMutation({
         mutationFn: (updated) => api.put(`/admin/pages/${updated.id}`, updated),
-        onSuccess: () => {
-            toast.success("Збережено");
-            qc.invalidateQueries({ queryKey: ["admin-pages"] });
-        },
+        onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-pages"] }),
         onError: (e) => toast.error(apiErrorText(e)),
     });
 
     const updateBlock = (idx, patch) => {
         if (!page) return;
         const next = blocks.map((b, i) => (i === idx ? { ...b, ...patch } : b));
+        // optimistic local update via query cache
+        qc.setQueryData(["admin-pages"], (old = []) => old.map((p) => (p.id === page.id ? { ...p, blocks: next } : p)));
         save.mutate({ ...page, blocks: next });
     };
 
-    const onResize = (idx, w, h) => updateBlock(idx, { simW: w, simH: h, minHeight: h });
-
     return (
-        <div className="space-y-5" data-testid="lunos-design">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <h1 className="font-serif text-3xl font-medium">L.U.N.O.S. Design</h1>
-                    <p className="text-sm text-muted-foreground">Симуляція сторінки · перетягування і зміна розміру</p>
-                </div>
-                <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={sim} onChange={(e) => setSim(e.target.checked)} />
-                    Режим симуляції
-                </label>
+        <div className="space-y-4" data-testid="lunos-design">
+            <div>
+                <h1 className="font-serif text-3xl font-medium">L.U.N.O.S. Design</h1>
+                <p className="text-sm text-muted-foreground">Симуляція сторінки · перетягни блок і розтягни за кут</p>
             </div>
 
             <select
@@ -116,33 +132,37 @@ export default function DesignConstructor() {
                 ))}
             </select>
 
-            {page && sim ? (
-                <div className="relative min-h-[520px] rounded-3xl border bg-gradient-to-br from-slate-50 to-white p-6">
-                    <div className="mb-4 flex items-center justify-between text-xs text-muted-foreground">
-                        <span>Симуляція · {pick(page.title) || page.slug}</span>
-                        <span>тягни за кут щоб змінити розмір</span>
+            {page ? (
+                <div
+                    ref={canvasRef}
+                    className="relative h-[640px] overflow-hidden rounded-3xl border bg-gradient-to-b from-slate-50 to-white"
+                >
+                    <div className="absolute left-4 top-3 z-30 text-xs text-muted-foreground">
+                        Симуляція · {pick(page.title) || page.slug}
                     </div>
-                    <div className="flex flex-wrap gap-4">
-                        {blocks.map((b, i) => (
-                            <BlockCard
-                                key={i}
-                                block={b}
-                                index={i}
-                                selected={i === selected}
-                                onSelect={setSelected}
-                                onResize={onResize}
-                                pick={pick}
-                            />
-                        ))}
-                    </div>
+                    {blocks.map((b, i) => (
+                        <DraggableBlock
+                            key={i}
+                            block={b}
+                            index={i}
+                            selected={i === selected}
+                            onSelect={setSelected}
+                            onChange={updateBlock}
+                            pick={pick}
+                        />
+                    ))}
                 </div>
-            ) : null}
+            ) : (
+                <div className="flex h-64 items-center justify-center rounded-3xl border border-dashed text-sm text-muted-foreground">
+                    Оберіть сторінку
+                </div>
+            )}
 
             {block ? (
-                <div className="grid gap-4 rounded-2xl border bg-card p-5 md:grid-cols-2">
+                <div className="grid gap-4 rounded-2xl border bg-card p-4 md:grid-cols-2">
                     <div>
-                        <p className="text-sm font-semibold">Блок #{selected + 1} · {block.type}</p>
-                        <div className="mt-3 grid grid-cols-2 gap-2">
+                        <p className="text-sm font-semibold mb-2">Стиль блоку #{selected + 1}</p>
+                        <div className="grid grid-cols-3 gap-2">
                             {PRESETS.map((p) => (
                                 <button
                                     key={p.id}
@@ -155,19 +175,13 @@ export default function DesignConstructor() {
                             ))}
                         </div>
                     </div>
-                    <div className="space-y-3">
-                        <div>
-                            <label className="text-xs text-muted-foreground">Ширина симуляції</label>
-                            <input type="range" min={160} max={900} value={block.simW || 320} onChange={(e) => updateBlock(selected, { simW: Number(e.target.value) })} className="w-full" />
-                        </div>
-                        <div>
-                            <label className="text-xs text-muted-foreground">Висота</label>
-                            <input type="range" min={100} max={700} value={block.simH || 180} onChange={(e) => updateBlock(selected, { simH: Number(e.target.value), minHeight: Number(e.target.value) })} className="w-full" />
-                        </div>
+                    <div className="space-y-2 text-sm">
+                        <p>Позиція: {Math.round(block.posX || 0)} × {Math.round(block.posY || 0)}</p>
+                        <p>Розмір: {Math.round(block.simW || 280)} × {Math.round(block.simH || 160)}</p>
                         <button
                             type="button"
                             onClick={() => updateBlock(selected, { animated: !block.animated })}
-                            className={`rounded-full px-4 py-1.5 text-xs font-semibold ${block.animated ? "bg-accent text-white" : "bg-muted"}`}
+                            className={`mt-2 rounded-full px-4 py-1.5 text-xs font-semibold ${block.animated ? "bg-accent text-white" : "bg-muted"}`}
                         >
                             Анімація: {block.animated ? "вкл" : "викл"}
                         </button>
