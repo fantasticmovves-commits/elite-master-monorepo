@@ -113,6 +113,7 @@ export const SECTIONS = {
             { id: "devtools_logs_db", label: "Логи бази", phrases: ["логи бази", "логи бд", "база даних", "database logs", "mongo"] },
             { id: "devtools_export_logs", label: "Експорт логів", phrases: ["експорт логів", "експортувати логи", "зберегти логи"] },
             { id: "devtools_clear_cache", label: "Очистити кеш", phrases: ["очистити кеш", "очистити localstorage", "скинути кеш"] },
+            { id: "devtools_expand", label: "Розгорнути панель", phrases: ["розгорнути", "розгорнути devtools", "розгорнути панель", "повна версія", "згорнути", "згорнути панель"] },
             { id: "devtools_refresh", label: "Оновити все", phrases: ["оновити все", "оновити", "обновить"] },
             { id: "devtools_open_admin", label: "Відкрити DevTools", phrases: ["відкрити devtools", "відкрити dev tools", "повний devtools", "в адмінку devtools"] },
             { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },

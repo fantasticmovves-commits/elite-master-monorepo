@@ -4,6 +4,8 @@ import {
     Activity,
     ArrowUpRight,
     ChevronDown,
+    Maximize2,
+    Minimize2,
     ClipboardList,
     Copy,
     Database,
@@ -73,10 +75,21 @@ export default function DevToolsSpacePanel({
     onClearLocalCaches,
     onRefreshAll,
     onRefreshLogs,
+    expanded = false,
+    onToggleExpand,
     onOpenFullDevTools,
     onClose,
 }) {
     const [menuOpen, setMenuOpen] = useState(false);
+    const [localExpanded, setLocalExpanded] = useState(false);
+    const isExpanded = typeof onToggleExpand === "function" ? Boolean(expanded) : localExpanded;
+    const handleToggleExpand = () => {
+        if (typeof onToggleExpand === "function") {
+            onToggleExpand();
+        } else {
+            setLocalExpanded((v) => !v);
+        }
+    };
 
     const activeSource = useMemo(
         () => LOG_SOURCES.find((s) => s.id === logSource) || LOG_SOURCES[0],
@@ -101,7 +114,12 @@ export default function DevToolsSpacePanel({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed bottom-20 left-1/2 z-30 w-[min(860px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-[28px] border border-[#0A44CA]/15 bg-white/92 p-4 text-[#0A44CA] shadow-[0_24px_75px_-15px_rgba(10,68,202,0.24)] backdrop-blur-2xl sm:p-5"
+                        className={
+                "fixed z-30 overflow-hidden rounded-[28px] border border-[#0A44CA]/15 bg-white/94 p-4 text-[#0A44CA] shadow-[0_24px_75px_-15px_rgba(10,68,202,0.24)] backdrop-blur-2xl transition-all duration-300 sm:p-5 " +
+                (isExpanded
+                    ? "inset-x-4 top-28 bottom-16 mx-auto w-[min(1060px,calc(100vw-32px))] overflow-y-auto"
+                    : "bottom-20 left-1/2 w-[min(860px,calc(100vw-24px))] -translate-x-1/2")
+            }
         >
             <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-[#2563EB]/12 blur-2xl" />
             <div className="pointer-events-none absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-sky-400/15 blur-2xl" />
@@ -138,6 +156,16 @@ export default function DevToolsSpacePanel({
                     >
                         <RefreshCw className={`h-3.5 w-3.5 ${busyAction === "refresh" ? "animate-spin" : ""}`} />
                         <span className="hidden sm:inline">Оновити</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleToggleExpand}
+                        className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#0A44CA]/15 bg-white px-2.5 text-[11px] font-semibold text-[#0A44CA] transition hover:bg-[#EFF6FF]"
+                        title={isExpanded ? "Згорнути панель" : "Розгорнути повну версію"}
+                    >
+                        {isExpanded ? <Minimize2 className="h-3.5 w-3.5 text-[#2563EB]" /> : <Maximize2 className="h-3.5 w-3.5 text-[#2563EB]" />}
+                        <span className="hidden sm:inline">{isExpanded ? "Згорнути" : "Розгорнути"}</span>
                     </button>
 
                     <button
@@ -370,7 +398,7 @@ export default function DevToolsSpacePanel({
                         </div>
                     </div>
 
-                    <div className="mt-2 max-h-[195px] min-h-[165px] flex-1 space-y-1.5 overflow-y-auto pr-1">
+                    <div className={`mt-2 flex-1 space-y-1.5 overflow-y-auto pr-1 ${isExpanded ? "max-h-[420px] min-h-[260px]" : "max-h-[195px] min-h-[165px]"}`}>
                         {logsLoading && logSource !== "page" && displayLogs.length === 0 ? (
                             <p className="py-10 text-center text-[11.5px] text-[#0A44CA]/55">Завантаження логів…</p>
                         ) : displayLogs.length === 0 ? (
@@ -405,6 +433,46 @@ export default function DevToolsSpacePanel({
                     </div>
                 </div>
             </div>
+
+            {isExpanded ? (
+                <div className="relative mt-3 grid grid-cols-1 gap-2.5 border-t border-[#0A44CA]/10 pt-3 text-[11.5px] sm:grid-cols-3">
+                    <div className="rounded-2xl border border-[#0A44CA]/10 bg-[#FAFBFF] p-3">
+                        <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#0A44CA]/60">
+                            Безпека та події
+                        </div>
+                        <p className="mt-1 font-semibold text-[#0A44CA]">
+                            Відкриті події: {securityOpen ?? 0} · Високий пріоритет: {securityHighOpen ?? 0}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#0A44CA]/60">
+                            Джерело логів: {activeSource.label} ({displayLogs.length} записів)
+                        </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#0A44CA]/10 bg-[#FAFBFF] p-3">
+                        <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#0A44CA]/60">
+                            Кастомний код
+                        </div>
+                        <p className="mt-1 font-mono font-semibold text-[#0A44CA]">
+                            CSS: {cssLen} chars · JS: {jsLen} chars
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#0A44CA]/60">
+                            Швидке копіювання доступне у «Швидких діях»
+                        </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#0A44CA]/10 bg-[#FAFBFF] p-3">
+                        <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#0A44CA]/60">
+                            Контакти та стан
+                        </div>
+                        <p className="mt-1 truncate font-semibold text-[#0A44CA]">
+                            {phones?.length ? phones.join(" · ") : "Телефони не вказано"}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#0A44CA]/60">
+                            Заявки: {leadsCount} (нових: {newLeadsCount})
+                        </p>
+                    </div>
+                </div>
+            ) : null}
         </motion.div>
     );
 }

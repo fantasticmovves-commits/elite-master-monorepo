@@ -81,6 +81,7 @@ export default function HintClouds({
     interimText = "",
     lastHeard = "",
     highlightedIds = [],
+    leftOnlyLayout = false,
     onSelectHint,
 }) {
     const [hoveredId, setHoveredId] = useState(null);
@@ -105,6 +106,33 @@ export default function HintClouds({
             const isPrimary =
                 ["blog", "pages", "media", "leads", "visitors", "devtools", "ai_agent", "settings"].includes(h.id) ||
                 i < 2;
+
+            if (leftOnlyLayout) {
+                const col = i % 2; // 0 = far-left column, 1 = inner-left column
+                const totalRows = Math.max(1, Math.ceil(count / 2));
+                const rowIdx = Math.floor(i / 2);
+                const rowRatio = totalRows > 1 ? rowIdx / (totalRows - 1) : 0.5;
+                const left = col === 0 ? 3 + r1 * 6 : 16 + r1 * 7;
+                const top = 19 + rowRatio * 52 + (r2 - 0.5) * 3.5;
+
+                const radiusA = ORGANIC_RADII[i % ORGANIC_RADII.length];
+                const radiusB = ORGANIC_RADII_ALT[i % ORGANIC_RADII_ALT.length];
+
+                return {
+                    ...h,
+                    isPrimary,
+                    left: `${Math.min(Math.max(left, 2.5), 26)}%`,
+                    top: `${Math.min(Math.max(top, 18), 72)}%`,
+                    duration: 7.5 + r3 * 5.5,
+                    morphDuration: 6.5 + r4 * 4.5,
+                    delay: Math.min(i * 0.06, 0.45),
+                    rotate: (r2 - 0.5) * 5,
+                    driftX: 8 + r3 * 8,
+                    driftY: 9 + r4 * 7,
+                    radiusA,
+                    radiusB,
+                };
+            }
 
             // Balanced left & right orbital distribution keeping center orb & top bar clear
             const side = i % 2 === 0 ? -1 : 1;
@@ -133,7 +161,7 @@ export default function HintClouds({
                 radiusB,
             };
         });
-    }, [hints]);
+    }, [hints, leftOnlyLayout]);
 
     const handleMouseMove = useCallback((e) => {
         if (!containerRef.current) return;

@@ -283,6 +283,7 @@ export default function SimulationMode() {
     const [dtLogsLoading, setDtLogsLoading] = useState(false);
     const [dtSecStatus, setDtSecStatus] = useState(null);
     const [dtSettingsSnapshot, setDtSettingsSnapshot] = useState(null);
+    const [dtExpanded, setDtExpanded] = useState(false);
     const [dtPageLogs, setDtPageLogs] = useState(() => [
         { t: new Date().toISOString(), level: "ok", logger: "lunos-space", msg: "L.U.N.O.S. DevTools ready" },
     ]);
@@ -1392,6 +1393,15 @@ export default function SimulationMode() {
                 clearDevToolsCaches();
                 return;
             }
+            if (cmd.id === "devtools_expand") {
+                setSection("devtools");
+                setDtExpanded((prev) => {
+                    const next = !prev;
+                    setStatus(next ? "DevTools: розгорнуто повну версію" : "DevTools: згорнуто панель");
+                    return next;
+                });
+                return;
+            }
             if (cmd.id === "devtools_refresh") {
                 setSection("devtools");
                 refreshDevToolsAll();
@@ -2170,6 +2180,17 @@ export default function SimulationMode() {
             }
 
             if (section === "devtools") {
+                const normText = String(text || "").toLowerCase();
+                if (/розгорнут[ии]|повн[ау]\s+версі[яю]|на\s+весь\s+екран/.test(normText)) {
+                    setDtExpanded(true);
+                    setStatus("DevTools: розгорнуто повну версію");
+                    return;
+                }
+                if (/згорнут[ии]|компактн[ау]\s+версі[яю]/.test(normText)) {
+                    setDtExpanded(false);
+                    setStatus("DevTools: згорнуто панель");
+                    return;
+                }
                 const dtLogCmd = parseDevToolsLogSourceCommand(text);
                 if (dtLogCmd?.source) {
                     fetchDevToolsLogs(dtLogCmd.source);
@@ -2384,6 +2405,7 @@ export default function SimulationMode() {
                         interimText={interim}
                         lastHeard={lastHeard}
                         highlightedIds={highlightedHintIds}
+                        leftOnlyLayout={section === "devtools"}
                         onSelectHint={(hint) => applyNavigate(hint)}
                     />
                 ) : null}
@@ -2420,6 +2442,8 @@ export default function SimulationMode() {
                 ) : mode === "navigate" && !anyDrawerOpen && section === "devtools" ? (
                     <DevToolsSpacePanel
                         key="devtools-space-panel"
+                        expanded={dtExpanded}
+                        onToggleExpand={() => setDtExpanded((prev) => !prev)}
                         apiMs={dtApiMs}
                         pinging={dtPinging}
                         busyAction={dtBusy}
@@ -2760,7 +2784,7 @@ export default function SimulationMode() {
                     />
                 ) : null}
 
-                <div className="flex shrink-0 flex-col items-center justify-center">
+                <div className={`flex shrink-0 flex-col items-center justify-center ${section === "devtools" && !anyDrawerOpen ? "md:ml-44" : ""}`}>
                     <VoiceOrb
                         level={level}
                         listening={listening}
