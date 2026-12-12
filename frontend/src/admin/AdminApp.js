@@ -210,7 +210,7 @@ export function AdminShell({
   rightSlot = null,
   children,
 }) {
-  const themeContext = typeof useTheme === "function" ? useTheme() : null;
+  const themeContext = useTheme();
 
   const [activeTheme, setActiveTheme] = useState(() => {
     const startTheme = initialTheme || themeContext?.adminTheme || getSavedAdminEditorTheme();
@@ -223,7 +223,7 @@ export function AdminShell({
       const applied = applyAdminEditorTheme(next);
       setActiveTheme(applied);
     }
-  }, [initialTheme, themeContext?.adminTheme]);
+  }, [initialTheme, themeContext?.adminTheme, activeTheme]);
 
   useEffect(() => {
     applyAdminEditorTheme(activeTheme);
