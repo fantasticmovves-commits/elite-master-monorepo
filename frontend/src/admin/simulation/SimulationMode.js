@@ -2785,18 +2785,29 @@ export default function SimulationMode() {
                     />
                 ) : null}
 
-                <div className={`flex shrink-0 flex-col items-center justify-center ${section === "devtools" && !anyDrawerOpen ? "md:ml-44" : ""}`}>
+                <div
+                    className={
+                        "flex shrink-0 flex-col items-center justify-center transition-all duration-300 " +
+                        (section === "devtools" && !anyDrawerOpen
+                            ? dtExpanded
+                                ? "fixed bottom-20 left-4 z-40 scale-90 md:left-8"
+                                : "fixed bottom-20 left-[38%] z-40 -translate-x-1/2 scale-90"
+                            : "")
+                    }
+                >
                     <VoiceOrb
                         level={level}
                         listening={listening}
                         label={listening ? (interim || "Слухаю…") : status}
                     />
                     {error ? <p className="mt-3 text-[13px] text-red-500">{error}</p> : null}
-                    <p className="mt-5 max-w-md px-4 text-center text-[13px] leading-relaxed text-[#0A44CA]/55">
-                        {helperPrompt}
-                    </p>
+                    {section !== "devtools" || !dtExpanded ? (
+                        <p className="mt-3 max-w-[260px] px-2 text-center text-[12px] leading-relaxed text-[#0A44CA]/55">
+                            {helperPrompt}
+                        </p>
+                    ) : null}
                     {lastHeard ? (
-                        <p className="mt-1.5 text-[12px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
+                        <p className="mt-1 text-[11px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
                     ) : null}
                 </div>
             </div>
