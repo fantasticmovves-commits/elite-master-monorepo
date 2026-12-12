@@ -285,79 +285,31 @@ export default function SimulationMode() {
     const [dtSecStatus, setDtSecStatus] = useState(null);
     const [dtSettingsSnapshot, setDtSettingsSnapshot] = useState(null);
     const [dtExpanded, setDtExpanded] = useState(false);
-    const [dtOrbPos, setDtOrbPos] = useState(() => {
+    const [orbPositions, setOrbPositions] = useState(() => {
         try {
-            const raw = localStorage.getItem("lunos_devtools_orb_pos");
+            const raw = localStorage.getItem("lunos_orb_positions_v1");
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (typeof parsed?.x === "number" && typeof parsed?.y === "number") {
-                    return { x: parsed.x, y: parsed.y };
+                if (parsed && typeof parsed === "object") {
+                    return parsed;
+                }
+            }
+            // Backward compatibility with previous single DevTools position
+            const legacyRaw = localStorage.getItem("lunos_devtools_orb_pos");
+            if (legacyRaw) {
+                const legacyParsed = JSON.parse(legacyRaw);
+                if (typeof legacyParsed?.x === "number" && typeof legacyParsed?.y === "number") {
+                    return { "navigate:devtools:false": { x: legacyParsed.x, y: legacyParsed.y } };
                 }
             }
         } catch {}
-        return null;
+        return {};
     });
     const orbDragRef = useRef(null);
     const orbMovedRef = useRef(false);
     const [dtPageLogs, setDtPageLogs] = useState(() => [
         { t: new Date().toISOString(), level: "ok", logger: "lunos-space", msg: "L.U.N.O.S. DevTools ready" },
     ]);
-
-    const handleDevToolsOrbPointerDown = useCallback(
-        (e) => {
-            if (section !== "devtools" || searchOpen || pageSearchOpen) return;
-            if (e.button !== undefined && e.button !== 0) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            const startX = dtOrbPos ? dtOrbPos.x : rect.left;
-            const startY = dtOrbPos ? dtOrbPos.y : rect.top;
-            orbMovedRef.current = false;
-            orbDragRef.current = {
-                pointerId: e.pointerId,
-                offsetX: e.clientX - startX,
-                offsetY: e.clientY - startY,
-                width: rect.width,
-                height: rect.height,
-            };
-            try {
-                e.currentTarget.setPointerCapture(e.pointerId);
-            } catch {}
-        },
-        [section, searchOpen, pageSearchOpen, dtOrbPos]
-    );
-
-    const handleDevToolsOrbPointerMove = useCallback(
-        (e) => {
-            const drag = orbDragRef.current;
-            if (!drag || drag.pointerId !== e.pointerId) return;
-            orbMovedRef.current = true;
-            const maxX = Math.max(8, window.innerWidth - drag.width - 8);
-            const maxY = Math.max(64, window.innerHeight - drag.height - 8);
-            const nextX = Math.min(Math.max(8, e.clientX - drag.offsetX), maxX);
-            const nextY = Math.min(Math.max(64, e.clientY - drag.offsetY), maxY);
-            setDtOrbPos({ x: Math.round(nextX), y: Math.round(nextY) });
-        },
-        []
-    );
-
-    const handleDevToolsOrbPointerUp = useCallback(
-        (e) => {
-            const drag = orbDragRef.current;
-            if (!drag || drag.pointerId !== e.pointerId) return;
-            orbDragRef.current = null;
-            try {
-                e.currentTarget.releasePointerCapture(e.pointerId);
-            } catch {}
-            setDtOrbPos((cur) => {
-                if (cur) {
-                    try {
-                        localStorage.setItem("lunos_devtools_orb_pos", JSON.stringify(cur));
-                    } catch {}
-                }
-                return cur;
-            });
-        },
-        []
-    );
 
     const pushDtLog = useCallback((msg, level = "info", logger = "lunos-space") => {
         setDtPageLogs((prev) => [{ t: new Date().toISOString(), msg, level, logger }, ...prev].slice(0, 120));
@@ -2346,6 +2298,73 @@ export default function SimulationMode() {
     }, [mode, searchOpen, pageSearchOpen, pageMode, section]);
 
     const anyDrawerOpen = searchOpen || pageSearchOpen;
+    const orbContextKey = `${mode}:${section || "root"}:${anyDrawerOpen ? "drawer" : "main"}`;
+    const activeOrbPos = orbPositions?.[orbContextKey] || null;
+
+    const handleOrbPointerDown = useCallback(
+        (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            // Allow normal clicks on buttons inside VoiceOrb without hijacking pointer events unless dragged
+            const rect = e.currentTarget.getBoundingClientRect();
+            const startX = activeOrbPos ? activeOrbPos.x : rect.left;
+            const startY = activeOrbPos ? activeOrbPos.y : rect.top;
+            orbMovedRef.current = false;
+            orbDragRef.current = {
+                pointerId: e.pointerId,
+                contextKey: orbContextKey,
+                startClientX: e.clientX,
+                startClientY: e.clientY,
+                offsetX: e.clientX - startX,
+                offsetY: e.clientY - startY,
+                width: rect.width,
+                height: rect.height,
+            };
+            try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {}
+        },
+        [orbContextKey, activeOrbPos]
+    );
+
+    const handleOrbPointerMove = useCallback((e) => {
+        const drag = orbDragRef.current;
+        if (!drag || drag.pointerId !== e.pointerId) return;
+        const dx = Math.abs(e.clientX - drag.startClientX);
+        const dy = Math.abs(e.clientY - drag.startClientY);
+        if (!orbMovedRef.current && dx < 4 && dy < 4) return;
+        orbMovedRef.current = true;
+        const maxX = Math.max(8, window.innerWidth - drag.width - 8);
+        const maxY = Math.max(64, window.innerHeight - drag.height - 8);
+        const nextX = Math.min(Math.max(8, e.clientX - drag.offsetX), maxX);
+        const nextY = Math.min(Math.max(64, e.clientY - drag.offsetY), maxY);
+        const rounded = { x: Math.round(nextX), y: Math.round(nextY) };
+        setOrbPositions((prev) => ({
+            ...(prev || {}),
+            [drag.contextKey]: rounded,
+        }));
+    }, []);
+
+    const handleOrbPointerUp = useCallback((e) => {
+        const drag = orbDragRef.current;
+        if (!drag || drag.pointerId !== e.pointerId) return;
+        const wasMoved = orbMovedRef.current;
+        orbDragRef.current = null;
+        try {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+        } catch {}
+        if (wasMoved) {
+            setOrbPositions((cur) => {
+                const next = cur || {};
+                try {
+                    localStorage.setItem("lunos_orb_positions_v1", JSON.stringify(next));
+                    if (drag.contextKey === "navigate:devtools:main" && next[drag.contextKey]) {
+                        localStorage.setItem("lunos_devtools_orb_pos", JSON.stringify(next[drag.contextKey]));
+                    }
+                } catch {}
+                return next;
+            });
+        }
+    }, []);
 
     return (
         <div className="fixed inset-0 z-[200] overflow-hidden bg-white">
@@ -2856,26 +2875,26 @@ export default function SimulationMode() {
                 ) : null}
 
                 <div
-                    onPointerDown={handleDevToolsOrbPointerDown}
-                    onPointerMove={handleDevToolsOrbPointerMove}
-                    onPointerUp={handleDevToolsOrbPointerUp}
-                    onPointerCancel={handleDevToolsOrbPointerUp}
+                    onPointerDown={handleOrbPointerDown}
+                    onPointerMove={handleOrbPointerMove}
+                    onPointerUp={handleOrbPointerUp}
+                    onPointerCancel={handleOrbPointerUp}
                     style={
-                        section === "devtools" && !anyDrawerOpen && dtOrbPos
-                            ? { left: `${dtOrbPos.x}px`, top: `${dtOrbPos.y}px`, bottom: "auto", transform: "none" }
+                        activeOrbPos
+                            ? { left: `${activeOrbPos.x}px`, top: `${activeOrbPos.y}px`, bottom: "auto", transform: "none" }
                             : undefined
                     }
                     className={
-                        "flex shrink-0 flex-col items-center justify-center " +
-                        (section === "devtools" && !anyDrawerOpen
-                            ? dtOrbPos
-                                ? "fixed z-40 scale-90 cursor-grab active:cursor-grabbing select-none touch-none"
-                                : dtExpanded
-                                  ? "fixed bottom-20 left-4 z-40 scale-90 cursor-grab active:cursor-grabbing select-none touch-none transition-all duration-300 md:left-8"
-                                  : "fixed bottom-20 left-[38%] z-40 -translate-x-1/2 scale-90 cursor-grab active:cursor-grabbing select-none touch-none transition-all duration-300"
-                            : "transition-all duration-300")
+                        "flex shrink-0 flex-col items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none " +
+                        (activeOrbPos
+                            ? "fixed z-40 " + (section === "devtools" && !anyDrawerOpen ? "scale-90" : "")
+                            : section === "devtools" && !anyDrawerOpen
+                              ? dtExpanded
+                                  ? "fixed bottom-20 left-4 z-40 scale-90 transition-all duration-300 md:left-8"
+                                  : "fixed bottom-20 left-[38%] z-40 -translate-x-1/2 scale-90 transition-all duration-300"
+                              : "transition-all duration-300")
                     }
-                    title={section === "devtools" && !anyDrawerOpen ? "Перетягніть орб мишкою" : undefined}
+                    title="Перетягніть орб мишкою"
                 >
                     <VoiceOrb
                         level={level}
