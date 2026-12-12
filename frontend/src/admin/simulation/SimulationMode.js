@@ -143,6 +143,8 @@ export default function SimulationMode() {
     const [mode, setMode] = useState("navigate"); // navigate | write
     const [writeStep, setWriteStep] = useState("slug"); // slug | title | body
     const [editingPostId, setEditingPostId] = useState(null);
+    const [editingPageId, setEditingPageId] = useState(null);
+    const [pageMode, setPageMode] = useState(false);
     const [slugRaw, setSlugRaw] = useState("");
     const [postTitle, setPostTitle] = useState("");
     const [metaDescription, setMetaDescription] = useState("");
@@ -404,6 +406,51 @@ export default function SimulationMode() {
         setStatus("Нова стаття — Крок 1: надиктуйте слаг, потім «закрити слаг»");
     }, []);
 
+    
+    const startPageFlow = useCallback((existingPage = null) => {
+        setPageSearchOpen(false);
+        setSearchOpen(false);
+        if (existingPage) {
+            setEditingPageId(existingPage.id);
+            setSlugRaw(existingPage.slug || "");
+            setPostTitle(existingPage.title?.ua || existingPage.title || "");
+            setDraft(existingPage.blocks ? JSON.stringify(existingPage.blocks, null, 2) : "");
+        } else {
+            setEditingPageId(null);
+            setSlugRaw("");
+            setPostTitle("");
+            setDraft("");
+        }
+        setPageMode(true);
+        setSection("create_page");
+        setMode("write");
+        setWriteStep("slug");
+        setStatus(existingPage ? "Редагування сторінки" : "Нова сторінка — надиктуйте слаг");
+    }, []);
+
+    const savePage = useCallback(async (published = false) => {
+        const payload = {
+            slug: generatedSlug || buildSeoSlug(postTitle) || "page-" + Date.now(),
+            title: { ua: postTitle || "Нова сторінка", ru: postTitle || "Нова сторінка" },
+            published,
+        };
+        try {
+            if (editingPageId) {
+                await api.put(`/admin/pages/${editingPageId}`, payload);
+                toast.success(published ? "Сторінку оновлено і опубліковано" : "Сторінку збережено");
+            } else {
+                await api.post("/admin/pages", payload);
+                toast.success(published ? "Сторінку створено і опубліковано" : "Сторінку створено");
+            }
+            setPageMode(false);
+            setMode("navigate");
+            setSection("pages");
+            setStatus("Сторінки — оберіть дію");
+        } catch (e) {
+            toast.error("Помилка збереження сторінки");
+        }
+    }, [editingPageId, generatedSlug, postTitle]);
+
     const applyNavigate = useCallback((cmd) => {
         if (!cmd) return;
         const now = Date.now();
@@ -452,12 +499,20 @@ export default function SimulationMode() {
             if (t.includes("відкрий") || t.includes("открыть")) { pageSearchRef.current?.selectActive(); return; }
         }
         if (cmd.id === "create_page") {
-            setStatus("Створення сторінки — функція в розробці");
+            startPageFlow();
             return;
         }
         if (cmd.id === "edit_page") {
             openPageSearch();
             setStatus("Оберіть сторінку для редагування");
+            return;
+        }
+        if (cmd.id === "save_page") {
+            savePage(false);
+            return;
+        }
+        if (cmd.id === "publish_page") {
+            savePage(true);
             return;
         }
         if (cmd.id === "create_post" || cmd.id === "write_body") {
@@ -478,7 +533,7 @@ export default function SimulationMode() {
             return;
         }
         setStatus(`L.U.N.O.S. SPACE: «${cmd.label}» (демо)`);
-    }, [section, searchOpen, savePost, startArticleFlow, openBlogSearch, openPageSearch, pageSearchOpen]);
+    }, [section, searchOpen, savePost, startArticleFlow, openBlogSearch, openPageSearch, pageSearchOpen, startPageFlow, savePage]);
 
     const applyWrite = useCallback((transcript) => {
         const cleanTranscript = (transcript || "").trim();
@@ -1039,10 +1094,7 @@ export default function SimulationMode() {
                 loading={loadingPages}
                 query={pageSearchQuery}
                 onQueryChange={setPageSearchQuery}
-                onSelectPage={(page) => {
-                    setPageSearchOpen(false);
-                    setStatus("Обрано: " + (page.title?.ua || page.slug || "сторінка"));
-                }}
+                onSelectPage={(page) => startPageFlow(page)}
                 onPublishPage={() => {}}
                 twoColumnsWithMaterials={false}
                 onSetTwoColumnsMaterials={() => {}}
