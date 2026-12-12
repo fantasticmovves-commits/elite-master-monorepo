@@ -1,786 +1,88 @@
-/** Voice command tree for L.U.N.O.S. SPACE — Ukrainian + Russian, flexible matching. */
-
-export const ROOT_HINTS = [
-    { id: "blog", label: "Відкрити блог", phrases: ["відкрий блог", "открой блог", "блог", "blog", "відкрити блог", "открыть блог"] },
-    { id: "pages", label: "Сторінки", phrases: ["відкрий сторінки", "открой страницы", "сторінки", "страницы", "pages", "сторінка"] },
-    { id: "ai_agent", label: "AI Agent", phrases: ["ai agent", "аі агент", "ай агент", "агент", "ассистент", "асистент", "agent"] },
-    { id: "visitors", label: "Відвідувачі", phrases: ["відвідувачі", "посетители", "відвідувач", "посетитель", "аналітика", "аналитика", "visitors", "analytics"] },
-    { id: "media", label: "Медіа", phrases: ["відкрий медіа", "открой медиа", "медіа", "медиа", "media"] },
-    { id: "leads", label: "Заявки", phrases: ["відкрий заявки", "открой заявки", "заявки", "лиды", "leads"] },
-    { id: "settings", label: "Налаштування", phrases: ["налаштування", "настройки", "settings", "відкрий налаштування", "открой настройки"] },
-    { id: "exit", label: "Вийти", phrases: ["вийти", "выход", "закрити", "закрыть", "exit", "стоп", "закрий"] },
-];
-
-export const SECTIONS = {
-    blog: {
-        title: "Блог",
-        hints: [
-            { id: "create_post", label: "Створити статтю", phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья", "статтю", "статью"] },
-            {
-                id: "search_blog",
-                label: "Пошук по блогу",
-                phrases: [
-                    "шукати",
-                    "пошук",
-                    "пошук по блогу",
-                    "шукати по блогу",
-                    "знайти статтю",
-                    "искать",
-                    "поиск",
-                    "поиск по блогу",
-                    "найти статью",
-                    "search",
-                ],
-            },
-            { id: "open_post", label: "Відкрити статтю", phrases: ["відкрити статтю", "открыть статью"] },
-            { id: "list_posts", label: "Список статей", phrases: ["список статей", "усі статті", "все статьи", "статті"] },
-            { id: "create_category", label: "Створити категорію", phrases: ["створити категорію", "создать категорию", "категорія", "категория"] },
-            { id: "save_post", label: "Зберегти статтю", phrases: ["зберегти статтю", "сохранить статью", "зберегти", "сохранить"] },
-            { id: "publish_post", label: "Опублікувати", phrases: ["опублікувати", "опубликовать", "публікувати", "опубликуй"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись", "назад в меню"] },
-        ],
-    },
-    pages: {
-        title: "Сторінки",
-        hints: [
-            { id: "search_pages", label: "Пошук сторінок", phrases: ["пошук сторінок", "знайти сторінку", "поиск страниц", "найти страницу", "сторінки", "страницы"] },
-            { id: "create_page", label: "Створити сторінку", phrases: ["створити сторінку", "создать страницу", "нова сторінка", "новая страница"] },
-            { id: "edit_page", label: "Редагувати сторінку", phrases: ["редагувати сторінку", "редактировать страницу", "редагувати", "редактировать"] },
-            { id: "save_page", label: "Зберегти сторінку", phrases: ["зберегти сторінку", "сохранить страницу", "зберегти", "сохранить"] },
-            { id: "publish_page", label: "Опублікувати сторінку", phrases: ["опублікувати сторінку", "опубликовать страницу", "опублікувати", "опубликовать"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
-        ],
-    },
-    ai_agent: {
-        title: "AI Agent",
-        hints: [
-            { id: "agent_create_post", label: "Написати статтю з AI", phrases: ["написати статтю", "створити статтю", "создать статью", "написать статью", "стаття з ai"] },
-            { id: "agent_create_page", label: "Створити сторінку з AI", phrases: ["створити сторінку", "создать страницу", "сторінка з ai", "нова сторінка"] },
-            { id: "agent_audit_seo", label: "SEO аудит", phrases: ["seo аудит", "перевірити seo", "проверить seo", "аудит", "seo"] },
-            { id: "agent_open_admin", label: "Відкрити AI в адмінці", phrases: ["відкрити ai", "открыть ai", "в адмінку", "в админку", "відкрити"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись", "назад в меню"] },
-        ],
-    },
-    visitors: {
-        title: "Відвідувачі",
-        hints: [
-            { id: "visitors_refresh", label: "Оновити статистику", phrases: ["оновити", "обновить", "оновити статистику", "обновить статистику", "перезавантажити"] },
-            { id: "visitors_today", label: "За сьогодні", phrases: ["за сьогодні", "сьогодні", "сегодня", "за сегодня"] },
-            { id: "visitors_week", label: "За тиждень", phrases: ["за тиждень", "тиждень", "неделя", "за неделю"] },
-            { id: "visitors_open_admin", label: "Аналітика в адмінці", phrases: ["відкрити аналітику", "открыть аналитику", "в адмінку", "в админку", "детально"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись", "назад в меню"] },
-        ],
-    },
+export const SECTIONS_MEDIA_AND_SETTINGS = {
     media: {
         title: "Медіа",
         hints: [
-            { id: "upload", label: "Завантажити файл", phrases: ["завантажити", "загрузить", "upload"] },
-            { id: "gallery", label: "Галерея", phrases: ["галерея", "gallery"] },
+            { id: "media_upload", label: "Завантажити файл", phrases: ["завантажити", "завантажити файл", "загрузить", "загрузить файл", "upload"] },
+            { id: "media_gallery", label: "Оновити галерею", phrases: ["галерея", "оновити медіа", "список медіа", "галерея", "обновить медиа"] },
+            { id: "media_copy_url", label: "Копіювати посилання", phrases: ["копіювати посилання", "скопіювати", "копировать ссылку", "копировать"] },
+            { id: "media_delete", label: "Видалити файл", phrases: ["видалити файл", "видалити медіа", "удалить файл", "удалить медиа"] },
             { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
-        ],
-    },
-    leads: {
-        title: "Заявки",
-        hints: [
-            { id: "new_leads", label: "Нові заявки", phrases: ["нові заявки", "новые", "новые заявки", "нові"] },
-            { id: "leads_refresh", label: "Оновити заявки", phrases: ["оновити заявки", "обновить заявки", "оновити", "обновить"] },
-            { id: "leads_in_progress", label: "В роботу", phrases: ["в роботу", "в работу", "прийняти заявку", "взяти в роботу"] },
-            { id: "leads_done", label: "Виконано", phrases: ["виконано", "выполнено", "закрити заявку", "готово"] },
-            { id: "leads_export", label: "Експорт CSV", phrases: ["експорт", "скачати csv", "вивантажити csv", "csv"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись", "назад в меню"] },
         ],
     },
     settings: {
         title: "Налаштування",
         hints: [
-            { id: "contacts", label: "Контакти", phrases: ["контакти", "контакты"] },
-            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
-        ],
-    },
-    create_post: {
-        title: "Нова стаття",
-        hints: [
-            { id: "write_body", label: "Диктувати статтю", phrases: ["диктувати", "писати", "текст", "диктовка", "пиши", "диктуй"] },
-            { id: "search_blog", label: "Пошук по блогу", phrases: ["шукати", "пошук", "пошук по блогу", "шукати по блогу", "искать", "поиск"] },
-            { id: "set_category", label: "В категорію", phrases: ["в категорію", "категорія", "в категорию"] },
-            { id: "set_section", label: "В розділ", phrases: ["в розділ", "розділ", "в раздел"] },
-            { id: "save_post", label: "Зберегти", phrases: ["зберегти", "сохранить", "зберегти статтю"] },
-            { id: "publish_post", label: "Опублікувати", phrases: ["опублікувати", "опубликовать"] },
+            { id: "settings_save", label: "Зберегти налаштування", phrases: ["зберегти налаштування", "сохранить настройки", "зберегти", "сохранить"] },
+            { id: "settings_theme_season", label: "Сезонна тема", phrases: ["сезонна тема", "тема сезону", "сезонная тема", "зима", "літо", "весна", "осінь", "авто тема"] },
+            { id: "settings_editor_theme", label: "Тема редактора", phrases: ["тема редактора", "ghost", "notion", "tiptap", "класична тема"] },
+            { id: "settings_bg", label: "Фон адмінки", phrases: ["фон адмінки", "змінити фон", "фон", "неон", "графіт", "світлий фон"] },
+            { id: "settings_telegram_test", label: "Тест Telegram", phrases: ["тест телеграм", "перевірити телеграм", "тест telegram", "тестове повідомлення"] },
             { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
         ],
     },
 };
 
-export const HINT_FOLLOWUPS = {
-    find_word: ["delete_selected", "next_match", "prev_match"],
-    select_word: ["delete_selected", "next_match", "prev_match"],
-    next_match: ["delete_selected", "prev_match", "next_match"],
-    prev_match: ["delete_selected", "next_match", "prev_match"],
-    delete_selected: ["undo_action", "find_word", "save_post"],
-    delete_word: ["undo_action", "delete_word", "delete_sentence"],
-    delete_sentence: ["undo_action", "new_paragraph", "save_post"],
-    new_paragraph: ["period", "comma", "delete_word"],
-    period: ["new_paragraph", "delete_word", "generate_seo"],
-    comma: ["period", "delete_word"],
-    generate_seo: ["audit_seo", "save_post", "publish_post"],
-    audit_seo: ["generate_seo", "save_post", "publish_post"],
-    save_post: ["publish_post", "create_new_article", "close_article"],
-    publish_post: ["create_new_article", "close_article"],
-    close_slug: ["finish_title", "generate_seo"],
-    finish_title: ["period", "new_paragraph", "generate_seo"],
-    scroll_top: ["scroll_bottom", "find_word"],
-    scroll_bottom: ["scroll_top", "new_paragraph", "save_post"],
-    undo_action: ["save_post", "find_word"],
-};
-
-export const EDITOR_FLOATING_HINTS = [
-    {
-        id: "close_article",
-        label: "Закрити статтю",
-        phrases: ["закрити статтю", "закрыть статью", "вийти зі статті", "выйти из статьи", "до пошуку", "к поиску"],
-    },
-    {
-        id: "create_new_article",
-        label: "Створити статтю",
-        phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья"],
-    },
-    {
-        id: "find_word",
-        label: "Пошук слова",
-        phrases: ["пошук слова", "пошук слів", "знайти слово", "поиск слова", "найти слово"],
-    },
-    {
-        id: "select_word",
-        label: "Виділити слово",
-        phrases: ["виділити слово", "выделить слово", "виділи слово", "выдели слово"],
-    },
-    {
-        id: "delete_selected",
-        label: "Стерти виділене слово",
-        phrases: [
-            "стерти виділене слово",
-            "стерти виділене",
-            "видалити виділене слово",
-            "видалити виділене",
-            "видалити збіг",
-            "удалить выделенное слово",
-            "удалить выделенное",
-            "стереть выделенное слово",
-            "стереть выделенное",
-        ],
-    },
-    {
-        id: "next_match",
-        label: "Наступний збіг",
-        phrases: ["наступний збіг", "наступне слово", "наступний", "следующий", "следующее"],
-    },
-    {
-        id: "prev_match",
-        label: "Попередній збіг",
-        phrases: ["попередній збіг", "попереднє слово", "попередній", "предыдущий", "предыдущее"],
-    },
-    {
-        id: "undo_action",
-        label: "Скасувати дію",
-        phrases: ["скасувати дію", "скасувати", "відмінити", "назад крок", "отменить", "отмени"],
-    },
-    {
-        id: "generate_seo",
-        label: "Авто SEO",
-        phrases: ["згенерувати seo", "авто seo", "авто слаг і заголовок", "сгенерировать seo", "авто сео"],
-    },
-    {
-        id: "audit_seo",
-        label: "Перевірити SEO",
-        phrases: ["перевірити seo", "перевірка seo", "статистика тексту", "порахувати слова", "проверить seo"],
-    },
-    {
-        id: "scroll_bottom",
-        label: "Скрол вниз",
-        phrases: ["скрол вниз", "скроль вниз", "вниз до кінця", "вниз до курсора", "в самый низ", "прокрути вниз"],
-    },
-    {
-        id: "scroll_top",
-        label: "Скрол вверх",
-        phrases: ["скрол вверх", "скроль вгору", "вгору", "вверх", "в самый верх", "на початок"],
-    },
-    {
-        id: "close_slug",
-        label: "Закрити слаг",
-        phrases: ["закрити слаг", "закрыть слаг", "готовий слаг", "готово слаг", "далі"],
-    },
-    {
-        id: "finish_title",
-        label: "Закінчити заголовок",
-        phrases: ["закінчити заголовок", "закончить заголовок", "закрити заголовок", "готовий заголовок"],
-    },
-    {
-        id: "new_paragraph",
-        label: "Новий абзац",
-        phrases: ["новий абзац", "новый абзац", "абзац"],
-    },
-    {
-        id: "delete_word",
-        label: "Стерти слово",
-        phrases: ["стерти останнє слово", "удали последнее слово", "стерти слово", "удали слово", "прибрати слово", "видалити слово"],
-    },
-    {
-        id: "delete_sentence",
-        label: "Стерти речення",
-        phrases: ["стерти речення", "удали предложение", "стерти предложение"],
-    },
-    {
-        id: "toggle_hints",
-        label: "Сховати підказки",
-        phrases: ["сховати підказки", "показати підказки", "сховати хмаринки", "показати хмаринки", "скрыть подсказки", "показать подсказки"],
-    },
-    {
-        id: "period",
-        label: "Крапка",
-        phrases: ["крапка", "точка"],
-    },
-    {
-        id: "comma",
-        label: "Кома",
-        phrases: ["кома", "запятая"],
-    },
-    {
-        id: "save_post",
-        label: "Зберегти",
-        phrases: ["зберегти", "сохранить", "зберегти статтю", "готово"],
-    },
-    {
-        id: "publish_post",
-        label: "Опублікувати",
-        phrases: ["опублікувати", "опубликовать", "публікувати"],
-    },
-];
-
-export const WRITE_COMMANDS = [
-    {
-        id: "close_article",
-        phrases: ["закрити статтю", "закрыть статью", "вийти зі статті", "выйти из статьи", "до пошуку", "к поиску"],
-    },
-    {
-        id: "create_new_article",
-        phrases: ["створити статтю", "создать статью", "нова стаття", "новая статья"],
-    },
-    {
-        id: "select_word",
-        phrases: ["виділити слово", "выделить слово", "виділи слово", "выдели слово"],
-    },
-    {
-        id: "delete_selected",
-        phrases: [
-            "стерти виділене слово",
-            "стерти виділене",
-            "видалити виділене слово",
-            "видалити виділене",
-            "видалити збіг",
-            "удалить выделенное слово",
-            "удалить выделенное",
-            "стереть выделенное слово",
-            "стереть выделенное",
-        ],
-    },
-    {
-        id: "undo_action",
-        phrases: ["скасувати дію", "скасувати", "відмінити", "назад крок", "отменить", "отмени"],
-    },
-    {
-        id: "audit_seo",
-        phrases: ["перевірити seo", "перевірка seo", "статистика тексту", "порахувати слова", "проверить seo"],
-    },
-    {
-        id: "toggle_hints",
-        phrases: ["сховати підказки", "показати підказки", "сховати хмаринки", "показати хмаринки", "скрыть подсказки", "показать подсказки"],
-    },
-    {
-        id: "generate_seo",
-        phrases: ["згенерувати seo", "авто seo", "авто слаг і заголовок", "сгенерировать seo", "авто сео"],
-    },
-    {
-        id: "next_match",
-        phrases: ["наступний збіг", "наступне слово", "наступний", "следующий", "следующее"],
-    },
-    {
-        id: "prev_match",
-        phrases: ["попередній збіг", "попереднє слово", "попередній", "предыдущий", "предыдущее"],
-    },
-    {
-        id: "scroll_bottom",
-        phrases: ["скрол вниз", "скроль вниз", "вниз до кінця", "вниз до курсора", "в самый низ", "прокрути вниз"],
-    },
-    {
-        id: "scroll_top",
-        phrases: ["скрол вверх", "скроль вгору", "вгору", "вверх", "в самый верх", "на початок"],
-    },
-    {
-        id: "start_word_search",
-        phrases: ["пошук слова", "пошук слів", "знайти слово", "пошук фрази", "поиск слова", "найти слово"],
-    },
-    { id: "close_slug", phrases: ["закрити слаг", "закрыть слаг", "готовий слаг", "готово слаг", "далі"] },
-    { id: "finish_title", phrases: ["закінчити заголовок", "закончить заголовок", "закрити заголовок", "закрыть заголовок", "готовий заголовок"] },
-    { id: "delete_sentence", phrases: ["стерти речення", "удали предложение", "стерти предложение"] },
-    { id: "clear_all", phrases: ["очистити все", "очистить всё", "очистити", "заново"] },
-    { id: "colon", phrases: ["дві крапки", "двоеточие"] },
-    { id: "semicolon", phrases: ["крапка з комою", "точка с запятой"] },
-    { id: "exclamation", phrases: ["знак оклику", "восклицательный знак", "восклицательный"] },
-    { id: "question", phrases: ["знак питання", "знак запитання", "вопросительный знак", "вопросительный"] },
-    { id: "period", phrases: ["крапка", "точка"] },
-    { id: "comma", phrases: ["кома", "запятая"] },
-    { id: "new_paragraph", phrases: ["новий абзац", "новый абзац", "абзац"] },
-    { id: "done", phrases: ["готово", "зберегти", "сохранить", "закінчити", "закончить"] },
-    { id: "back", phrases: ["назад", "вийти з писання", "стоп диктовка"] },
-];
-
-const TRANSLIT_MAP = {
-    а: "a", б: "b", в: "v", г: "h", ґ: "g", д: "d", е: "e", є: "ye", ж: "zh",
-    з: "z", и: "y", і: "i", ї: "yi", й: "y", к: "k", л: "l", м: "m", н: "n",
-    о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "kh", ц: "ts",
-    ч: "ch", ш: "sh", щ: "shch", ь: "", ю: "yu", я: "ya",
-    ы: "y", э: "e", ё: "yo", ъ: "",
-};
-
-const STOP_WORDS = new Set([
-    "і", "й", "та", "в", "у", "на", "з", "із", "зі", "до", "від", "по", "за", "для", "про", "при", "як", "що", "це", "той", "та", "те", "ті",
-    "и", "в", "во", "на", "с", "со", "к", "ко", "от", "по", "за", "для", "о", "об", "при", "как", "что", "это", "тот", "та", "то", "те",
-]);
-
-export function buildSeoSlug(input) {
-    const raw = (input || "").toLowerCase().trim();
-    if (!raw) return "";
-
-    const words = raw
-        .replace(/[^a-zа-яіїєґёыэ0-9\s-]/gi, " ")
-        .split(/\s+/)
-        .filter(Boolean);
-
-    const filtered = words.length > 3 ? words.filter((w) => !STOP_WORDS.has(w)) : words;
-    const sourceWords = filtered.length ? filtered : words;
-
-    const transliterated = sourceWords
-        .join(" ")
-        .split("")
-        .map((ch) => (Object.prototype.hasOwnProperty.call(TRANSLIT_MAP, ch) ? TRANSLIT_MAP[ch] : ch))
-        .join("");
-
-    return transliterated
-        .toLowerCase()
-        .replace(/[^a-z0-9\s-]/g, "")
-        .replace(/\s+/g, "-")
-        .replace(/-+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 70);
+export function parseMediaIndexCommand(transcript = "") {
+    const clean = String(transcript).toLowerCase().trim();
+    const m = clean.match(/(?:файл|медіа|фото|картинка|элемент|номер)\s*#?\s*(\d{1,3})|^(\d{1,3})$/);
+    const numStr = m?.[1] || m?.[2];
+    if (!numStr) return null;
+    const idx = Number(numStr) - 1;
+    return idx >= 0 ? idx : null;
 }
 
-export function generateSeoFromBody(bodyText, currentTitle = "") {
-    const plain = String(bodyText || "")
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+export function parseSettingsVoicePatch(transcript = "") {
+    const raw = String(transcript || "").trim();
+    const low = raw.toLowerCase().replace(/ё/g, "е");
+    if (!low) return null;
 
-    if (!plain) {
-        return {
-            title: currentTitle || "",
-            slug: "",
-            metaDescription: "",
-        };
-    }
+    // 1. Сезонна тема
+    if (/(?:сезон|тема)[^\n]*?(?:авто|auto)/i.test(low)) return { patch: { theme_mode: "auto" }, label: "Тема сайту: Авто" };
+    if (/(?:весна|spring)/i.test(low) && !/вставит|вікно/i.test(low)) return { patch: { theme_mode: "spring" }, label: "Тема сайту: Весна" };
+    if (/(?:літо|лето|summer)/i.test(low)) return { patch: { theme_mode: "summer" }, label: "Тема сайту: Літо" };
+    if (/(?:осінь|осень|autumn)/i.test(low)) return { patch: { theme_mode: "autumn" }, label: "Тема сайту: Осінь" };
+    if (/(?:зима|winter)/i.test(low)) return { patch: { theme_mode: "winter" }, label: "Тема сайту: Зима" };
 
-    const sentences = plain
-        .split(/(?<=[.!?])\s+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
+    // 2. Тема редактора
+    if (/\bghost\b/i.test(low)) return { patch: { admin_editor_theme: "ghost" }, label: "Редактор: Ghost" };
+    if (/\bnotion\b/i.test(low)) return { patch: { admin_editor_theme: "notion" }, label: "Редактор: Notion" };
+    if (/\btiptap\b/i.test(low)) return { patch: { admin_editor_theme: "tiptap" }, label: "Редактор: Tiptap" };
+    if (/(?:класичн\w*\s+тема|классическ\w*\s+тема)/i.test(low)) return { patch: { admin_editor_theme: "default" }, label: "Редактор: Класика" };
 
-    const firstSentence = sentences[0] || plain;
-    const cleanFirst = firstSentence.replace(/[.!?]+$/g, "").trim();
-
-    const generatedTitle =
-        currentTitle && currentTitle.trim().length > 3
-            ? currentTitle.trim()
-            : cleanFirst.length > 78
-              ? cleanFirst.slice(0, 75).replace(/\s+\S*$/, "") + "…"
-              : cleanFirst.charAt(0).toUpperCase() + cleanFirst.slice(1);
-
-    const generatedSlug = buildSeoSlug(generatedTitle || plain.slice(0, 60));
-
-    const metaSource =
-        sentences.length > 1
-            ? `${sentences[0]} ${sentences[1]}`.trim()
-            : plain;
-    const metaDescription =
-        metaSource.length > 160
-            ? metaSource.slice(0, 157).replace(/\s+\S*$/, "") + "…"
-            : metaSource;
-
-    return {
-        title: generatedTitle,
-        slug: generatedSlug,
-        metaDescription,
-    };
-}
-
-export function auditArticleSeo({ slug = "", postTitle = "", metaDescription = "", text = "" }) {
-    const plain = String(text || "").replace(/\s+/g, " ").trim();
-    const words = plain ? plain.split(/\s+/).length : 0;
-    const chars = plain.length;
-    const issues = [];
-
-    if (!slug.trim()) issues.push("немає slug");
-    if (!postTitle.trim()) issues.push("немає заголовка");
-    if (!metaDescription.trim()) issues.push("немає meta description");
-    if (words < 40) issues.push(`мало слів (${words})`);
-
-    return {
-        words,
-        chars,
-        ok: issues.length === 0,
-        summary:
-            issues.length === 0
-                ? `SEO ок: ${words} слів, ${chars} симв.`
-                : `SEO: ${words} слів • ${issues.join(", ")}`,
-    };
-}
-
-const WORD_NUMBERS = {
-    один: 1, одна: 1, перший: 1, першу: 1, первый: 1, первую: 1,
-    два: 2, дві: 2, другий: 2, другу: 2, второй: 2, вторую: 2,
-    три: 3, третій: 3, третю: 3, третий: 3, третью: 3,
-    чотири: 4, четвертий: 4, четверту: 4, четвертый: 4,
-    пять: 5, пятий: 5, пяту: 5, пятый: 5,
-    шість: 6, шостий: 6, шосту: 6, шестой: 6,
-    сім: 7, сьомий: 7, сьому: 7, седьмой: 7,
-    вісім: 8, восьмий: 8, восьму: 8, восьмой: 8,
-    девять: 9, девятый: 9,
-    десять: 10, десятий: 10, десяту: 10, десятый: 10,
-    одинадцять: 11, одиннадцать: 11,
-    дванадцять: 12, двенадцать: 12,
-    тринадцять: 13, тринадцать: 13,
-    чотирнадцять: 14, четырнадцать: 14,
-    пятнадцять: 15, пятнадцать: 15,
-    шістнадцять: 16, шестнадцать: 16,
-    сімнадцять: 17, семнадцать: 17,
-    вісімнадцять: 18, восемнадцать: 18,
-    девятнадцять: 19, девятнадцать: 19,
-    двадцять: 20, двадцать: 20,
-};
-
-function norm(s) {
-    return (s || "")
-        .toLowerCase()
-        .replace(/ё/g, "е")
-        .replace(/['’ʼ`"]/g, "")
-        .replace(/[^a-zа-яіїєґ0-9\s-]/gi, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-}
-
-export function parseVoiceNumber(text) {
-    const clean = norm(text);
-    if (!clean) return null;
-    const digitMatch = clean.match(/\b(\d{1,3})\b/);
-    if (digitMatch) return Number(digitMatch[1]);
-    for (const token of clean.split(/\s+/)) {
-        if (WORD_NUMBERS[token]) return WORD_NUMBERS[token];
-    }
-    return null;
-}
-
-export function parseSelectWordCommand(transcript) {
-    const raw = (transcript || "").trim();
-    if (!raw) return null;
-    const m = raw.match(/^(?:виділи|виділити|выдели|выделить|підсвіти|підсвітити)\s+слово\s+(.+)$/i);
-    if (!m?.[1]) return null;
-    const word = m[1].replace(/[.!?]+$/g, "").trim();
-    if (!word) return null;
-    return { word };
-}
-
-export function parseStepJumpCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-    if (/(перейти\s+до\s+слаг[уа]?|в\s+слаг|крок\s+1|шаг\s+1)/.test(t)) return { step: "slug" };
-    if (/(перейти\s+до\s+заголовк[ау]?|в\s+заголовок|на\s+заголовок|крок\s+2|шаг\s+2)/.test(t)) return { step: "title" };
-    if (/(перейти\s+до\s+текст[уа]?|в\s+текст|до\s+текст[уа]?|крок\s+3|шаг\s+3)/.test(t)) return { step: "body" };
-    return null;
-}
-
-export function parseLanguageSwitchCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-    if (/(російськ[ауі]|русск[ийаю]|мова\s+рус|язык\s+рус|на\s+русский)/.test(t)) {
-        return { lang: "ru-RU" };
-    }
-    if (/(українськ[ауі]|украинск[ийаю]|мова\s+укр|язык\s+укр|на\s+украинский)/.test(t)) {
-        return { lang: "uk-UA" };
-    }
-    return null;
-}
-
-export function parseInsertAroundWordCommand(transcript) {
-    const raw = (transcript || "").trim();
-    if (!raw) return null;
-
-    const afterMatch = raw.match(
-        /^(?:вставити|добавити|додати|вставить)\s+(?:після|после)\s+(?:слова|слово)?\s*(\S+)\s+(.+)$/i
-    );
-    if (afterMatch?.[1] && afterMatch?.[2]) {
-        return {
-            position: "after",
-            anchorWord: afterMatch[1].trim(),
-            content: afterMatch[2].trim(),
-        };
-    }
-
-    const beforeMatch = raw.match(
-        /^(?:вставити|добавити|додати|вставить)\s+(?:перед|до)\s+(?:слова|слово)?\s*(\S+)\s+(.+)$/i
-    );
-    if (beforeMatch?.[1] && beforeMatch?.[2]) {
-        return {
-            position: "before",
-            anchorWord: beforeMatch[1].trim(),
-            content: beforeMatch[2].trim(),
-        };
-    }
-
-    return null;
-}
-
-export function parseReplaceWordCommand(transcript) {
-    const raw = (transcript || "").trim();
-    if (!raw) return null;
-
-    const betweenMatch = raw.match(/^(?:замінити|заменить|поміняти)\s+(.+?)\s+(?:на)\s+(.+)$/i);
-    if (betweenMatch?.[1] && betweenMatch?.[2]) {
-        return {
-            targetPhrase: betweenMatch[1].trim(),
-            replacement: betweenMatch[2].trim(),
-        };
-    }
-
-    const toMatch = raw.match(/^(?:замінити на|заменить на|поміняти на)\s+(.+)$/i);
-    if (toMatch?.[1]) {
-        return {
-            targetPhrase: null,
-            replacement: toMatch[1].trim(),
-        };
-    }
-
-    return null;
-}
-
-export function parseParagraphCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-
-    const isDelete = /(стерт[иі]|видалит[иі]|удал[иіть]|прибрат[иі])/.test(t);
-    const isSelect = /(виділит[иі]|выделит[иі]|підсвітит[иі])/.test(t);
-    const hasPara = /(абзац|абзацу|абзаца)/.test(t);
-    if (!hasPara) return null;
-
-    const isLast = /(останн[ійєі]|последн[ийе])/.test(t);
-    const num = parseVoiceNumber(t);
-
-    if (isDelete) {
-        if (isLast) return { action: "delete_last" };
-        if (num && num >= 1) return { action: "delete_index", index: num };
-    } else if (isSelect) {
-        if (isLast) return { action: "select_last" };
-        if (num && num >= 1) return { action: "select_index", index: num };
-    } else {
-        if (isLast) return { action: "jump_last" };
-        if (num && num >= 1) return { action: "jump_index", index: num };
-    }
-    return null;
-}
-
-export function parseDeleteWordsCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-    const hasDeleteWord = /(стерт[иі]|видалит[иі]|удал[иіть]|прибрат[иі]|убер[иіть])/.test(t);
-    const hasWordNoun = /(слов[оаів]|слово|слова|слов)/.test(t);
-    if (!hasDeleteWord || !hasWordNoun) return null;
-
-    const num = parseVoiceNumber(t);
-    if (num && num >= 1 && num <= 20) {
-        return { count: num };
-    }
-    if (/\b(останнє слово|слово|слова|слів|последнее слово|слово|слова|слов)\b/.test(t)) {
-        return { count: 1 };
-    }
-    return null;
-}
-
-export function parseLineJumpCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-    const hasLineWord = /(рядок|рядка|рядку|строка|строку|линия|линию)/.test(t);
-    if (!hasLineWord) return null;
-    const digitMatch = t.match(/\b(\d{1,3})\b/);
-    const num = digitMatch ? Number(digitMatch[1]) : parseVoiceNumber(t);
-    if (!num || num < 1) return null;
-    return { type: "jump_line", lineNumber: num };
-}
-
-export function formatSmartPunctuation(prevText, spokenChunk) {
-    const chunk = (spokenChunk || "").trim();
-    if (!chunk) return prevText || "";
-
-    const base = prevText || "";
-    const trimmedEnd = base.trimEnd();
-    const startsNew = !trimmedEnd;
-
-    let formatted = chunk;
-    const lowerChunk = chunk.toLowerCase();
-
-    if (/^(чому|як|де|коли|хто|що|скільки|навіщо|чи|почему|как|где|когда|кто|что|сколько|зачем)\b/i.test(lowerChunk) && !startsNew && /[.!]$/.test(trimmedEnd)) {
-        formatted = chunk.charAt(0).toUpperCase() + chunk.slice(1);
-        return `${trimmedEnd}\n${formatted}`;
-    }
-
-    if (/^(але|однак|проте|тому|отже|наприклад|зокрема|крім того|до речі|но|однако|поэтому|например|кроме того)\b/i.test(lowerChunk) && trimmedEnd && !/[,;:\n]$/.test(trimmedEnd)) {
-        const lastSentenceStart = Math.max(trimmedEnd.lastIndexOf("."), trimmedEnd.lastIndexOf("!"), trimmedEnd.lastIndexOf("?"), trimmedEnd.lastIndexOf("\n"));
-        const currentSentenceLen = trimmedEnd.length - lastSentenceStart;
-        if (currentSentenceLen > 22) {
-            return `${trimmedEnd}, ${formatted}`;
+    // 3. Фон адмінки
+    const bgMap = [
+        { re: /(?:неон\s*фіолет|неон\s*фиолет)/i, val: "neon-violet", name: "Неон Фіолет" },
+        { re: /(?:неон\s*кібер|неон\s*кибер)/i, val: "neon-cyber", name: "Неон Кібер" },
+        { re: /(?:неон\s*лайм)/i, val: "neon-lime", name: "Неон Лайм" },
+        { re: /(?:графіт|графит)/i, val: "graphite", name: "Графіт" },
+        { re: /(?:пісок|песок)/i, val: "sand", name: "Пісок" },
+        { re: /(?:м'ята|мята)/i, val: "mint", name: "М'ята" },
+        { re: /(?:небо)/i, val: "sky", name: "Небо" },
+        { re: /(?:світлий\s*фон|светлый\s*фон)/i, val: "light", name: "Світлий" },
+    ];
+    for (const item of bgMap) {
+        if (item.re.test(low)) {
+            return { patch: { admin_bg: item.val }, label: `Фон адмінки: ${item.name}` };
         }
     }
 
-    if (!trimmedEnd) {
-        return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    // 4. Контакти (email / viber / telegram)
+    const emailMatch = raw.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    if (emailMatch && /(?:пошта|email|емейл|почта)/i.test(low)) {
+        return { patch: { email: emailMatch[0] }, label: `Email: ${emailMatch[0]}` };
     }
 
-    if (/\n$/.test(base)) {
-        return `${base}${formatted.charAt(0).toUpperCase()}${formatted.slice(1)}`;
+    const tgMatch = raw.match(/(?:телеграм|telegram|тг)\s*[@:]?\s*([a-zA-Z0-9_.-]{3,})/i);
+    if (tgMatch?.[1]) {
+        const handle = tgMatch[1].startsWith("@") ? tgMatch[1] : `@${tgMatch[1]}`;
+        return { patch: { telegram: handle }, label: `Telegram: ${handle}` };
     }
 
-    if (/[.!?]$/.test(trimmedEnd)) {
-        return `${trimmedEnd} ${formatted.charAt(0).toUpperCase()}${formatted.slice(1)}`;
+    const viberMatch = raw.match(/(?:вайбер|viber)\s*[:+]?\s*([+0-9()\s-]{6,})/i);
+    if (viberMatch?.[1]) {
+        const v = viberMatch[1].trim();
+        return { patch: { viber: v }, label: `Viber: ${v}` };
     }
 
-    return `${trimmedEnd} ${formatted}`;
-}
-
-export function parseSearchColumnsCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-    if (/(дв[іе]\s+колонк[иі]|колонк[аи]\s+матеріал[іів]|матеріали|материалы|дві\s+колонки\s+та\s+матеріали)/.test(t)) {
-        return { type: "two_columns" };
-    }
-    if (/(одна\s+колонк[ауі]|одна\s+колонка|одно\s+колонку|в\s+одну\s+колонку|одна\s+колонка\s+пошуку|одна колонка)/.test(t)) {
-        return { type: "one_column" };
-    }
     return null;
-}
-
-export function parsePublishSelectedCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-    if (/(опублікуват[иі]\s+виділен[уі]|опублікуй\s+виділен[уі]|опублікувати\s+статтю|опублікуй|опубликовать|в\s+опубліковано|опубліковано)/.test(t)) {
-        return { type: "publish_selected" };
-    }
-    return null;
-}
-
-export function parseSearchScrollCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-
-    const isClose =
-        t.includes("закрий пошук") ||
-        t.includes("закрій пошук") ||
-        t.includes("сховай пошук") ||
-        t.includes("закрити пошук") ||
-        t === "закрий список" ||
-        t === "закрій список";
-    if (isClose) return { type: "close" };
-
-    const downRegex = /(вниз|вниз список|гортай вниз|скроль вниз|прокрути вниз|листай вниз|перегорни вниз|вниз на|на \d+ вниз)/i;
-    const upRegex = /(вверх|вгору|вгору список|гортай вверх|гортай вгору|скроль вверх|скроль вгору|прокрути вверх|прокрути вгору|листай вверх|перегорни вверх|вверх на|вгору на|на \d+ вверх|на \d+ вгору)/i;
-
-    const hasDown = downRegex.test(t) || /\bвниз\b/.test(t);
-    const hasUp = upRegex.test(t) || /\b(вверх|вгору)\b/.test(t);
-
-    if (!hasDown && !hasUp) return null;
-
-    const count = parseVoiceNumber(t);
-    const direction = hasDown && !hasUp ? "down" : hasUp && !hasDown ? "up" : hasDown ? "down" : "up";
-
-    return {
-        type: "scroll",
-        direction,
-        steps: count ? Math.min(Math.max(count, 1), 15) : null,
-    };
-}
-
-export function matchArticleFromVoice(transcript, posts = []) {
-    const t = norm(transcript);
-    if (!t || !posts.length) return null;
-
-    const hasArticleWord = /(статт[яію]|номер|пункт|позиц[іяію]|відкрий|открой|обери|выбери|прав[аи]|редагуй)/.test(t);
-    const num = parseVoiceNumber(t);
-    if (num && num >= 1 && num <= posts.length && (hasArticleWord || t.split(/\s+/).length <= 3)) {
-        return { post: posts[num - 1], index: num - 1, reason: "number" };
-    }
-
-    const queryTokens = t.split(/\s+/).filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
-    if (!queryTokens.length) return null;
-
-    let bestScore = 0;
-    let bestMatch = null;
-
-    posts.forEach((post, idx) => {
-        const titleStr = norm(typeof post.title === "string" ? post.title : post.title?.ua || post.title?.ru || "");
-        const bodyStr = norm(typeof post.body === "string" ? post.body : post.body?.ua || post.body?.ru || "");
-        const combined = `${titleStr} ${bodyStr}`.trim();
-        if (!combined) return;
-
-        let score = 0;
-        if (titleStr && (titleStr.includes(t) || t.includes(titleStr))) {
-            score += 12;
-        }
-
-        for (const tok of queryTokens) {
-            if (titleStr.includes(tok)) score += 4;
-            else if (bodyStr.includes(tok)) score += 1.5;
-        }
-
-        const normalizedScore = score / Math.max(1, queryTokens.length * 0.75);
-        if (normalizedScore > bestScore && score >= 4) {
-            bestScore = normalizedScore;
-            bestMatch = { post, index: idx, reason: "title" };
-        }
-    });
-
-    return bestMatch;
-}
-
-export function matchCommand(transcript, hints) {
-    const t = norm(transcript);
-    if (!t || t.length < 2) return null;
-
-    let best = null;
-    let bestLen = 0;
-
-    for (const h of hints) {
-        for (const p of h.phrases) {
-            const np = norm(p);
-            if (!np) continue;
-            const hit =
-                t === np ||
-                t.endsWith(np) ||
-                t.includes(np) ||
-                (np.length >= 4 && np.includes(t) && t.length >= 4);
-            if (hit && np.length >= bestLen) {
-                best = h;
-                bestLen = np.length;
-            }
-        }
-    }
-    return best;
-}
-
-export function matchWriteCommand(transcript) {
-    return matchCommand(transcript, WRITE_COMMANDS);
 }
