@@ -24,6 +24,7 @@ import PageSearchDrawer from "./PageSearchDrawer";
 import EditorFloatingHints from "./EditorFloatingHints";
 import VisitorsStatsPanel from "./VisitorsStatsPanel";
 import LeadsSpacePanel from "./LeadsSpacePanel";
+import DevToolsSpacePanel from "./DevToolsSpacePanel";
 import { useVoiceLevel } from "./useVoiceLevel";
 import { useCommandSpeech } from "./useCommandSpeech";
 import {
@@ -40,6 +41,7 @@ import {
     matchWriteCommand,
     parseDeleteWordsCommand,
     parseInsertAroundWordCommand,
+    parseDevToolsLogSourceCommand,
     parseLanguageSwitchCommand,
     parseLineJumpCommand,
     parseMediaIndexCommand,
@@ -272,6 +274,22 @@ export default function SimulationMode() {
     const [loadingSettings, setLoadingSettings] = useState(false);
     const [savingSettings, setSavingSettings] = useState(false);
     const [testingTelegram, setTestingTelegram] = useState(false);
+
+    const [dtApiMs, setDtApiMs] = useState(null);
+    const [dtPinging, setDtPinging] = useState(false);
+    const [dtBusy, setDtBusy] = useState("");
+    const [dtLogSource, setDtLogSource] = useState("page");
+    const [dtRemoteLogs, setDtRemoteLogs] = useState([]);
+    const [dtLogsLoading, setDtLogsLoading] = useState(false);
+    const [dtSecStatus, setDtSecStatus] = useState(null);
+    const [dtSettingsSnapshot, setDtSettingsSnapshot] = useState(null);
+    const [dtPageLogs, setDtPageLogs] = useState(() => [
+        { t: new Date().toISOString(), level: "ok", logger: "lunos-space", msg: "L.U.N.O.S. DevTools ready" },
+    ]);
+
+    const pushDtLog = useCallback((msg, level = "info", logger = "lunos-space") => {
+        setDtPageLogs((prev) => [{ t: new Date().toISOString(), msg, level, logger }, ...prev].slice(0, 120));
+    }, []);
 
     const searchDrawerRef = useRef(null);
     const pageSearchRef = useRef(null);
@@ -761,6 +779,203 @@ export default function SimulationMode() {
         setStatus("Експортовано заявки у CSV");
     }, [leads]);
 
+    const pingDevToolsApi = useCallback(async () => {
+        setDtPinging(true);
+        const t0 = performance.now();
+        try {
+            const res = await api.get("/admin/settings");
+            const ms = Math.round(performance.now() - t0);
+            setDtApiMs(ms);
+            if (res?.data && typeof res.data === "object") {
+                setDtSettingsSnapshot(res.data);
+            }
+            pushDtLog(`API ping OK · ${ms} ms`, "ok", "api");
+            setStatus(`DevTools: API відповідає за ${ms} мс`);
+            return ms;
+        } catch (e) {
+            setDtApiMs(null);
+            pushDtLog(`API ping FAIL · ${apiErrorText(e)}`, "err", "api");
+            setStatus("DevTools: API не відповідає");
+            return null;
+        } finally {
+            setDtPinging(false);
+        }
+    }, [pushDtLog]);
+
+    const fetchDevToolsLogs = useCallback(
+        async (targetSource = "server") => {
+            if (targetSource === "page") {
+                setDtLogSource("page");
+                return [];
+            }
+            setDtLogSource(targetSource);
+            setDtLogsLoading(true);
+            try {
+                const { data } = await api.get("/admin/devtools/logs", {
+                    params: { source: targetSource, limit: 200 },
+                });
+                const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+                setDtRemoteLogs(items);
+                pushDtLog(`Loaded ${items.length} ${targetSource} logs`, "ok", "logs");
+                return items;
+            } catch (e) {
+                setDtRemoteLogs([]);
+                pushDtLog(`Logs error (${targetSource}): ${apiErrorText(e)}`, "err", "logs");
+                return [];
+            } finally {
+                setDtLogsLoading(false);
+            }
+        },
+        [pushDtLog]
+    );
+
+    const fetchDevToolsOverview = useCallback(async () => {
+        await pingDevToolsApi();
+        if (!blogPosts.length) {
+            try {
+                const pr = await api.get("/admin/posts");
+                const pItems = Array.isArray(pr.data) ? pr.data : pr.data?.items || pr.data?.posts || [];
+                setBlogPosts(pItems);
+            } catch {}
+        }
+        if (!pages.length) {
+            try {
+                const gr = await api.get("/admin/pages");
+                const gItems = Array.isArray(gr.data) ? gr.data : gr.data?.items || gr.data?.pages || [];
+                setPages(gItems);
+            } catch {}
+        }
+        if (!leads.length) {
+            try {
+                const lr = await api.get("/admin/leads");
+                const lItems = Array.isArray(lr.data) ? lr.data : lr.data?.items || lr.data?.leads || [];
+                setLeads(lItems);
+            } catch {}
+        }
+        try {
+            const sr = await api.get("/admin/security/status");
+            setDtSecStatus(sr.data || null);
+        } catch {}
+    }, [pingDevToolsApi, blogPosts.length, pages.length, leads.length]);
+
+    const downloadDevToolsBackup = useCallback(() => {
+        setDtBusy("backup");
+        try {
+            const s = dtSettingsSnapshot || settingsData || {};
+            const payload = {
+                exported_at: new Date().toISOString(),
+                type: "elite-master-settings-backup",
+                settings: {
+                    brand: s?.brand,
+                    phones: s?.phones,
+                    email: s?.email,
+                    support_email: s?.support_email,
+                    notify_email: s?.notify_email,
+                    address: s?.address,
+                    hours: s?.hours,
+                    custom_code: s?.custom_code,
+                    custom_menus: s?.custom_menus,
+                    admin_bg: s?.admin_bg,
+                    admin_sidebar_bg: s?.admin_sidebar_bg,
+                },
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `elite-master-backup-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            pushDtLog("Settings backup downloaded", "ok", "backup");
+            toast.success("Бекап завантажено");
+            setStatus("DevTools: бекап налаштувань завантажено");
+        } catch (e) {
+            pushDtLog(`Backup failed: ${e}`, "err", "backup");
+            toast.error("Помилка бекапу");
+        } finally {
+            setDtBusy("");
+        }
+    }, [dtSettingsSnapshot, settingsData, pushDtLog]);
+
+    const exportDevToolsLogs = useCallback(() => {
+        const items =
+            dtLogSource === "page"
+                ? dtPageLogs.map((r) => ({
+                      t: r.t,
+                      level: r.level === "ok" ? "INFO" : r.level === "err" ? "ERROR" : "INFO",
+                      logger: r.logger || "lunos-space",
+                      msg: r.msg,
+                  }))
+                : dtRemoteLogs;
+        const blob = new Blob(
+            [JSON.stringify({ source: dtLogSource, exported_at: new Date().toISOString(), items }, null, 2)],
+            { type: "application/json" }
+        );
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `logs-${dtLogSource}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        pushDtLog(`Exported ${dtLogSource} logs (${items.length})`, "ok", "logs");
+        toast.success("Логи експортовано");
+        setStatus(`DevTools: експортовано логи (${dtLogSource})`);
+    }, [dtLogSource, dtPageLogs, dtRemoteLogs, pushDtLog]);
+
+    const copyDevToolsCustomCode = useCallback(
+        async (kind) => {
+            const s = dtSettingsSnapshot || {};
+            const text = kind === "css" ? s?.custom_code?.css || "" : s?.custom_code?.js || "";
+            if (!text.trim()) {
+                toast.message(`${kind.toUpperCase()} порожній`);
+                setStatus(`DevTools: ${kind.toUpperCase()} порожній`);
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(text);
+                pushDtLog(`Copied custom ${kind.toUpperCase()}`, "ok", "code");
+                toast.success(`${kind.toUpperCase()} скопійовано`);
+                setStatus(`DevTools: ${kind.toUpperCase()} скопійовано`);
+            } catch {
+                toast.error("Немає доступу до буфера");
+            }
+        },
+        [dtSettingsSnapshot, pushDtLog]
+    );
+
+    const clearDevToolsCaches = useCallback(() => {
+        setDtBusy("cache");
+        try {
+            let n = 0;
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const k = localStorage.key(i);
+                if (!k || /auth|token|session|em_sid/i.test(k)) continue;
+                localStorage.removeItem(k);
+                n += 1;
+            }
+            pushDtLog(`Cleared ${n} localStorage keys`, "ok", "cache");
+            toast.success(`Очищено ${n} ключів`);
+            setStatus(`DevTools: очищено ${n} ключів кешу`);
+        } finally {
+            setDtBusy("");
+        }
+    }, [pushDtLog]);
+
+    const refreshDevToolsAll = useCallback(async () => {
+        setDtBusy("refresh");
+        try {
+            await fetchDevToolsOverview();
+            if (dtLogSource !== "page") {
+                await fetchDevToolsLogs(dtLogSource);
+            }
+            pushDtLog("Refreshed DevTools metrics + logs", "ok", "devtools");
+            toast.success("DevTools оновлено");
+            setStatus("DevTools: метрики та логи оновлено");
+        } finally {
+            setDtBusy("");
+        }
+    }, [fetchDevToolsOverview, fetchDevToolsLogs, dtLogSource, pushDtLog]);
+
     const openBlogSearch = useCallback(async () => {
         setPageSearchOpen(false);
         setPageMode(false);
@@ -1131,6 +1346,61 @@ export default function SimulationMode() {
                 setStatus("AI Agent — оберіть дію або продиктуйте завдання");
                 return;
             }
+            if (cmd.id === "devtools") {
+                setSearchOpen(false);
+                setPageSearchOpen(false);
+                setSection("devtools");
+                setStatus("DevTools — завантаження діагностики та логів…");
+                fetchDevToolsOverview();
+                return;
+            }
+            if (cmd.id === "devtools_ping") {
+                setSection("devtools");
+                pingDevToolsApi();
+                return;
+            }
+            if (cmd.id === "devtools_backup") {
+                setSection("devtools");
+                downloadDevToolsBackup();
+                return;
+            }
+            if (cmd.id === "devtools_logs_page") {
+                setSection("devtools");
+                fetchDevToolsLogs("page");
+                setStatus("DevTools: логи цієї сторінки");
+                return;
+            }
+            if (cmd.id === "devtools_logs_server") {
+                setSection("devtools");
+                fetchDevToolsLogs("server");
+                setStatus("DevTools: завантаження логів сервера…");
+                return;
+            }
+            if (cmd.id === "devtools_logs_db") {
+                setSection("devtools");
+                fetchDevToolsLogs("database");
+                setStatus("DevTools: завантаження логів бази…");
+                return;
+            }
+            if (cmd.id === "devtools_export_logs") {
+                setSection("devtools");
+                exportDevToolsLogs();
+                return;
+            }
+            if (cmd.id === "devtools_clear_cache") {
+                setSection("devtools");
+                clearDevToolsCaches();
+                return;
+            }
+            if (cmd.id === "devtools_refresh") {
+                setSection("devtools");
+                refreshDevToolsAll();
+                return;
+            }
+            if (cmd.id === "devtools_open_admin") {
+                window.location.href = "/admin/devtools";
+                return;
+            }
             if (cmd.id === "visitors") {
                 setSearchOpen(false);
                 setPageSearchOpen(false);
@@ -1223,7 +1493,8 @@ export default function SimulationMode() {
                     section === "visitors" ||
                     section === "leads" ||
                     section === "media" ||
-                    section === "settings"
+                    section === "settings" ||
+                    section === "devtools"
                 ) {
                     setSection(null);
                     setStatus("Скажіть команду…");
@@ -1375,6 +1646,13 @@ export default function SimulationMode() {
             fetchSettingsData,
             saveSettingsData,
             testTelegramNotification,
+            fetchDevToolsOverview,
+            pingDevToolsApi,
+            downloadDevToolsBackup,
+            fetchDevToolsLogs,
+            exportDevToolsLogs,
+            clearDevToolsCaches,
+            refreshDevToolsAll,
         ]
     );
 
@@ -1891,6 +2169,15 @@ export default function SimulationMode() {
                 }
             }
 
+            if (section === "devtools") {
+                const dtLogCmd = parseDevToolsLogSourceCommand(text);
+                if (dtLogCmd?.source) {
+                    fetchDevToolsLogs(dtLogCmd.source);
+                    setStatus(`DevTools: переключено джерело логів (${dtLogCmd.source})`);
+                    return;
+                }
+            }
+
             const pool = !section ? ROOT_HINTS : SECTIONS[section]?.hints || ROOT_HINTS;
             const cmd = matchCommand(text, pool);
             if (cmd) applyNavigate(cmd);
@@ -1910,6 +2197,7 @@ export default function SimulationMode() {
             resolveMediaUrl,
             resolveMediaName,
             saveSettingsData,
+            fetchDevToolsLogs,
             applyNavigate,
             applyWrite,
         ]
@@ -1950,6 +2238,9 @@ export default function SimulationMode() {
         }
         if (section === "settings") {
             return "Налаштування: змініть сезонну чи редакторну тему, перевірте Telegram або скажіть «зберегти налаштування».";
+        }
+        if (section === "devtools") {
+            return "DevTools: скажіть «ping api», «бекап», «логи сервера», «логи бази», «експорт логів» або «очистити кеш».";
         }
         if (section === "leads") {
             return "Заявки: оберіть картку зліва, змініть статус або скажіть «оновити», «в роботу», «виконано», «експорт».";
@@ -2121,6 +2412,46 @@ export default function SimulationMode() {
                         onUpdateStatus={updateLeadStatus}
                         onDeleteLead={deleteLead}
                         onExportCsv={exportLeadsCsv}
+                        onClose={() => {
+                            setSection(null);
+                            setStatus("Скажіть команду…");
+                        }}
+                    />
+                ) : mode === "navigate" && !anyDrawerOpen && section === "devtools" ? (
+                    <DevToolsSpacePanel
+                        key="devtools-space-panel"
+                        apiMs={dtApiMs}
+                        pinging={dtPinging}
+                        busyAction={dtBusy}
+                        pagesCount={pages.length}
+                        postsCount={posts.length}
+                        leadsCount={leads.length}
+                        newLeadsCount={leads.filter((l) => l?.status === "new").length}
+                        securityOpen={dtSecStatus?.open_events ?? null}
+                        securityHighOpen={dtSecStatus?.high_open ?? null}
+                        cssLen={(dtSettingsSnapshot?.custom_code?.css || "").length}
+                        jsLen={(dtSettingsSnapshot?.custom_code?.js || "").length}
+                        phones={(dtSettingsSnapshot?.phones || []).filter(Boolean)}
+                        logSource={dtLogSource}
+                        onChangeLogSource={(src) => {
+                            fetchDevToolsLogs(src);
+                            pushDtLog(`Switched logs → ${src}`, "ok", "logs");
+                        }}
+                        pageLogs={dtPageLogs}
+                        remoteLogs={dtRemoteLogs}
+                        logsLoading={dtLogsLoading}
+                        onPingApi={pingDevToolsApi}
+                        onDownloadBackup={downloadDevToolsBackup}
+                        onExportLogs={exportDevToolsLogs}
+                        onCopyCustomCode={copyDevToolsCustomCode}
+                        onClearLocalCaches={clearDevToolsCaches}
+                        onRefreshAll={refreshDevToolsAll}
+                        onRefreshLogs={() =>
+                            dtLogSource === "page"
+                                ? pushDtLog("Manual page log checkpoint", "ok", "logs")
+                                : fetchDevToolsLogs(dtLogSource)
+                        }
+                        onOpenFullDevTools={() => (window.location.href = "/admin/devtools")}
                         onClose={() => {
                             setSection(null);
                             setStatus("Скажіть команду…");

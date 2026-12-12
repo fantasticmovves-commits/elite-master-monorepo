@@ -6,6 +6,7 @@ export const ROOT_HINTS = [
     { id: "media", label: "Медіа", phrases: ["відкрий медіа", "открой медиа", "медіа", "медиа", "media"] },
     { id: "leads", label: "Заявки", phrases: ["відкрий заявки", "открой заявки", "заявки", "лиды", "leads"] },
     { id: "visitors", label: "Відвідувачі", phrases: ["відкрий відвідувачі", "відвідувачі", "посетители", "аналітика", "аналитика", "статистика", "visitors"] },
+    { id: "devtools", label: "DevTools", phrases: ["відкрий devtools", "відкрий dev tools", "devtools", "dev tools", "девтулс", "діагностика", "логи", "ping", "бекап"] },
     { id: "ai_agent", label: "AI Agent", phrases: ["відкрий ai", "ai agent", "ай агент", "агент", "нейромережа", "помічник"] },
     { id: "settings", label: "Налаштування", phrases: ["налаштування", "настройки", "settings", "відкрий налаштування", "открой настройки"] },
     { id: "exit", label: "Вийти", phrases: ["вийти", "выход", "закрити", "закрыть", "exit", "стоп", "закрий"] },
@@ -99,6 +100,21 @@ export const SECTIONS = {
             { id: "settings_editor_theme", label: "Тема редактора", phrases: ["тема редактора"] },
             { id: "settings_bg", label: "Фон адмінки", phrases: ["фон адмінки", "змінити фон"] },
             { id: "settings_telegram_test", label: "Тест Telegram", phrases: ["тест телеграм", "перевірити телеграм", "тест telegram", "тестове повідомлення"] },
+            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
+        ],
+    },
+    devtools: {
+        title: "DevTools",
+        hints: [
+            { id: "devtools_ping", label: "Ping API", phrases: ["ping", "пінг", "пінг api", "ping api", "затримка", "перевірити звязок"] },
+            { id: "devtools_backup", label: "Бекап налаштувань", phrases: ["бекап", "бекап налаштувань", "зберегти бекап", "backup"] },
+            { id: "devtools_logs_page", label: "Логи сторінки", phrases: ["логи сторінки", "ця сторінка", "логи вкладки"] },
+            { id: "devtools_logs_server", label: "Логи сервера", phrases: ["логи сервера", "логи серверу", "серверні логи", "server logs"] },
+            { id: "devtools_logs_db", label: "Логи бази", phrases: ["логи бази", "логи бд", "база даних", "database logs", "mongo"] },
+            { id: "devtools_export_logs", label: "Експорт логів", phrases: ["експорт логів", "експортувати логи", "зберегти логи"] },
+            { id: "devtools_clear_cache", label: "Очистити кеш", phrases: ["очистити кеш", "очистити localstorage", "скинути кеш"] },
+            { id: "devtools_refresh", label: "Оновити все", phrases: ["оновити все", "оновити", "обновить"] },
+            { id: "devtools_open_admin", label: "Відкрити DevTools", phrases: ["відкрити devtools", "відкрити dev tools", "повний devtools", "в адмінку devtools"] },
             { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
         ],
     },
@@ -897,4 +913,23 @@ export function matchCommand(transcript, hints) {
 
 export function matchWriteCommand(transcript) {
     return matchCommand(transcript, WRITE_COMMANDS);
+}
+
+/**
+ * Parses voice log-source switch commands inside DevTools space:
+ * "логи сервера", "логи бази", "логи сторінки"
+ */
+export function parseDevToolsLogSourceCommand(transcript) {
+    const t = norm(transcript);
+    if (!t) return null;
+    if (/(лог[иі]?\s+сервер[ау]|серверн[іий]\s+лог[иі]?|буфер\s+сервер[ау])/.test(t)) {
+        return { source: "server" };
+    }
+    if (/(лог[иі]?\s+баз[иі]|лог[иі]?\s+бд|поді[їі]\s+в\s+баз[іі]|баз[ау]\s+даних)/.test(t)) {
+        return { source: "database" };
+    }
+    if (/(лог[иі]?\s+сторінк[иі]|лог[иі]?\s+вкладк[иі]|ця\s+сторінк[ау])/.test(t)) {
+        return { source: "page" };
+    }
+    return null;
 }
