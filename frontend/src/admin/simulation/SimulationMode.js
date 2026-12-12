@@ -1335,76 +1335,6 @@ export default function SimulationMode() {
         toast.success("Користувацьку команду видалено");
     }, []);
 
-    const executeWriteActionById = useCallback(
-        (actionId, fallbackTranscript = "") => {
-            if (!actionId) return false;
-            const actionPhraseMap = {
-                step_slug: "перейти до слагу",
-                step_title: "перейти до заголовку",
-                step_body: "перейти до тексту",
-                close_slug: "закрити слаг",
-                finish_title: "закінчити заголовок",
-                period: "крапка",
-                comma: "кома",
-                exclamation: "знак оклику",
-                question: "знак питання",
-                colon: "двокрапка",
-                semicolon: "крапка з комою",
-                new_paragraph: "новий абзац",
-                delete_word: "стерти слово",
-                delete_sentence: "стерти речення",
-                delete_selected: "стерти виділене слово",
-                undo_action: "скасувати дію",
-                start_word_search: "пошук слова",
-                next_match: "наступний збіг",
-                prev_match: "попередній збіг",
-                generate_seo: "згенерувати seo",
-                audit_seo: "seo аудит",
-                toggle_hints: "сховати підказки",
-                scroll_top: "вгору",
-                scroll_bottom: "вниз",
-                save_post: "зберегти",
-                publish_post: "опублікувати",
-                close_article: "закрити статтю",
-                back: "назад",
-            };
-
-            if (actionId === "step_slug") {
-                setMode("write");
-                setWriteStep("slug");
-                setStatus("Перейшли до кроку 1: Слаг");
-                return true;
-            }
-            if (actionId === "step_title") {
-                setMode("write");
-                setWriteStep("title");
-                setStatus("Перейшли до кроку 2: Заголовок");
-                return true;
-            }
-            if (actionId === "step_body") {
-                setMode("write");
-                setWriteStep("body");
-                setStatus("Перейшли до кроку 3: Текст");
-                return true;
-            }
-
-            if (actionPhraseMap[actionId] && typeof applyWrite === "function") {
-                // Ensure we are in write mode for write actions that edit text/steps
-                if (mode !== "write") {
-                    setMode("write");
-                }
-                applyWrite(actionPhraseMap[actionId]);
-                return true;
-            }
-
-            if (fallbackTranscript) {
-                applyWrite(fallbackTranscript);
-                return true;
-            }
-            return false;
-        },
-        [mode]
-    );
 
     const savePost = useCallback(
         async (published = false) => {
@@ -2317,6 +2247,77 @@ export default function SimulationMode() {
             startArticleFlow,
             startPageFlow,
         ]
+    );
+
+    const executeWriteActionById = useCallback(
+        (actionId, fallbackTranscript = "") => {
+            if (!actionId) return false;
+            const actionPhraseMap = {
+                step_slug: "перейти до слагу",
+                step_title: "перейти до заголовку",
+                step_body: "перейти до тексту",
+                close_slug: "закрити слаг",
+                finish_title: "закінчити заголовок",
+                period: "крапка",
+                comma: "кома",
+                exclamation: "знак оклику",
+                question: "знак питання",
+                colon: "двокрапка",
+                semicolon: "крапка з комою",
+                new_paragraph: "новий абзац",
+                delete_word: "стерти слово",
+                delete_sentence: "стерти речення",
+                delete_selected: "стерти виділене слово",
+                undo_action: "скасувати дію",
+                start_word_search: "пошук слова",
+                next_match: "наступний збіг",
+                prev_match: "попередній збіг",
+                generate_seo: "згенерувати seo",
+                audit_seo: "seo аудит",
+                toggle_hints: "сховати підказки",
+                scroll_top: "вгору",
+                scroll_bottom: "вниз",
+                save_post: "зберегти",
+                publish_post: "опублікувати",
+                close_article: "закрити статтю",
+                back: "назад",
+            };
+
+            if (actionId === "step_slug") {
+                setMode("write");
+                setWriteStep("slug");
+                setStatus("Перейшли до кроку 1: Слаг");
+                return true;
+            }
+            if (actionId === "step_title") {
+                setMode("write");
+                setWriteStep("title");
+                setStatus("Перейшли до кроку 2: Заголовок");
+                return true;
+            }
+            if (actionId === "step_body") {
+                setMode("write");
+                setWriteStep("body");
+                setStatus("Перейшли до кроку 3: Текст");
+                return true;
+            }
+
+            if (actionPhraseMap[actionId] && typeof applyWrite === "function") {
+                // Ensure we are in write mode for write actions that edit text/steps
+                if (mode !== "write") {
+                    setMode("write");
+                }
+                applyWrite(actionPhraseMap[actionId]);
+                return true;
+            }
+
+            if (fallbackTranscript) {
+                applyWrite(fallbackTranscript);
+                return true;
+            }
+            return false;
+        },
+        [mode, applyWrite]
     );
 
     const onFinal = useCallback(
