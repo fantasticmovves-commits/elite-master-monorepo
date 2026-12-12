@@ -16,6 +16,7 @@ from agent_extras import track_router
 from analytics import client_ip, is_bot, track_beat, track_pageview
 from authlib import (
     get_current_user,
+    issue_auth_tokens,
     seed_admin,
     set_auth_cookies,
     verify_password,
@@ -293,10 +294,14 @@ class LoginReq(BaseModel):
     password: str
 
 
+class RefreshReq(BaseModel):
+    refresh_token: Optional[str] = None
+
+
 @api_router.post("/auth/login")
 async def login(payload: LoginReq, request: Request, response: Response):
     email = payload.email.strip().lower()
-    ip = request.client.host if request.client else "unknown"
+    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "unknown")
     ident = f"{ip}:{email}"
     now = datetime.now(timezone.utc)
     attempt = await db.login_attempts.find_one({"identifier": ident})
@@ -317,14 +322,21 @@ async def login(payload: LoginReq, request: Request, response: Response):
         raise HTTPException(status_code=401, detail="Невірний email або пароль")
 
     await db.login_attempts.delete_many({"identifier": ident})
-    set_auth_cookies(response, user.get("id") or str(user["_id"]), user["email"])
-    return {"id": user.get("id"), "email": user["email"], "name": user.get("name", ""), "role": user.get("role", "")}
+    user_id = user.get("id") or str(user["_id"])
+    tokens = issue_auth_tokens(response, user_id, user["email"])
+    return {
+        "id": user.get("id"),
+        "email": user["email"],
+        "name": user.get("name", ""),
+        "role": user.get("role", ""),
+        **tokens,
+    }
 
 
 @api_router.post("/auth/logout")
-async def logout(response: Response, user: dict = Depends(get_current_user)):
-    response.delete_cookie("access_token", path="/")
-    response.delete_cookie("refresh_token", path="/")
+async def logout(request: Request, response: Response):
+    response.delete_cookie("access_token", path="/", samesite="none", secure=True)
+    response.delete_cookie("refresh_token", path="/", samesite="none", secure=True)
     return {"ok": True}
 
 
@@ -334,23 +346,36 @@ async def me(user: dict = Depends(get_current_user)):
 
 
 @api_router.post("/auth/refresh")
-async def refresh(request: Request, response: Response):
+async def refresh(request: Request, response: Response, payload: Optional[RefreshReq] = None):
     token = request.cookies.get("refresh_token")
+    if not token and payload and payload.refresh_token:
+        token = payload.refresh_token.strip()
+    if not token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:].strip()
     if not token:
         raise HTTPException(status_code=401, detail="Не авторизовано")
     import jwt as pyjwt
 
     try:
-        payload = pyjwt.decode(token, os.environ["JWT_SECRET"], algorithms=["HS256"])
-        if payload.get("type") != "refresh":
+        decoded = pyjwt.decode(token, os.environ["JWT_SECRET"], algorithms=["HS256"])
+        if decoded.get("type") != "refresh":
             raise HTTPException(status_code=401, detail="Недійсний токен")
     except Exception:
         raise HTTPException(status_code=401, detail="Недійсний токен")
-    user = await db.users.find_one({"id": payload.get("sub")})
+    user = await db.users.find_one({"id": decoded.get("sub")})
     if not user:
         raise HTTPException(status_code=401, detail="Користувача не знайдено")
-    set_auth_cookies(response, user.get("id") or str(user["_id"]), user["email"])
-    return {"id": user.get("id"), "email": user["email"], "name": user.get("name", ""), "role": user.get("role", "")}
+    user_id = user.get("id") or str(user["_id"])
+    tokens = issue_auth_tokens(response, user_id, user["email"])
+    return {
+        "id": user.get("id"),
+        "email": user["email"],
+        "name": user.get("name", ""),
+        "role": user.get("role", ""),
+        **tokens,
+    }
 
 
 app.include_router(api_router)
