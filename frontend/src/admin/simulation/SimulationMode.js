@@ -220,6 +220,29 @@ function matchPageFromVoice(transcript, pageList = []) {
     return best;
 }
 
+function normalizeVoicePhrase(str) {
+    return String(str || "")
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .replace(/[.,!?;:"'«»()\[\]{}]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+function matchCustomCommand(transcript, customCommands = []) {
+    const clean = normalizeVoicePhrase(transcript);
+    if (!clean || !Array.isArray(customCommands) || !customCommands.length) return null;
+
+    for (const item of customCommands) {
+        const triggerClean = normalizeVoicePhrase(item?.phrase);
+        if (!triggerClean) continue;
+        if (clean === triggerClean || clean.includes(triggerClean)) {
+            return item;
+        }
+    }
+    return null;
+}
+
 export default function SimulationMode() {
     const [entered, setEntered] = useState(false);
     const [section, setSection] = useState(null);
@@ -285,6 +308,23 @@ export default function SimulationMode() {
     const [dtSecStatus, setDtSecStatus] = useState(null);
     const [dtSettingsSnapshot, setDtSettingsSnapshot] = useState(null);
     const [dtExpanded, setDtExpanded] = useState(false);
+    const [customCommands, setCustomCommands] = useState(() => {
+        try {
+            const raw = localStorage.getItem("lunos_custom_commands_v1");
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) return parsed;
+            }
+        } catch {}
+        return [];
+    });
+    const [unknownCommandDraft, setUnknownCommandDraft] = useState(null);
+    const [customPhraseInput, setCustomPhraseInput] = useState("");
+    const [customTargetType, setCustomTargetType] = useState("navigate");
+    const [customTargetId, setCustomTargetId] = useState("blog");
+    const [customWriteAction, setCustomWriteAction] = useState("period");
+    const [showCustomCmdManager, setShowCustomCmdManager] = useState(false);
+
     const [orbPositions, setOrbPositions] = useState(() => {
         try {
             const raw = localStorage.getItem("lunos_orb_positions_v1");
@@ -1158,6 +1198,213 @@ export default function SimulationMode() {
     const title = section
         ? SECTIONS[section]?.title || (pageMode ? "Редактор сторінки" : "")
         : "L.U.N.O.S. SPACE";
+
+    const availableNavigateTargets = useMemo(() => {
+        const map = new Map();
+        const addItem = (item) => {
+            if (!item?.id || map.has(item.id)) return;
+            map.set(item.id, {
+                id: item.id,
+                label: item.label || item.id,
+            });
+        };
+        ROOT_HINTS.forEach(addItem);
+        Object.values(SECTIONS || {}).forEach((sec) => {
+            (sec?.hints || []).forEach(addItem);
+        });
+        return Array.from(map.values());
+    }, []);
+
+    const availableWriteActions = useMemo(
+        () => [
+            { id: "step_slug", label: "Крок редактора: Слаг" },
+            { id: "step_title", label: "Крок редактора: Заголовок" },
+            { id: "step_body", label: "Крок редактора: Текст" },
+            { id: "close_slug", label: "Закрити слаг → Заголовок" },
+            { id: "finish_title", label: "Закінчити заголовок → Текст" },
+            { id: "period", label: "Поставити крапку (.)" },
+            { id: "comma", label: "Поставити кому (,)" },
+            { id: "exclamation", label: "Поставити знак оклику (!)" },
+            { id: "question", label: "Поставити знак питання (?)" },
+            { id: "colon", label: "Поставити двокрапку (:)" },
+            { id: "semicolon", label: "Поставити крапку з комою (;)" },
+            { id: "new_paragraph", label: "Новий абзац" },
+            { id: "delete_word", label: "Стерти 1 слово" },
+            { id: "delete_sentence", label: "Стерти останнє речення" },
+            { id: "delete_selected", label: "Стерти виділене слово/фрагмент" },
+            { id: "undo_action", label: "Скасувати останню дію" },
+            { id: "start_word_search", label: "Пошук слова / фрази" },
+            { id: "next_match", label: "Наступний збіг слова" },
+            { id: "prev_match", label: "Попередній збіг слова" },
+            { id: "generate_seo", label: "Згенерувати SEO з тексту" },
+            { id: "audit_seo", label: "SEO аудит статті" },
+            { id: "toggle_hints", label: "Показати / сховати підказки" },
+            { id: "scroll_top", label: "Прокрутити вгору" },
+            { id: "scroll_bottom", label: "Прокрутити вниз" },
+            { id: "save_post", label: "Зберегти чернетку / сторінку" },
+            { id: "publish_post", label: "Опублікувати статтю / сторінку" },
+            { id: "close_article", label: "Закрити редактор" },
+            { id: "back", label: "Назад" },
+        ],
+        []
+    );
+
+    const openCustomCommandModal = useCallback(
+        (spokenPhrase = "") => {
+            const cleaned = normalizeVoicePhrase(spokenPhrase) || String(spokenPhrase || "").trim();
+            setCustomPhraseInput(cleaned);
+            if (mode === "write") {
+                setCustomTargetType("write");
+                setCustomWriteAction("period");
+            } else {
+                setCustomTargetType("navigate");
+                const defaultNav =
+                    availableNavigateTargets.find((t) => t.id === (section || "blog"))?.id ||
+                    availableNavigateTargets[0]?.id ||
+                    "blog";
+                setCustomTargetId(defaultNav);
+            }
+            setUnknownCommandDraft({
+                rawPhrase: spokenPhrase || cleaned,
+                contextMode: mode,
+                contextSection: section || "root",
+            });
+        },
+        [mode, section, availableNavigateTargets]
+    );
+
+    const saveCustomCommand = useCallback(
+        (e) => {
+            if (e?.preventDefault) e.preventDefault();
+            const phrase = String(customPhraseInput || "").trim();
+            if (!phrase) {
+                toast.error("Введіть або промовте фразу команди");
+                return;
+            }
+            const normKey = normalizeVoicePhrase(phrase);
+            const isWrite = customTargetType === "write";
+            const targetId = isWrite ? customWriteAction : customTargetId;
+            const targetLabel = isWrite
+                ? availableWriteActions.find((a) => a.id === targetId)?.label || targetId
+                : availableNavigateTargets.find((t) => t.id === targetId)?.label || targetId;
+
+            const newEntry = {
+                id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                phrase,
+                normalizedPhrase: normKey,
+                targetType: customTargetType,
+                targetId,
+                targetLabel,
+                createdAt: new Date().toISOString(),
+            };
+
+            setCustomCommands((prev) => {
+                const filtered = (prev || []).filter(
+                    (c) => normalizeVoicePhrase(c.phrase) !== normKey
+                );
+                const next = [newEntry, ...filtered];
+                try {
+                    localStorage.setItem("lunos_custom_commands_v1", JSON.stringify(next));
+                } catch {}
+                return next;
+            });
+
+            setUnknownCommandDraft(null);
+            setCustomPhraseInput("");
+            toast.success(`Додано команду «${phrase}» → ${targetLabel}`);
+            setStatus(`Додано команду: «${phrase}» → ${targetLabel}`);
+        },
+        [
+            customPhraseInput,
+            customTargetType,
+            customWriteAction,
+            customTargetId,
+            availableWriteActions,
+            availableNavigateTargets,
+        ]
+    );
+
+    const deleteCustomCommand = useCallback((id) => {
+        setCustomCommands((prev) => {
+            const next = (prev || []).filter((c) => c.id !== id);
+            try {
+                localStorage.setItem("lunos_custom_commands_v1", JSON.stringify(next));
+            } catch {}
+            return next;
+        });
+        toast.success("Користувацьку команду видалено");
+    }, []);
+
+    const executeWriteActionById = useCallback(
+        (actionId, fallbackTranscript = "") => {
+            if (!actionId) return false;
+            const actionPhraseMap = {
+                step_slug: "перейти до слагу",
+                step_title: "перейти до заголовку",
+                step_body: "перейти до тексту",
+                close_slug: "закрити слаг",
+                finish_title: "закінчити заголовок",
+                period: "крапка",
+                comma: "кома",
+                exclamation: "знак оклику",
+                question: "знак питання",
+                colon: "двокрапка",
+                semicolon: "крапка з комою",
+                new_paragraph: "новий абзац",
+                delete_word: "стерти слово",
+                delete_sentence: "стерти речення",
+                delete_selected: "стерти виділене слово",
+                undo_action: "скасувати дію",
+                start_word_search: "пошук слова",
+                next_match: "наступний збіг",
+                prev_match: "попередній збіг",
+                generate_seo: "згенерувати seo",
+                audit_seo: "seo аудит",
+                toggle_hints: "сховати підказки",
+                scroll_top: "вгору",
+                scroll_bottom: "вниз",
+                save_post: "зберегти",
+                publish_post: "опублікувати",
+                close_article: "закрити статтю",
+                back: "назад",
+            };
+
+            if (actionId === "step_slug") {
+                setMode("write");
+                setWriteStep("slug");
+                setStatus("Перейшли до кроку 1: Слаг");
+                return true;
+            }
+            if (actionId === "step_title") {
+                setMode("write");
+                setWriteStep("title");
+                setStatus("Перейшли до кроку 2: Заголовок");
+                return true;
+            }
+            if (actionId === "step_body") {
+                setMode("write");
+                setWriteStep("body");
+                setStatus("Перейшли до кроку 3: Текст");
+                return true;
+            }
+
+            if (actionPhraseMap[actionId] && typeof applyWrite === "function") {
+                // Ensure we are in write mode for write actions that edit text/steps
+                if (mode !== "write") {
+                    setMode("write");
+                }
+                applyWrite(actionPhraseMap[actionId]);
+                return true;
+            }
+
+            if (fallbackTranscript) {
+                applyWrite(fallbackTranscript);
+                return true;
+            }
+            return false;
+        },
+        [mode]
+    );
 
     const savePost = useCallback(
         async (published = false) => {
@@ -2163,6 +2410,16 @@ export default function SimulationMode() {
             }
 
             if (mode === "write") {
+                const customHit = matchCustomCommand(text, customCommands);
+                if (customHit) {
+                    if (customHit.targetType === "write") {
+                        executeWriteActionById(customHit.targetId, text);
+                    } else {
+                        setMode("navigate");
+                        applyNavigate({ id: customHit.targetId, label: customHit.targetLabel || customHit.phrase });
+                    }
+                    return;
+                }
                 applyWrite(text);
                 return;
             }
@@ -2224,8 +2481,20 @@ export default function SimulationMode() {
 
             const pool = !section ? ROOT_HINTS : SECTIONS[section]?.hints || ROOT_HINTS;
             const cmd = matchCommand(text, pool);
-            if (cmd) applyNavigate(cmd);
-            else setStatus("Чую: «" + text + "» — скажіть точніше з підказки");
+            if (cmd) {
+                applyNavigate(cmd);
+            } else {
+                const customHit = matchCustomCommand(text, customCommands);
+                if (customHit) {
+                    if (customHit.targetType === "write") {
+                        executeWriteActionById(customHit.targetId, text);
+                    } else {
+                        applyNavigate({ id: customHit.targetId, label: customHit.targetLabel || customHit.phrase });
+                    }
+                } else {
+                    setStatus("Невідома команда: «" + text + "» — можна додати у команди");
+                }
+            }
         },
         [
             pageSearchOpen,
@@ -2242,6 +2511,8 @@ export default function SimulationMode() {
             resolveMediaName,
             saveSettingsData,
             fetchDevToolsLogs,
+            customCommands,
+            executeWriteActionById,
             applyNavigate,
             applyWrite,
         ]
@@ -2425,6 +2696,25 @@ export default function SimulationMode() {
                         title="Натисніть і скажіть команду"
                     >
                         {listening ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            if (lastHeard && !unknownCommandDraft) {
+                                openCustomCommandModal(lastHeard);
+                            } else {
+                                setShowCustomCmdManager((v) => !v);
+                            }
+                        }}
+                        className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#0A44CA]/20 bg-white px-3.5 text-[12px] font-semibold text-[#0A44CA] shadow-sm hover:bg-[#0A44CA]/5"
+                        title="Додати або налаштувати свої голосові команди"
+                    >
+                        <span>+ Команда</span>
+                        {customCommands.length > 0 ? (
+                            <span className="rounded-full bg-[#0A44CA]/10 px-1.5 py-0.5 text-[10.5px] font-bold">
+                                {customCommands.length}
+                            </span>
+                        ) : null}
                     </button>
                     <button
                         type="button"
@@ -2908,7 +3198,19 @@ export default function SimulationMode() {
                         </p>
                     ) : null}
                     {lastHeard ? (
-                        <p className="mt-1 text-[11px] text-[#0A44CA]/40">Останнє: {lastHeard}</p>
+                        <div className="mt-1 flex flex-col items-center gap-1">
+                            <p className="text-[11px] text-[#0A44CA]/45">Останнє: {lastHeard}</p>
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    openCustomCommandModal(lastHeard);
+                                }}
+                                className="rounded-full border border-[#0A44CA]/20 bg-white/90 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#0A44CA] shadow-xs hover:bg-[#0A44CA]/10"
+                            >
+                                + Додати «{lastHeard.slice(0, 22)}{lastHeard.length > 22 ? "…" : ""}» як команду
+                            </button>
+                        </div>
                     ) : null}
                 </div>
             </div>
@@ -2945,6 +3247,189 @@ export default function SimulationMode() {
                     >
                         Вийти
                     </button>
+                </div>
+            ) : null}
+
+            {showCustomCmdManager && !unknownCommandDraft ? (
+                <div className="fixed inset-0 z-[240] flex items-center justify-center bg-[#0A44CA]/20 p-4 backdrop-blur-xs">
+                    <div className="w-full max-w-lg rounded-2xl border border-[#0A44CA]/15 bg-white p-5 text-[#0A44CA] shadow-2xl">
+                        <div className="mb-3 flex items-center justify-between">
+                            <div>
+                                <h3 className="text-[15px] font-bold">Власні голосові команди ({customCommands.length})</h3>
+                                <p className="text-[11.5px] text-[#0A44CA]/60">
+                                    Додавайте фрази та прив’язуйте їх до існуючих функцій навігації чи редактора
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowCustomCmdManager(false)}
+                                className="rounded-full p-1.5 text-[#0A44CA]/70 hover:bg-[#0A44CA]/10"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+
+                        <div className="mb-3 flex justify-end">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowCustomCmdManager(false);
+                                    openCustomCommandModal(lastHeard || "");
+                                }}
+                                className="rounded-xl bg-[#0A44CA] px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-[#0A44CA]/90"
+                            >
+                                + Нова команда
+                            </button>
+                        </div>
+
+                        <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                            {customCommands.length === 0 ? (
+                                <p className="rounded-xl border border-dashed border-[#0A44CA]/15 py-6 text-center text-[12px] text-[#0A44CA]/55">
+                                    Ще немає власних команд. Натисніть «+ Нова команда» або скажіть будь-яку фразу та натисніть «+ Додати як команду».
+                                </p>
+                            ) : (
+                                customCommands.map((cmdItem) => (
+                                    <div
+                                        key={cmdItem.id}
+                                        className="flex items-center justify-between gap-3 rounded-xl border border-[#0A44CA]/10 bg-[#FAFBFF] px-3.5 py-2.5"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="truncate text-[12.5px] font-bold text-[#0A44CA]">
+                                                «{cmdItem.phrase}»
+                                            </p>
+                                            <p className="truncate text-[11px] text-[#0A44CA]/65">
+                                                {cmdItem.targetType === "write" ? "Редактор" : "Навігація"} →{" "}
+                                                <span className="font-semibold">{cmdItem.targetLabel}</span>
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => deleteCustomCommand(cmdItem.id)}
+                                            className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-100"
+                                        >
+                                            Видалити
+                                        </button>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                </div>
+            ) : null}
+
+            {unknownCommandDraft ? (
+                <div className="fixed inset-0 z-[250] flex items-center justify-center bg-[#0A44CA]/25 p-4 backdrop-blur-xs">
+                    <form
+                        onSubmit={saveCustomCommand}
+                        className="w-full max-w-md rounded-2xl border border-[#0A44CA]/15 bg-white p-5 text-[#0A44CA] shadow-2xl"
+                    >
+                        <div className="mb-3 flex items-start justify-between gap-2">
+                            <div>
+                                <span className="inline-block rounded-full bg-[#0A44CA]/10 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#0A44CA]">
+                                    Нова голосова команда
+                                </span>
+                                <h3 className="mt-1 text-[15px] font-bold">
+                                    Прив’язати фразу до існуючої функції
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setUnknownCommandDraft(null)}
+                                className="rounded-full p-1 text-[#0A44CA]/60 hover:bg-[#0A44CA]/10"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+
+                        <div className="space-y-3">
+                            <label className="block text-[12px] font-semibold">
+                                <span>Голосова фраза (можна відредагувати)</span>
+                                <input
+                                    type="text"
+                                    value={customPhraseInput}
+                                    onChange={(e) => setCustomPhraseInput(e.target.value)}
+                                    placeholder="Наприклад: відкрий заявки або постав крапку"
+                                    className="mt-1 w-full rounded-xl border border-[#0A44CA]/20 bg-[#FAFBFF] px-3 py-2 text-[12.5px] font-medium text-[#0A44CA] outline-none focus:border-[#0A44CA]"
+                                    autoFocus
+                                />
+                            </label>
+
+                            <div className="grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setCustomTargetType("navigate")}
+                                    className={
+                                        "rounded-xl border px-3 py-2 text-[12px] font-semibold transition " +
+                                        (customTargetType === "navigate"
+                                            ? "border-[#0A44CA] bg-[#0A44CA] text-white"
+                                            : "border-[#0A44CA]/15 bg-white text-[#0A44CA] hover:bg-[#0A44CA]/5")
+                                    }
+                                >
+                                    Розділи / Дії
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setCustomTargetType("write")}
+                                    className={
+                                        "rounded-xl border px-3 py-2 text-[12px] font-semibold transition " +
+                                        (customTargetType === "write"
+                                            ? "border-[#0A44CA] bg-[#0A44CA] text-white"
+                                            : "border-[#0A44CA]/15 bg-white text-[#0A44CA] hover:bg-[#0A44CA]/5")
+                                    }
+                                >
+                                    Функції редактора
+                                </button>
+                            </div>
+
+                            {customTargetType === "navigate" ? (
+                                <label className="block text-[12px] font-semibold">
+                                    <span>Оберіть існуючу функцію / розділ</span>
+                                    <select
+                                        value={customTargetId}
+                                        onChange={(e) => setCustomTargetId(e.target.value)}
+                                        className="mt-1 w-full rounded-xl border border-[#0A44CA]/20 bg-white px-3 py-2 text-[12.5px] font-medium text-[#0A44CA] outline-none focus:border-[#0A44CA]"
+                                    >
+                                        {availableNavigateTargets.map((t) => (
+                                            <option key={t.id} value={t.id}>
+                                                {t.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            ) : (
+                                <label className="block text-[12px] font-semibold">
+                                    <span>Оберіть функцію редактора</span>
+                                    <select
+                                        value={customWriteAction}
+                                        onChange={(e) => setCustomWriteAction(e.target.value)}
+                                        className="mt-1 w-full rounded-xl border border-[#0A44CA]/20 bg-white px-3 py-2 text-[12.5px] font-medium text-[#0A44CA] outline-none focus:border-[#0A44CA]"
+                                    >
+                                        {availableWriteActions.map((a) => (
+                                            <option key={a.id} value={a.id}>
+                                                {a.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            )}
+                        </div>
+
+                        <div className="mt-4 flex items-center justify-end gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setUnknownCommandDraft(null)}
+                                className="rounded-xl border border-[#0A44CA]/15 px-3.5 py-2 text-[12px] font-semibold text-[#0A44CA] hover:bg-[#0A44CA]/5"
+                            >
+                                Скасувати
+                            </button>
+                            <button
+                                type="submit"
+                                className="rounded-xl bg-[#0A44CA] px-4 py-2 text-[12px] font-semibold text-white shadow-md shadow-[#0A44CA]/20 hover:bg-[#0A44CA]/90"
+                            >
+                                Зберегти команду
+                            </button>
+                        </div>
+                    </form>
                 </div>
             ) : null}
         </div>
