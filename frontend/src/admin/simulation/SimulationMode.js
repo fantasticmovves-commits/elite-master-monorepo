@@ -2085,7 +2085,16 @@ export default function SimulationMode() {
 
             <AnimatePresence>
                 {mode === "navigate" && !anyDrawerOpen ? (
-                    <HintClouds key={section || "root"} hints={hints} title={title} />
+                    <HintClouds
+                        key={section || "root"}
+                        hints={hints}
+                        title={title}
+                        level={level}
+                        interimText={interim}
+                        lastHeard={lastHeard}
+                        highlightedIds={highlightedHintIds}
+                        onSelectHint={(hint) => applyNavigate(hint)}
+                    />
                 ) : null}
             </AnimatePresence>
 
