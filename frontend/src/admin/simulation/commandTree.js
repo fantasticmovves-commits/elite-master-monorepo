@@ -3,6 +3,8 @@
 export const ROOT_HINTS = [
     { id: "blog", label: "Відкрити блог", phrases: ["відкрий блог", "открой блог", "блог", "blog", "відкрити блог", "открыть блог"] },
     { id: "pages", label: "Сторінки", phrases: ["відкрий сторінки", "открой страницы", "сторінки", "страницы", "pages", "сторінка"] },
+    { id: "ai_agent", label: "AI Agent", phrases: ["ai agent", "аі агент", "ай агент", "агент", "ассистент", "асистент", "agent"] },
+    { id: "visitors", label: "Відвідувачі", phrases: ["відвідувачі", "посетители", "відвідувач", "посетитель", "аналітика", "аналитика", "visitors", "analytics"] },
     { id: "media", label: "Медіа", phrases: ["відкрий медіа", "открой медиа", "медіа", "медиа", "media"] },
     { id: "leads", label: "Заявки", phrases: ["відкрий заявки", "открой заявки", "заявки", "лиды", "leads"] },
     { id: "settings", label: "Налаштування", phrases: ["налаштування", "настройки", "settings", "відкрий налаштування", "открой настройки"] },
@@ -47,6 +49,26 @@ export const SECTIONS = {
             { id: "save_page", label: "Зберегти сторінку", phrases: ["зберегти сторінку", "сохранить страницу", "зберегти", "сохранить"] },
             { id: "publish_page", label: "Опублікувати сторінку", phrases: ["опублікувати сторінку", "опубликовать страницу", "опублікувати", "опубликовать"] },
             { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
+        ],
+    },
+    ai_agent: {
+        title: "AI Agent",
+        hints: [
+            { id: "agent_create_post", label: "Написати статтю з AI", phrases: ["написати статтю", "створити статтю", "создать статью", "написать статью", "стаття з ai"] },
+            { id: "agent_create_page", label: "Створити сторінку з AI", phrases: ["створити сторінку", "создать страницу", "сторінка з ai", "нова сторінка"] },
+            { id: "agent_audit_seo", label: "SEO аудит", phrases: ["seo аудит", "перевірити seo", "проверить seo", "аудит", "seo"] },
+            { id: "agent_open_admin", label: "Відкрити AI в адмінці", phrases: ["відкрити ai", "открыть ai", "в адмінку", "в админку", "відкрити"] },
+            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись", "назад в меню"] },
+        ],
+    },
+    visitors: {
+        title: "Відвідувачі",
+        hints: [
+            { id: "visitors_refresh", label: "Оновити статистику", phrases: ["оновити", "обновить", "оновити статистику", "обновить статистику", "перезавантажити"] },
+            { id: "visitors_today", label: "За сьогодні", phrases: ["за сьогодні", "сьогодні", "сегодня", "за сегодня"] },
+            { id: "visitors_week", label: "За тиждень", phrases: ["за тиждень", "тиждень", "неделя", "за неделю"] },
+            { id: "visitors_open_admin", label: "Аналітика в адмінці", phrases: ["відкрити аналітику", "открыть аналитику", "в адмінку", "в админку", "детально"] },
+            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись", "назад в меню"] },
         ],
     },
     media: {
@@ -388,33 +410,7 @@ export function generateSeoFromBody(bodyText, currentTitle = "") {
 
     const metaSource =
         sentences.length > 1
-            ? `${sentences[0]} ${sentences[1]}`.trim()
-            : plain;
-    const metaDescription =
-        metaSource.length > 160
-            ? metaSource.slice(0, 157).replace(/\s+\S*$/, "") + "…"
-            : metaSource;
-
-    return {
-        title: generatedTitle,
-        slug: generatedSlug,
-        metaDescription,
-    };
-}
-
-/**
- * Audits article SEO & text metrics.
- */
-export function auditArticleSeo({ slug = "", postTitle = "", metaDescription = "", text = "" }) {
-    const plain = String(text || "").replace(/\s+/g, " ").trim();
-    const words = plain ? plain.split(/\s+/).length : 0;
-    const chars = plain.length;
-    const issues = [];
-
-    if (!slug.trim()) issues.push("немає slug");
-    if (!postTitle.trim()) issues.push("немає заголовка");
-    if (!metaDescription.trim()) issues.push("немає meta description");
-    if (words < 40) issues.push(`мало слів (${words})`);
+            ? `${sentences[0]} ${sentences[1]}`.trim() : plain; const metaDescription = metaSource.length > 160 ? metaSource.slice(0, 157).replace(/\s+\S*$/, "") + "…" : metaSource;  return { title: generatedTitle, slug: generatedSlug, metaDescription, }; }  /** * Audits article SEO & text metrics. */ export function auditArticleSeo({ slug = "", postTitle = "", metaDescription = "", text = "" }) { const plain = String(text \vert{}\vert{} "").replace(/\s+/g, " ").trim(); const words = plain ? plain.split(/\s+/).length : 0; const chars = plain.length; const issues = [];  if (!slug.trim()) issues.push("немає slug"); if (!postTitle.trim()) issues.push("немає заголовка"); if (!metaDescription.trim()) issues.push("немає meta description"); if (words < 40) issues.push(`мало слів (${words})`);
 
     return {
         words,
@@ -541,271 +537,3 @@ export function parseInsertAroundWordCommand(transcript) {
             position: "before",
             anchorWord: beforeMatch[1].trim(),
             content: beforeMatch[2].trim(),
-        };
-    }
-
-    return null;
-}
-
-/**
- * Parses voice replacement commands such as:
- * "замінити на компресор", "замінити на тихо гуде", "замінити гуде на тріщить"
- */
-export function parseReplaceWordCommand(transcript) {
-    const raw = (transcript || "").trim();
-    if (!raw) return null;
-
-    const betweenMatch = raw.match(/^(?:замінити|заменить|поміняти)\s+(.+?)\s+(?:на)\s+(.+)$/i);
-    if (betweenMatch?.[1] && betweenMatch?.[2]) {
-        return {
-            targetPhrase: betweenMatch[1].trim(),
-            replacement: betweenMatch[2].trim(),
-        };
-    }
-
-    const toMatch = raw.match(/^(?:замінити на|заменить на|поміняти на)\s+(.+)$/i);
-    if (toMatch?.[1]) {
-        return {
-            targetPhrase: null,
-            replacement: toMatch[1].trim(),
-        };
-    }
-
-    return null;
-}
-
-/**
- * Parses paragraph jump, select, or delete commands:
- * "абзац 3", "останній абзац", "виділити абзац 2", "стерти абзац 2", "стерти останній абзац"
- */
-export function parseParagraphCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-
-    const isDelete = /(стерт[иі]|видалит[иі]|удал[иіть]|прибрат[иі])/.test(t);
-    const isSelect = /(виділит[иі]|выделит[иі]|підсвітит[иі])/.test(t);
-    const hasPara = /(абзац|абзацу|абзаца)/.test(t);
-    if (!hasPara) return null;
-
-    const isLast = /(останн[ійєі]|последн[ийе])/.test(t);
-    const num = parseVoiceNumber(t);
-
-    if (isDelete) {
-        if (isLast) return { action: "delete_last" };
-        if (num && num >= 1) return { action: "delete_index", index: num };
-    } else if (isSelect) {
-        if (isLast) return { action: "select_last" };
-        if (num && num >= 1) return { action: "select_index", index: num };
-    } else {
-        if (isLast) return { action: "jump_last" };
-        if (num && num >= 1) return { action: "jump_index", index: num };
-    }
-    return null;
-}
-
-/**
- * Parses commands like "стерти 2 слова", "стерти 15 слів", "стерти 20 слов", "стерти слово",
- * or colloquial ASR variants like "стерти слова", "стерти слів".
- */
-export function parseDeleteWordsCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-    const hasDeleteWord = /(стерт[иі]|видалит[иі]|удал[иіть]|прибрат[иі]|убер[иіть])/.test(t);
-    const hasWordNoun = /(слов[оаів]|слово|слова|слов)/.test(t);
-    if (!hasDeleteWord || !hasWordNoun) return null;
-
-    const num = parseVoiceNumber(t);
-    if (num && num >= 1 && num <= 20) {
-        return { count: num };
-    }
-    if (/\b(останнє слово|слово|слова|слів|последнее слово|слово|слова|слов)\b/.test(t)) {
-        return { count: 1 };
-    }
-    return null;
-}
-
-/**
- * Matches voice line navigation commands such as:
- * "рядок 1", "рядок 20", "рядок 345", "рядок 500", "строка 12"
- */
-export function parseLineJumpCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-    const hasLineWord = /(рядок|рядка|рядку|строка|строку|линия|линию)/.test(t);
-    if (!hasLineWord) return null;
-    const digitMatch = t.match(/\b(\d{1,3})\b/);
-    const num = digitMatch ? Number(digitMatch[1]) : parseVoiceNumber(t);
-    if (!num || num < 1) return null;
-    return { type: "jump_line", lineNumber: num };
-}
-
-/**
- * Smart punctuation formatting for dictated Ukrainian/Russian text.
- */
-export function formatSmartPunctuation(prevText, spokenChunk) {
-    const chunk = (spokenChunk || "").trim();
-    if (!chunk) return prevText || "";
-
-    const base = prevText || "";
-    const trimmedEnd = base.trimEnd();
-    const startsNew = !trimmedEnd;
-
-    let formatted = chunk;
-    const lowerChunk = chunk.toLowerCase();
-
-    if (/^(чому|як|де|коли|хто|що|скільки|навіщо|чи|почему|как|где|когда|кто|что|сколько|зачем)\b/i.test(lowerChunk) && !startsNew && /[.!]$/.test(trimmedEnd)) {
-        formatted = chunk.charAt(0).toUpperCase() + chunk.slice(1);
-        return `${trimmedEnd}\n${formatted}`;
-    }
-
-    if (/^(але|однак|проте|тому|отже|наприклад|зокрема|крім того|до речі|но|однако|поэтому|например|кроме того)\b/i.test(lowerChunk) && trimmedEnd && !/[,;:\n]$/.test(trimmedEnd)) {
-        const lastSentenceStart = Math.max(trimmedEnd.lastIndexOf("."), trimmedEnd.lastIndexOf("!"), trimmedEnd.lastIndexOf("?"), trimmedEnd.lastIndexOf("\n"));
-        const currentSentenceLen = trimmedEnd.length - lastSentenceStart;
-        if (currentSentenceLen > 22) {
-            return `${trimmedEnd}, ${formatted}`;
-        }
-    }
-
-    if (!trimmedEnd) {
-        return formatted.charAt(0).toUpperCase() + formatted.slice(1);
-    }
-
-    if (/\n$/.test(base)) {
-        return `${base}${formatted.charAt(0).toUpperCase()}${formatted.slice(1)}`;
-    }
-
-    if (/[.!?]$/.test(trimmedEnd)) {
-        return `${trimmedEnd} ${formatted.charAt(0).toUpperCase()}${formatted.slice(1)}`;
-    }
-
-    return `${trimmedEnd} ${formatted}`;
-}
-
-/**
- * Matches voice commands for switching between two columns (with materials) and one column in blog search.
- */
-export function parseSearchColumnsCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-    if (/(дв[іе]\s+колонк[иі]|колонк[аи]\s+матеріал[іів]|матеріали|материалы|дві\s+колонки\s+та\s+матеріали)/.test(t)) {
-        return { type: "two_columns" };
-    }
-    if (/(одна\s+колонк[ауі]|одна\s+колонка|одно\s+колонку|в\s+одну\s+колонку|одна\s+колонка\s+пошуку|одна колонка)/.test(t)) {
-        return { type: "one_column" };
-    }
-    return null;
-}
-
-/**
- * Matches voice command to publish the currently selected/highlighted post in search.
- */
-export function parsePublishSelectedCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-    if (/(опублікуват[иі]\s+виділен[уі]|опублікуй\s+виділен[уі]|опублікувати\s+статтю|опублікуй|опубликовать|в\s+опубліковано|опубліковано)/.test(t)) {
-        return { type: "publish_selected" };
-    }
-    return null;
-}
-
-export function parseSearchScrollCommand(transcript) {
-    const t = norm(transcript);
-    if (!t) return null;
-
-    const isClose =
-        t.includes("закрий пошук") ||
-        t.includes("закрій пошук") ||
-        t.includes("сховай пошук") ||
-        t.includes("закрити пошук") ||
-        t === "закрий список" ||
-        t === "закрій список";
-    if (isClose) return { type: "close" };
-
-    const downRegex = /(вниз|вниз список|гортай вниз|скроль вниз|прокрути вниз|листай вниз|перегорни вниз|вниз на|на \d+ вниз)/i;
-    const upRegex = /(вверх|вгору|вгору список|гортай вверх|гортай вгору|скроль вверх|скроль вгору|прокрути вверх|прокрути вгору|листай вверх|перегорни вверх|вверх на|вгору на|на \d+ вверх|на \d+ вгору)/i;
-
-    const hasDown = downRegex.test(t) || /\bвниз\b/.test(t);
-    const hasUp = upRegex.test(t) || /\b(вверх|вгору)\b/.test(t);
-
-    if (!hasDown && !hasUp) return null;
-
-    const count = parseVoiceNumber(t);
-    const direction = hasDown && !hasUp ? "down" : hasUp && !hasDown ? "up" : hasDown ? "down" : "up";
-
-    return {
-        type: "scroll",
-        direction,
-        steps: count ? Math.min(Math.max(count, 1), 15) : null,
-    };
-}
-
-export function matchArticleFromVoice(transcript, posts = []) {
-    const t = norm(transcript);
-    if (!t || !posts.length) return null;
-
-    const hasArticleWord = /(статт[яію]|номер|пункт|позиц[іяію]|відкрий|открой|обери|выбери|прав[аи]|редагуй)/.test(t);
-    const num = parseVoiceNumber(t);
-    if (num && num >= 1 && num <= posts.length && (hasArticleWord || t.split(/\s+/).length <= 3)) {
-        return { post: posts[num - 1], index: num - 1, reason: "number" };
-    }
-
-    const queryTokens = t.split(/\s+/).filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
-    if (!queryTokens.length) return null;
-
-    let bestScore = 0;
-    let bestMatch = null;
-
-    posts.forEach((post, idx) => {
-        const titleStr = norm(typeof post.title === "string" ? post.title : post.title?.ua || post.title?.ru || "");
-        const bodyStr = norm(typeof post.body === "string" ? post.body : post.body?.ua || post.body?.ru || "");
-        const combined = `${titleStr} ${bodyStr}`.trim();
-        if (!combined) return;
-
-        let score = 0;
-        if (titleStr && (titleStr.includes(t) || t.includes(titleStr))) {
-            score += 12;
-        }
-
-        for (const tok of queryTokens) {
-            if (titleStr.includes(tok)) score += 4;
-            else if (bodyStr.includes(tok)) score += 1.5;
-        }
-
-        const normalizedScore = score / Math.max(1, queryTokens.length * 0.75);
-        if (normalizedScore > bestScore && score >= 4) {
-            bestScore = normalizedScore;
-            bestMatch = { post, index: idx, reason: "title" };
-        }
-    });
-
-    return bestMatch;
-}
-
-export function matchCommand(transcript, hints) {
-    const t = norm(transcript);
-    if (!t || t.length < 2) return null;
-
-    let best = null;
-    let bestLen = 0;
-
-    for (const h of hints) {
-        for (const p of h.phrases) {
-            const np = norm(p);
-            if (!np) continue;
-            const hit =
-                t === np ||
-                t.endsWith(np) ||
-                t.includes(np) ||
-                (np.length >= 4 && np.includes(t) && t.length >= 4);
-            if (hit && np.length >= bestLen) {
-                best = h;
-                bestLen = np.length;
-            }
-        }
-    }
-    return best;
-}
-
-export function matchWriteCommand(transcript) {
-    return matchCommand(transcript, WRITE_COMMANDS);
-}
