@@ -48,9 +48,34 @@ function normalizePostBody(post) {
     return post.body?.ua || post.body?.ru || "";
 }
 
-/**
- * Deletes the last `count` words while preserving newlines/paragraphs cleanly.
- */
+function normalizePageTitle(page) {
+    if (!page) return "";
+    if (typeof page.title === "string") return page.title;
+    return page.title?.ua || page.title?.ru || page.slug || "";
+}
+
+function normalizePageDraft(page) {
+    if (!page) return "";
+    if (Array.isArray(page.blocks) && page.blocks.length > 0) {
+        return JSON.stringify(page.blocks, null, 2);
+    }
+    if (typeof page.body === "string") return page.body;
+    if (page.body && typeof page.body === "object") return page.body?.ua || page.body?.ru || "";
+    return "";
+}
+
+function parseBlocksFromDraft(draftText, fallbackBlocks = []) {
+    const raw = String(draftText || "").trim();
+    if (!raw) return fallbackBlocks;
+    try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+    } catch {
+        // Not a JSON blocks array — keep existing blocks if editing a page
+    }
+    return fallbackBlocks;
+}
+
 function removeLastNWords(text, count) {
     const src = String(text || "");
     if (!src.trim()) return "";
@@ -70,9 +95,6 @@ function removeLastNWords(text, count) {
     return before;
 }
 
-/**
- * Deletes a specific range [start, end) and cleans duplicate spaces around the cut.
- */
 function deleteRangeClean(src, start, end) {
     const s = Math.max(0, Math.min(start, src.length));
     const e = Math.max(s, Math.min(end, src.length));
@@ -134,6 +156,43 @@ function replaceFirstCaseInsensitive(source, needle, replacement) {
     };
 }
 
+function matchPageFromVoice(transcript, pageList = []) {
+    const clean = (transcript || "")
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .replace(/[^a-zа-яіїєґ0-9\s-]/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (!clean || !pageList.length) return null;
+
+    const numMatch = clean.match(/\b(\d{1,3})\b/);
+    if (numMatch) {
+        const idx = Number(numMatch[1]) - 1;
+        if (idx >= 0 && idx < pageList.length) {
+            return { page: pageList[idx], index: idx };
+        }
+    }
+
+    const tokens = clean.split(" ").filter((w) => w.length >= 2);
+    if (!tokens.length) return null;
+
+    let best = null;
+    let bestScore = 0;
+    pageList.forEach((p, idx) => {
+        const hay = `${normalizePageTitle(p)} ${p.slug || ""}`.toLowerCase();
+        let score = 0;
+        if (hay.includes(clean)) score += 10;
+        for (const t of tokens) {
+            if (hay.includes(t)) score += 3;
+        }
+        if (score > bestScore && score >= 3) {
+            bestScore = score;
+            best = { page: p, index: idx };
+        }
+    });
+    return best;
+}
+
 /**
  * L.U.N.O.S. SPACE — full-screen voice command and editing interface.
  */
@@ -144,6 +203,7 @@ export default function SimulationMode() {
     const [writeStep, setWriteStep] = useState("slug"); // slug | title | body
     const [editingPostId, setEditingPostId] = useState(null);
     const [editingPageId, setEditingPageId] = useState(null);
+    const [editingPageBlocks, setEditingPageBlocks] = useState([]);
     const [pageMode, setPageMode] = useState(false);
     const [slugRaw, setSlugRaw] = useState("");
     const [postTitle, setPostTitle] = useState("");
@@ -157,7 +217,7 @@ export default function SimulationMode() {
     const [status, setStatus] = useState("Натисніть мікрофон і говоріть");
     const [lang, setLang] = useState("uk-UA");
 
-    // Blog search drawer state
+    // Blog & Page search drawer states
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [blogPosts, setBlogPosts] = useState([]);
@@ -240,7 +300,31 @@ export default function SimulationMode() {
         }
     }, []);
 
+    const fetchPages = useCallback(async () => {
+        setLoadingPages(true);
+        try {
+            const res = await api.get("/admin/pages");
+            const items = Array.isArray(res.data)
+                ? res.data
+                : Array.isArray(res.data?.items)
+                  ? res.data.items
+                  : Array.isArray(res.data?.pages)
+                    ? res.data.pages
+                    : [];
+            setPages(items);
+            return items;
+        } catch (e) {
+            toast.error(apiErrorText(e));
+            setPages([]);
+            return [];
+        } finally {
+            setLoadingPages(false);
+        }
+    }, []);
+
     const openBlogSearch = useCallback(async () => {
+        setPageSearchOpen(false);
+        setPageMode(false);
         setSection("blog");
         setSearchOpen(true);
         setStatus("Пошук по блогу — скажіть назву або номер статті");
@@ -248,23 +332,19 @@ export default function SimulationMode() {
     }, [fetchBlogPosts]);
 
     const openPageSearch = useCallback(async () => {
-        try {
-            setPageSearchOpen(true);
-            setLoadingPages(true);
-            const res = await api.get("/admin/pages");
-            const items = Array.isArray(res.data) ? res.data : (res.data?.pages || []);
-            setPages(items);
-        } catch (e) {
-            console.error("page search error", e);
-            setPages([]);
-            setStatus("Помилка завантаження сторінок");
-        } finally {
-            setLoadingPages(false);
-        }
-    }, []);
+        setSearchOpen(false);
+        setSection("pages");
+        setPageSearchOpen(true);
+        setStatus("Пошук сторінок — скажіть назву або номер сторінки");
+        await fetchPages();
+    }, [fetchPages]);
 
-    const closeArticleToSearch = useCallback(async () => {
+    const closeEditorToContext = useCallback(async () => {
+        const wasPage = pageMode || Boolean(editingPageId);
         setEditingPostId(null);
+        setEditingPageId(null);
+        setEditingPageBlocks([]);
+        setPageMode(false);
         setSlugRaw("");
         setPostTitle("");
         setMetaDescription("");
@@ -275,11 +355,19 @@ export default function SimulationMode() {
         setWordSearchQuery("");
         setWriteStep("slug");
         setMode("navigate");
-        setSection("blog");
-        setSearchOpen(true);
-        setStatus("Пошук по блогу — оберіть статтю для правки");
-        await fetchBlogPosts();
-    }, [fetchBlogPosts]);
+
+        if (wasPage) {
+            setSection("pages");
+            setPageSearchOpen(true);
+            setStatus("Пошук сторінок — оберіть сторінку для правки");
+            await fetchPages();
+        } else {
+            setSection("blog");
+            setSearchOpen(true);
+            setStatus("Пошук по блогу — оберіть статтю для правки");
+            await fetchBlogPosts();
+        }
+    }, [pageMode, editingPageId, fetchPages, fetchBlogPosts]);
 
     const openPostForEditing = useCallback((post) => {
         if (!post) return;
@@ -288,10 +376,17 @@ export default function SimulationMode() {
         const bodyText = normalizePostBody(post);
         const slugText = post.slug || buildSeoSlug(titleText);
 
+        setPageMode(false);
+        setEditingPageId(null);
+        setEditingPageBlocks([]);
         setEditingPostId(id);
         setSlugRaw(slugText);
         setPostTitle(titleText);
-        setMetaDescription("");
+        setMetaDescription(
+            typeof post.excerpt === "string"
+                ? post.excerpt
+                : post.excerpt?.ua || post.excerpt?.ru || ""
+        );
         setDraft(bodyText);
         setUndoStack([]);
         setHighlightedHintIds([]);
@@ -300,6 +395,7 @@ export default function SimulationMode() {
         setWriteStep("body");
         setMode("write");
         setSearchOpen(false);
+        setPageSearchOpen(false);
         setSection("create_post");
         setStatus(`Редагування: «${titleText || slugText}»`);
         toast.success(`Відкрито статтю для правки: ${titleText || slugText}`);
@@ -336,61 +432,104 @@ export default function SimulationMode() {
         [fetchBlogPosts]
     );
 
+    const publishPageFromSearch = useCallback(
+        async (page) => {
+            if (!page) return;
+            const id = page.id || page._id;
+            const titleText = normalizePageTitle(page) || "Сторінка";
+            const slugText = page.slug || buildSeoSlug(titleText) || "page-" + Date.now();
+
+            if (!id) {
+                toast.error("Не знайдено ID сторінки для публікації");
+                return;
+            }
+
+            try {
+                await api.put(`/admin/pages/${id}`, {
+                    ...page,
+                    slug: slugText,
+                    title:
+                        typeof page.title === "object" && page.title !== null
+                            ? page.title
+                            : { ua: titleText, ru: titleText },
+                    blocks: Array.isArray(page.blocks) ? page.blocks : [],
+                    published: true,
+                });
+                toast.success(`Сторінку «${titleText}» переведено в статус «Опубліковано»`);
+                setStatus(`Опубліковано сторінку: «${titleText}»`);
+                await fetchPages();
+            } catch (e) {
+                toast.error(apiErrorText(e));
+                setStatus("Помилка публікації сторінки");
+            }
+        },
+        [fetchPages]
+    );
+
     const hints = useMemo(() => {
         if (mode === "write") return [];
         if (!section) return ROOT_HINTS.filter((h) => h.id !== "exit");
         return SECTIONS[section]?.hints || ROOT_HINTS;
     }, [section, mode]);
 
-    const title = section ? SECTIONS[section]?.title || "" : "L.U.N.O.S. SPACE";
+    const title = section
+        ? SECTIONS[section]?.title || (pageMode ? "Редактор сторінки" : "")
+        : "L.U.N.O.S. SPACE";
 
-    const savePost = useCallback(async (published = false) => {
-        const firstLine = draft.split("\n")[0]?.trim() || "Стаття з L.U.N.O.S. SPACE";
-        const finalTitle = postTitle.trim() || firstLine;
-        const finalSlug = generatedSlug || buildSeoSlug(finalTitle) || "post-" + Date.now();
-        const payload = {
-            slug: finalSlug,
-            title: { ua: finalTitle, ru: finalTitle },
-            body: { ua: draft, ru: draft },
-            ...(metaDescription ? { excerpt: { ua: metaDescription, ru: metaDescription } } : {}),
-            published,
-        };
+    const savePost = useCallback(
+        async (published = false) => {
+            const firstLine = draft.split("\n")[0]?.trim() || "Стаття з L.U.N.O.S. SPACE";
+            const finalTitle = postTitle.trim() || firstLine;
+            const finalSlug = generatedSlug || buildSeoSlug(finalTitle) || "post-" + Date.now();
+            const payload = {
+                slug: finalSlug,
+                title: { ua: finalTitle, ru: finalTitle },
+                body: { ua: draft, ru: draft },
+                ...(metaDescription ? { excerpt: { ua: metaDescription, ru: metaDescription } } : {}),
+                published,
+            };
 
-        try {
-            if (editingPostId) {
-                await api.put(`/admin/posts/${editingPostId}`, payload);
-            } else {
-                await api.post("/admin/posts", payload);
+            try {
+                if (editingPostId) {
+                    await api.put(`/admin/posts/${editingPostId}`, payload);
+                } else {
+                    await api.post("/admin/posts", payload);
+                }
+                toast.success(
+                    editingPostId
+                        ? published
+                            ? "Зміни збережено та опубліковано"
+                            : "Зміни до статті збережено"
+                        : published
+                          ? "Статтю опубліковано"
+                          : "Статтю збережено"
+                );
+                setStatus(published ? "Опубліковано" : "Збережено");
+                setEditingPostId(null);
+                setSlugRaw("");
+                setPostTitle("");
+                setMetaDescription("");
+                setDraft("");
+                setUndoStack([]);
+                setHighlightedHintIds([]);
+                setWriteStep("slug");
+                setMode("navigate");
+                setSection("blog");
+                await fetchBlogPosts();
+            } catch (e) {
+                toast.error(apiErrorText(e));
+                setStatus("Помилка збереження");
             }
-            toast.success(
-                editingPostId
-                    ? published
-                        ? "Зміни збережено та опубліковано"
-                        : "Зміни до статті збережено"
-                    : published
-                      ? "Статтю опубліковано"
-                      : "Статтю збережено"
-            );
-            setStatus(published ? "Опубліковано" : "Збережено");
-            setEditingPostId(null);
-            setSlugRaw("");
-            setPostTitle("");
-            setMetaDescription("");
-            setDraft("");
-            setUndoStack([]);
-            setHighlightedHintIds([]);
-            setWriteStep("slug");
-            setMode("navigate");
-            setSection("blog");
-            fetchBlogPosts();
-        } catch (e) {
-            toast.error(apiErrorText(e));
-            setStatus("Помилка збереження");
-        }
-    }, [postTitle, draft, generatedSlug, editingPostId, metaDescription, fetchBlogPosts]);
+        },
+        [postTitle, draft, generatedSlug, editingPostId, metaDescription, fetchBlogPosts]
+    );
 
     const startArticleFlow = useCallback(() => {
         setSearchOpen(false);
+        setPageSearchOpen(false);
+        setPageMode(false);
+        setEditingPageId(null);
+        setEditingPageBlocks([]);
         setEditingPostId(null);
         setSlugRaw("");
         setPostTitle("");
@@ -406,521 +545,626 @@ export default function SimulationMode() {
         setStatus("Нова стаття — Крок 1: надиктуйте слаг, потім «закрити слаг»");
     }, []);
 
-    
     const startPageFlow = useCallback((existingPage = null) => {
         setPageSearchOpen(false);
         setSearchOpen(false);
+        setEditingPostId(null);
+        setUndoStack([]);
+        setHighlightedHintIds([]);
+        setAwaitingWordSearchTerm(false);
+        setWordSearchQuery("");
+
         if (existingPage) {
-            setEditingPageId(existingPage.id);
-            setSlugRaw(existingPage.slug || "");
-            setPostTitle(existingPage.title?.ua || existingPage.title || "");
-            setDraft(existingPage.blocks ? JSON.stringify(existingPage.blocks, null, 2) : "");
+            const pageTitle = normalizePageTitle(existingPage);
+            setEditingPageId(existingPage.id || existingPage._id || null);
+            setEditingPageBlocks(Array.isArray(existingPage.blocks) ? existingPage.blocks : []);
+            setSlugRaw(existingPage.slug || buildSeoSlug(pageTitle));
+            setPostTitle(pageTitle);
+            setMetaDescription(
+                typeof existingPage.excerpt === "string"
+                    ? existingPage.excerpt
+                    : existingPage.excerpt?.ua || existingPage.excerpt?.ru || ""
+            );
+            setDraft(normalizePageDraft(existingPage));
+            setWriteStep("title");
+            setStatus(`Редагування сторінки: «${pageTitle || existingPage.slug}»`);
         } else {
             setEditingPageId(null);
+            setEditingPageBlocks([]);
             setSlugRaw("");
             setPostTitle("");
+            setMetaDescription("");
             setDraft("");
+            setWriteStep("slug");
+            setStatus("Нова сторінка — Крок 1: надиктуйте слаг, потім «закрити слаг»");
         }
+
         setPageMode(true);
-        setSection("create_page");
+        setSection("pages");
         setMode("write");
-        setWriteStep("slug");
-        setStatus(existingPage ? "Редагування сторінки" : "Нова сторінка — надиктуйте слаг");
     }, []);
 
-    const savePage = useCallback(async (published = false) => {
-        const payload = {
-            slug: generatedSlug || buildSeoSlug(postTitle) || "page-" + Date.now(),
-            title: { ua: postTitle || "Нова сторінка", ru: postTitle || "Нова сторінка" },
-            published,
-        };
-        try {
-            if (editingPageId) {
-                await api.put(`/admin/pages/${editingPageId}`, payload);
-                toast.success(published ? "Сторінку оновлено і опубліковано" : "Сторінку збережено");
-            } else {
-                await api.post("/admin/pages", payload);
-                toast.success(published ? "Сторінку створено і опубліковано" : "Сторінку створено");
-            }
-            setPageMode(false);
-            setMode("navigate");
-            setSection("pages");
-            setStatus("Сторінки — оберіть дію");
-        } catch (e) {
-            toast.error("Помилка збереження сторінки");
-        }
-    }, [editingPageId, generatedSlug, postTitle]);
+    const savePage = useCallback(
+        async (published = false) => {
+            const firstLine = draft.split("\n")[0]?.trim() || "Нова сторінка";
+            const finalTitle = postTitle.trim() || firstLine;
+            const finalSlug = generatedSlug || buildSeoSlug(finalTitle) || "page-" + Date.now();
+            const nextBlocks = parseBlocksFromDraft(draft, editingPageBlocks);
 
-    const applyNavigate = useCallback((cmd) => {
-        if (!cmd) return;
-        const now = Date.now();
-        if (now - lastCmdAt.current < 900) return;
-        lastCmdAt.current = now;
+            const payload = {
+                slug: finalSlug,
+                title: { ua: finalTitle, ru: finalTitle },
+                blocks: nextBlocks,
+                ...(metaDescription ? { excerpt: { ua: metaDescription, ru: metaDescription } } : {}),
+                published,
+            };
 
-        if (cmd.id === "exit") {
-            window.location.href = "/admin";
-            return;
-        }
-        if (cmd.id === "search_blog") {
-            openBlogSearch();
-            return;
-        }
-        if (cmd.id === "back") {
-            if (searchOpen) {
-                setSearchOpen(false);
-                setStatus("Блог — оберіть дію");
-                return;
-            }
-            if (section === "create_post") {
-                setSection("blog");
-                setStatus("Блог — оберіть дію");
-                return;
-            }
-            setSection(null);
-            setStatus("Скажіть команду…");
-            return;
-        }
-        if (cmd.id === "blog" || cmd.id === "pages" || cmd.id === "media" || cmd.id === "leads" || cmd.id === "settings") {
-            setSearchOpen(false);
-            setSection(cmd.id);
-            setStatus(`${SECTIONS[cmd.id].title} — оберіть дію`);
-            return;
-        }
-        if (cmd.id === "search_pages") {
-            openPageSearch();
-            setStatus("Пошук сторінок");
-            return;
-        }
-        if (pageSearchOpen) {
-            const t = (cmd.label || "").toLowerCase();
-            if (t.includes("вниз") || t.includes("скрол")) { pageSearchRef.current?.move(1); return; }
-            if (t.includes("вгору") || t.includes("вверх")) { pageSearchRef.current?.move(-1); return; }
-            if (t.includes("колонк")) { pageSearchRef.current?.toggleColumns(); return; }
-            if (t.includes("відкрий") || t.includes("открыть")) { pageSearchRef.current?.selectActive(); return; }
-        }
-        if (cmd.id === "create_page") {
-            startPageFlow();
-            return;
-        }
-        if (cmd.id === "edit_page") {
-            openPageSearch();
-            setStatus("Оберіть сторінку для редагування");
-            return;
-        }
-        if (cmd.id === "save_page") {
-            savePage(false);
-            return;
-        }
-        if (cmd.id === "publish_page") {
-            savePage(true);
-            return;
-        }
-        if (cmd.id === "create_post" || cmd.id === "write_body") {
-            startArticleFlow();
-            return;
-        }
-        if (cmd.id === "save_post") {
-            savePost(false);
-            return;
-        }
-        if (cmd.id === "publish_post") {
-            if (searchOpen) {
-                const publishedPost = searchDrawerRef.current?.publishActivePost();
-                if (!publishedPost) setStatus("Оберіть статтю у списку для публікації");
-                return;
-            }
-            savePost(true);
-            return;
-        }
-        setStatus(`L.U.N.O.S. SPACE: «${cmd.label}» (демо)`);
-    }, [section, searchOpen, savePost, startArticleFlow, openBlogSearch, openPageSearch, pageSearchOpen, startPageFlow, savePage]);
-
-    const applyWrite = useCallback((transcript) => {
-        const cleanTranscript = (transcript || "").trim();
-        if (!cleanTranscript) return;
-
-        // Voice language switching: "мова рус", "перемкнути на українську", etc.
-        const langCmd = parseLanguageSwitchCommand(cleanTranscript);
-        if (langCmd?.lang) {
-            setLang(langCmd.lang);
-            setStatus(langCmd.lang === "ru-RU" ? "Мову розпізнавання змінено на RU" : "Мову розпізнавання змінено на UK");
-            return;
-        }
-
-        // Direct step jump: "перейти до заголовка", "перейти до тексту", "перейти до слагу"
-        const stepCmd = parseStepJumpCommand(cleanTranscript);
-        if (stepCmd?.step) {
-            setWriteStep(stepCmd.step);
-            setStatus(
-                stepCmd.step === "slug"
-                    ? "Перейшли до кроку 1: Слаг"
-                    : stepCmd.step === "title"
-                      ? "Перейшли до кроку 2: Заголовок"
-                      : "Перейшли до кроку 3: Текст статті"
-            );
-            return;
-        }
-
-        // Select/highlight a specific word: "виділи слово автомобіль", "виділити слово насос"
-        const selectWordCmd = parseSelectWordCommand(cleanTranscript);
-        if (selectWordCmd?.word) {
-            writingDeskRef.current?.findAndJumpToPhrase(selectWordCmd.word);
-            activateRelatedHints("select_word");
-            setStatus(`Виділено «${selectWordCmd.word}» — можете сказати «стерти виділене слово»`);
-            return;
-        }
-
-        // Awaiting spoken word/phrase after "пошук слова"
-        if (awaitingWordSearchTerm) {
-            setAwaitingWordSearchTerm(false);
-            writingDeskRef.current?.findAndJumpToPhrase(cleanTranscript);
-            activateRelatedHints("find_word");
-            setStatus(`Пошук слова/фрази: «${cleanTranscript}» — підсвічено наступні дії`);
-            return;
-        }
-
-        // Direct voice search phrase: "пошук слова компресор" or "знайти слово тиск"
-        const inlineSearchMatch = cleanTranscript.match(
-            /^(?:пошук слова|пошук слів|знайти слово|пошук фрази|поиск слова|найти слово)\s+(.+)$/i
-        );
-        if (inlineSearchMatch?.[1]) {
-            const term = inlineSearchMatch[1].trim();
-            writingDeskRef.current?.findAndJumpToPhrase(term);
-            activateRelatedHints("find_word");
-            setStatus(`Курсор переведено на: «${term}»`);
-            return;
-        }
-
-        // Insert before/after a word: "вставити після слово тиск ..."
-        const insertCmd = parseInsertAroundWordCommand(cleanTranscript);
-        if (insertCmd) {
-            pushUndoSnapshot();
-            setDraft((prev) => {
-                const res = insertAroundWord(prev, insertCmd.anchorWord, insertCmd.content, insertCmd.position);
-                if (res.inserted) {
-                    setStatus(
-                        insertCmd.position === "before"
-                            ? `Вставлено перед «${insertCmd.anchorWord}»`
-                            : `Вставлено після «${insertCmd.anchorWord}»`
+            try {
+                if (editingPageId) {
+                    await api.put(`/admin/pages/${editingPageId}`, payload);
+                    toast.success(
+                        published ? "Зміни до сторінки збережено та опубліковано" : "Зміни до сторінки збережено"
                     );
-                    return res.next;
+                } else {
+                    await api.post("/admin/pages", payload);
+                    toast.success(published ? "Сторінку створено та опубліковано" : "Сторінку створено");
                 }
-                setStatus(`Слово «${insertCmd.anchorWord}» не знайдено для вставки`);
-                return prev;
-            });
-            return;
-        }
+                setStatus(published ? "Сторінку опубліковано" : "Сторінку збережено");
+                setEditingPageId(null);
+                setEditingPageBlocks([]);
+                setPageMode(false);
+                setSlugRaw("");
+                setPostTitle("");
+                setMetaDescription("");
+                setDraft("");
+                setUndoStack([]);
+                setHighlightedHintIds([]);
+                setWriteStep("slug");
+                setMode("navigate");
+                setSection("pages");
+                await fetchPages();
+            } catch (e) {
+                toast.error(apiErrorText(e));
+                setStatus("Помилка збереження сторінки");
+            }
+        },
+        [editingPageId, editingPageBlocks, generatedSlug, postTitle, draft, metaDescription, fetchPages]
+    );
 
-        // Voice replacement: "замінити на ..." or "замінити X на Y"
-        const replaceCmd = parseReplaceWordCommand(cleanTranscript);
-        if (replaceCmd) {
-            const target = replaceCmd.targetPhrase || wordSearchQuery.trim();
-            if (!target) {
-                setStatus("Спочатку скажіть «пошук слова» або вкажіть «замінити старе на нове»");
-                return;
-            }
-            pushUndoSnapshot();
-            setDraft((prev) => {
-                const res = replaceFirstCaseInsensitive(prev, target, replaceCmd.replacement);
-                if (res.replaced) {
-                    setWordSearchQuery(replaceCmd.replacement);
-                    setStatus(`Замінено «${target}» на «${replaceCmd.replacement}»`);
-                    return res.next;
-                }
-                setStatus(`Не знайдено «${target}» для заміни`);
-                return prev;
-            });
-            return;
-        }
-
-        // Paragraph jump / select / delete: "абзац 2", "виділити абзац 2", "стерти абзац 3"
-        const paraCmd = parseParagraphCommand(cleanTranscript);
-        if (paraCmd) {
-            if (paraCmd.action === "jump_index") {
-                writingDeskRef.current?.jumpToParagraph(paraCmd.index, false);
-                setStatus(`Перехід до абзацу #${paraCmd.index}`);
-                return;
-            }
-            if (paraCmd.action === "jump_last") {
-                writingDeskRef.current?.jumpToParagraph("last", false);
-                setStatus("Перехід до останнього абзацу");
-                return;
-            }
-            if (paraCmd.action === "select_index") {
-                writingDeskRef.current?.jumpToParagraph(paraCmd.index, true);
-                activateRelatedHints("select_word");
-                setStatus(`Виділено абзац #${paraCmd.index}`);
-                return;
-            }
-            if (paraCmd.action === "select_last") {
-                writingDeskRef.current?.jumpToParagraph("last", true);
-                activateRelatedHints("select_word");
-                setStatus("Виділено останній абзац");
-                return;
-            }
-            if (paraCmd.action === "delete_index") {
-                pushUndoSnapshot();
-                setDraft((d) => deleteParagraphFromText(d, paraCmd.index));
-                activateRelatedHints("delete_sentence");
-                setStatus(`Стерто абзац #${paraCmd.index}`);
-                return;
-            }
-            if (paraCmd.action === "delete_last") {
-                pushUndoSnapshot();
-                setDraft((d) => deleteParagraphFromText(d, "last"));
-                activateRelatedHints("delete_sentence");
-                setStatus("Стерто останній абзац");
-                return;
-            }
-        }
-
-        // Line jump 1..500: "рядок 20", "рядок 150", etc.
-        const lineCmd = parseLineJumpCommand(cleanTranscript);
-        if (lineCmd) {
-            writingDeskRef.current?.jumpToLine(lineCmd.lineNumber);
-            setStatus(`Перехід до рядка #${lineCmd.lineNumber}`);
-            return;
-        }
-
-        // Delete 1..20 words or single word: "стерти слово", "стерти 2 слова", "стерти 5 слів", etc.
-        const delWordsCmd = parseDeleteWordsCommand(cleanTranscript);
-        if (delWordsCmd) {
-            pushUndoSnapshot();
-            const count = delWordsCmd.count;
-            if (writeStep === "slug") {
-                setSlugRaw((s) => removeLastNWords(s, count));
-            } else if (writeStep === "title") {
-                setPostTitle((t) => removeLastNWords(t, count));
-            } else {
-                setDraft((d) => removeLastNWords(d, count));
-            }
-            activateRelatedHints("delete_word");
-            setStatus(`Стерто ${count} ${count === 1 ? "слово" : count < 5 ? "слова" : "слів"}`);
-            return;
-        }
-
-        const cmd = matchWriteCommand(cleanTranscript);
-        if (cmd) {
+    const applyNavigate = useCallback(
+        (cmd) => {
+            if (!cmd) return;
             const now = Date.now();
-            if (now - lastCmdAt.current < 700) return;
+            if (now - lastCmdAt.current < 900) return;
             lastCmdAt.current = now;
 
-            activateRelatedHints(cmd.id);
-
-            if (cmd.id === "select_word") {
-                setAwaitingWordSearchTerm(true);
-                writingDeskRef.current?.focusWordSearch();
-                setStatus("Скажіть яке слово виділити (наприклад: «автомобіль»)");
+            if (cmd.id === "exit") {
+                window.location.href = "/admin";
                 return;
             }
-            if (cmd.id === "delete_selected") {
-                const sel = writingDeskRef.current?.getSelectionInfo?.();
-                if (sel && sel.end > sel.start) {
-                    pushUndoSnapshot();
-                    setDraft((d) => deleteRangeClean(d, sel.start, sel.end));
-                    setWordSearchQuery("");
-                    setStatus(`Стерто виділене слово: «${sel.selectedText.slice(0, 28)}»`);
-                    return;
-                }
-                if (wordSearchQuery.trim()) {
-                    pushUndoSnapshot();
-                    setDraft((prev) => {
-                        const res = replaceFirstCaseInsensitive(prev, wordSearchQuery.trim(), "");
-                        if (res.replaced) {
-                            const cleaned = res.next.replace(/[ \t]{2,}/g, " ").trim();
-                            setWordSearchQuery("");
-                            setStatus(`Стерто виділене слово: «${wordSearchQuery.trim()}»`);
-                            return cleaned;
-                        }
-                        setStatus(`Не знайдено «${wordSearchQuery.trim()}» для видалення`);
-                        return prev;
-                    });
-                    return;
-                }
-                setStatus("Спочатку скажіть «виділи слово ...» або «пошук слова»");
+            if (cmd.id === "search_blog") {
+                openBlogSearch();
                 return;
             }
-            if (cmd.id === "undo_action") {
-                handleUndo();
-                return;
-            }
-            if (cmd.id === "audit_seo") {
-                const audit = auditArticleSeo({
-                    slug: generatedSlug,
-                    postTitle,
-                    metaDescription,
-                    text: draft,
-                });
-                setStatus(audit.summary);
-                toast.info(audit.summary);
-                return;
-            }
-            if (cmd.id === "toggle_hints") {
-                setHintsVisible((prev) => {
-                    const next = !prev;
-                    setStatus(next ? "Підказки увімкнено" : "Підказки сховано");
-                    return next;
-                });
-                return;
-            }
-            if (cmd.id === "generate_seo") {
-                pushUndoSnapshot();
-                const seo = generateSeoFromBody(draft, postTitle);
-                if (!seo.slug && !seo.title) {
-                    setStatus("Спочатку надиктуйте текст статті для генерації SEO");
-                    return;
-                }
-                if (seo.title) setPostTitle(seo.title);
-                if (seo.slug) setSlugRaw(seo.slug);
-                if (seo.metaDescription) setMetaDescription(seo.metaDescription);
-                setStatus("Згенеровано заголовок, SEO-слаг та опис");
-                toast.success("SEO-дані згенеровано з тексту статті");
-                return;
-            }
-            if (cmd.id === "next_match") {
-                const ok = writingDeskRef.current?.nextMatch();
-                if (!ok) setStatus("Немає активного пошуку слова для переходу далі");
-                return;
-            }
-            if (cmd.id === "prev_match") {
-                const ok = writingDeskRef.current?.prevMatch();
-                if (!ok) setStatus("Немає активного пошуку слова для переходу назад");
-                return;
-            }
-            if (cmd.id === "start_word_search") {
-                setAwaitingWordSearchTerm(true);
-                writingDeskRef.current?.focusWordSearch();
-                setStatus("Скажіть слово або словосполучення для пошуку в статті");
-                return;
-            }
-            if (cmd.id === "close_article") {
-                closeArticleToSearch();
-                return;
-            }
-            if (cmd.id === "create_new_article") {
-                startArticleFlow();
-                return;
-            }
-            if (cmd.id === "scroll_bottom") {
-                writingDeskRef.current?.scrollToBottom();
-                setStatus("Прокручено статтю в самий низ до курсору");
-                return;
-            }
-            if (cmd.id === "scroll_top") {
-                writingDeskRef.current?.scrollToTop();
-                setStatus("Прокручено статтю вгору");
-                return;
-            }
-            if (cmd.id === "close_slug") {
-                setWriteStep("title");
-                setStatus("Крок 2: скажіть назву статті, потім «закінчити заголовок»");
-                return;
-            }
-            if (cmd.id === "finish_title") {
-                setWriteStep("body");
-                setStatus("Крок 3: диктуйте текст статті");
-                return;
-            }
-            if (cmd.id === "delete_sentence") {
-                if (writeStep === "body") {
-                    pushUndoSnapshot();
-                    setDraft((d) => d.replace(/[^.!?]*[.!?]?$/, "").trim());
-                    setStatus("Стерто останнє речення");
-                }
-                return;
-            }
-            if (cmd.id === "clear_all") {
-                pushUndoSnapshot();
-                if (writeStep === "slug") setSlugRaw("");
-                else if (writeStep === "title") setPostTitle("");
-                else setDraft("");
-                setStatus("Очищено поточне поле");
-                return;
-            }
-            if (cmd.id === "period" && writeStep === "body") {
-                setDraft((d) => d.trimEnd() + ".");
-                return;
-            }
-            if (cmd.id === "comma" && writeStep === "body") {
-                setDraft((d) => d.trimEnd() + ",");
-                return;
-            }
-            if (cmd.id === "exclamation" && writeStep === "body") {
-                setDraft((d) => d.trimEnd() + "!");
-                return;
-            }
-            if (cmd.id === "question" && writeStep === "body") {
-                setDraft((d) => d.trimEnd() + "?");
-                return;
-            }
-            if (cmd.id === "colon" && writeStep === "body") {
-                setDraft((d) => d.trimEnd() + ":");
-                return;
-            }
-            if (cmd.id === "semicolon" && writeStep === "body") {
-                setDraft((d) => d.trimEnd() + ";");
-                return;
-            }
-            if (cmd.id === "new_paragraph" && writeStep === "body") {
-                setDraft((d) => d.trimEnd() + "\n\n");
-                return;
-            }
-            if (cmd.id === "done" || cmd.id === "save_post") {
-                savePost(false);
-                return;
-            }
-            if (cmd.id === "publish_post") {
-                savePost(true);
+            if (cmd.id === "search_pages") {
+                openPageSearch();
                 return;
             }
             if (cmd.id === "back") {
-                if (writeStep === "body") {
-                    setWriteStep("title");
-                    setStatus("Повернулись до заголовку");
+                if (searchOpen) {
+                    setSearchOpen(false);
+                    setStatus("Блог — оберіть дію");
                     return;
                 }
-                if (writeStep === "title") {
-                    setWriteStep("slug");
-                    setStatus("Повернулись до слагу");
+                if (pageSearchOpen) {
+                    setPageSearchOpen(false);
+                    setStatus("Сторінки — оберіть дію");
                     return;
                 }
-                setMode("navigate");
-                setStatus("Нова стаття");
+                if (section === "create_post") {
+                    setSection("blog");
+                    setStatus("Блог — оберіть дію");
+                    return;
+                }
+                setSection(null);
+                setStatus("Скажіть команду…");
                 return;
             }
-        }
+            if (cmd.id === "blog" || cmd.id === "pages" || cmd.id === "media" || cmd.id === "leads" || cmd.id === "settings") {
+                setSearchOpen(false);
+                setPageSearchOpen(false);
+                setSection(cmd.id);
+                setStatus(`${SECTIONS[cmd.id].title} — оберіть дію`);
+                return;
+            }
+            if (cmd.id === "create_page") {
+                startPageFlow();
+                return;
+            }
+            if (cmd.id === "edit_page") {
+                openPageSearch();
+                return;
+            }
+            if (cmd.id === "save_page") {
+                savePage(false);
+                return;
+            }
+            if (cmd.id === "publish_page") {
+                if (pageSearchOpen) {
+                    const publishedPage = pageSearchRef.current?.publishActivePage();
+                    if (!publishedPage) setStatus("Оберіть сторінку у списку для публікації");
+                    return;
+                }
+                savePage(true);
+                return;
+            }
+            if (cmd.id === "create_post" || cmd.id === "write_body") {
+                startArticleFlow();
+                return;
+            }
+            if (cmd.id === "save_post") {
+                if (pageMode) savePage(false);
+                else savePost(false);
+                return;
+            }
+            if (cmd.id === "publish_post") {
+                if (pageMode) {
+                    savePage(true);
+                    return;
+                }
+                if (searchOpen) {
+                    const publishedPost = searchDrawerRef.current?.publishActivePost();
+                    if (!publishedPost) setStatus("Оберіть статтю у списку для публікації");
+                    return;
+                }
+                savePost(true);
+                return;
+            }
+            setStatus(`L.U.N.O.S. SPACE: «${cmd.label}» (демо)`);
+        },
+        [
+            section,
+            searchOpen,
+            pageSearchOpen,
+            pageMode,
+            savePost,
+            savePage,
+            startArticleFlow,
+            startPageFlow,
+            openBlogSearch,
+            openPageSearch,
+        ]
+    );
 
-        if (writeStep === "slug") {
-            setSlugRaw((prev) => (prev ? prev + " " + cleanTranscript : cleanTranscript));
-            return;
-        }
-        if (writeStep === "title") {
-            setPostTitle((prev) => {
-                const combined = prev ? prev + " " + cleanTranscript : cleanTranscript;
-                return combined.charAt(0).toUpperCase() + combined.slice(1);
-            });
-            return;
-        }
+    const applyWrite = useCallback(
+        (transcript) => {
+            const cleanTranscript = (transcript || "").trim();
+            if (!cleanTranscript) return;
 
-        setDraft((d) => formatSmartPunctuation(d, cleanTranscript));
-    }, [
-        awaitingWordSearchTerm,
-        wordSearchQuery,
-        draft,
-        postTitle,
-        metaDescription,
-        generatedSlug,
-        writeStep,
-        activateRelatedHints,
-        pushUndoSnapshot,
-        handleUndo,
-        savePost,
-        closeArticleToSearch,
-        startArticleFlow,
-    ]);
+            const langCmd = parseLanguageSwitchCommand(cleanTranscript);
+            if (langCmd?.lang) {
+                setLang(langCmd.lang);
+                setStatus(langCmd.lang === "ru-RU" ? "Мову розпізнавання змінено на RU" : "Мову розпізнавання змінено на UK");
+                return;
+            }
+
+            const stepCmd = parseStepJumpCommand(cleanTranscript);
+            if (stepCmd?.step) {
+                setWriteStep(stepCmd.step);
+                setStatus(
+                    stepCmd.step === "slug"
+                        ? "Перейшли до кроку 1: Слаг"
+                        : stepCmd.step === "title"
+                          ? "Перейшли до кроку 2: Заголовок"
+                          : "Перейшли до кроку 3: Текст"
+                );
+                return;
+            }
+
+            const selectWordCmd = parseSelectWordCommand(cleanTranscript);
+            if (selectWordCmd?.word) {
+                writingDeskRef.current?.findAndJumpToPhrase(selectWordCmd.word);
+                activateRelatedHints("select_word");
+                setStatus(`Виділено «${selectWordCmd.word}» — можете сказати «стерти виділене слово»`);
+                return;
+            }
+
+            if (awaitingWordSearchTerm) {
+                setAwaitingWordSearchTerm(false);
+                writingDeskRef.current?.findAndJumpToPhrase(cleanTranscript);
+                activateRelatedHints("find_word");
+                setStatus(`Пошук слова/фрази: «${cleanTranscript}» — підсвічено наступні дії`);
+                return;
+            }
+
+            const inlineSearchMatch = cleanTranscript.match(
+                /^(?:пошук слова|пошук слів|знайти слово|пошук фрази|поиск слова|найти слово)\s+(.+)$/i
+            );
+            if (inlineSearchMatch?.[1]) {
+                const term = inlineSearchMatch[1].trim();
+                writingDeskRef.current?.findAndJumpToPhrase(term);
+                activateRelatedHints("find_word");
+                setStatus(`Курсор переведено на: «${term}»`);
+                return;
+            }
+
+            const insertCmd = parseInsertAroundWordCommand(cleanTranscript);
+            if (insertCmd) {
+                pushUndoSnapshot();
+                setDraft((prev) => {
+                    const res = insertAroundWord(prev, insertCmd.anchorWord, insertCmd.content, insertCmd.position);
+                    if (res.inserted) {
+                        setStatus(
+                            insertCmd.position === "before"
+                                ? `Вставлено перед «${insertCmd.anchorWord}»`
+                                : `Вставлено після «${insertCmd.anchorWord}»`
+                        );
+                        return res.next;
+                    }
+                    setStatus(`Слово «${insertCmd.anchorWord}» не знайдено для вставки`);
+                    return prev;
+                });
+                return;
+            }
+
+            const replaceCmd = parseReplaceWordCommand(cleanTranscript);
+            if (replaceCmd) {
+                const target = replaceCmd.targetPhrase || wordSearchQuery.trim();
+                if (!target) {
+                    setStatus("Спочатку скажіть «пошук слова» або вкажіть «замінити старе на нове»");
+                    return;
+                }
+                pushUndoSnapshot();
+                setDraft((prev) => {
+                    const res = replaceFirstCaseInsensitive(prev, target, replaceCmd.replacement);
+                    if (res.replaced) {
+                        setWordSearchQuery(replaceCmd.replacement);
+                        setStatus(`Замінено «${target}» на «${replaceCmd.replacement}»`);
+                        return res.next;
+                    }
+                    setStatus(`Не знайдено «${target}» для заміни`);
+                    return prev;
+                });
+                return;
+            }
+
+            const paraCmd = parseParagraphCommand(cleanTranscript);
+            if (paraCmd) {
+                if (paraCmd.action === "jump_index") {
+                    writingDeskRef.current?.jumpToParagraph(paraCmd.index, false);
+                    setStatus(`Перехід до абзацу #${paraCmd.index}`);
+                    return;
+                }
+                if (paraCmd.action === "jump_last") {
+                    writingDeskRef.current?.jumpToParagraph("last", false);
+                    setStatus("Перехід до останнього абзацу");
+                    return;
+                }
+                if (paraCmd.action === "select_index") {
+                    writingDeskRef.current?.jumpToParagraph(paraCmd.index, true);
+                    activateRelatedHints("select_word");
+                    setStatus(`Виділено абзац #${paraCmd.index}`);
+                    return;
+                }
+                if (paraCmd.action === "select_last") {
+                    writingDeskRef.current?.jumpToParagraph("last", true);
+                    activateRelatedHints("select_word");
+                    setStatus("Виділено останній абзац");
+                    return;
+                }
+                if (paraCmd.action === "delete_index") {
+                    pushUndoSnapshot();
+                    setDraft((d) => deleteParagraphFromText(d, paraCmd.index));
+                    activateRelatedHints("delete_sentence");
+                    setStatus(`Стерто абзац #${paraCmd.index}`);
+                    return;
+                }
+                if (paraCmd.action === "delete_last") {
+                    pushUndoSnapshot();
+                    setDraft((d) => deleteParagraphFromText(d, "last"));
+                    activateRelatedHints("delete_sentence");
+                    setStatus("Стерто останній абзац");
+                    return;
+                }
+            }
+
+            const lineCmd = parseLineJumpCommand(cleanTranscript);
+            if (lineCmd) {
+                writingDeskRef.current?.jumpToLine(lineCmd.lineNumber);
+                setStatus(`Перехід до рядка #${lineCmd.lineNumber}`);
+                return;
+            }
+
+            const delWordsCmd = parseDeleteWordsCommand(cleanTranscript);
+            if (delWordsCmd) {
+                pushUndoSnapshot();
+                const count = delWordsCmd.count;
+                if (writeStep === "slug") {
+                    setSlugRaw((s) => removeLastNWords(s, count));
+                } else if (writeStep === "title") {
+                    setPostTitle((t) => removeLastNWords(t, count));
+                } else {
+                    setDraft((d) => removeLastNWords(d, count));
+                }
+                activateRelatedHints("delete_word");
+                setStatus(`Стерто ${count} ${count === 1 ? "слово" : count < 5 ? "слова" : "слів"}`);
+                return;
+            }
+
+            const cmd = matchWriteCommand(cleanTranscript);
+            if (cmd) {
+                const now = Date.now();
+                if (now - lastCmdAt.current < 700) return;
+                lastCmdAt.current = now;
+
+                activateRelatedHints(cmd.id);
+
+                if (cmd.id === "select_word") {
+                    setAwaitingWordSearchTerm(true);
+                    writingDeskRef.current?.focusWordSearch();
+                    setStatus("Скажіть яке слово виділити (наприклад: «автомобіль»)");
+                    return;
+                }
+                if (cmd.id === "delete_selected") {
+                    const sel = writingDeskRef.current?.getSelectionInfo?.();
+                    if (sel && sel.end > sel.start) {
+                        pushUndoSnapshot();
+                        setDraft((d) => deleteRangeClean(d, sel.start, sel.end));
+                        setWordSearchQuery("");
+                        setStatus(`Стерто виділене слово: «${sel.selectedText.slice(0, 28)}»`);
+                        return;
+                    }
+                    if (wordSearchQuery.trim()) {
+                        pushUndoSnapshot();
+                        setDraft((prev) => {
+                            const res = replaceFirstCaseInsensitive(prev, wordSearchQuery.trim(), "");
+                            if (res.replaced) {
+                                const cleaned = res.next.replace(/[ \t]{2,}/g, " ").trim();
+                                setWordSearchQuery("");
+                                setStatus(`Стерто виділене слово: «${wordSearchQuery.trim()}»`);
+                                return cleaned;
+                            }
+                            setStatus(`Не знайдено «${wordSearchQuery.trim()}» для видалення`);
+                            return prev;
+                        });
+                        return;
+                    }
+                    setStatus("Спочатку скажіть «виділи слово ...» або «пошук слова»");
+                    return;
+                }
+                if (cmd.id === "undo_action") {
+                    handleUndo();
+                    return;
+                }
+                if (cmd.id === "audit_seo") {
+                    const audit = auditArticleSeo({
+                        slug: generatedSlug,
+                        postTitle,
+                        metaDescription,
+                        text: draft,
+                    });
+                    setStatus(audit.summary);
+                    toast.info(audit.summary);
+                    return;
+                }
+                if (cmd.id === "toggle_hints") {
+                    setHintsVisible((prev) => {
+                        const next = !prev;
+                        setStatus(next ? "Підказки увімкнено" : "Підказки сховано");
+                        return next;
+                    });
+                    return;
+                }
+                if (cmd.id === "generate_seo") {
+                    pushUndoSnapshot();
+                    const seo = generateSeoFromBody(draft, postTitle);
+                    if (!seo.slug && !seo.title) {
+                        setStatus("Спочатку надиктуйте текст для генерації SEO");
+                        return;
+                    }
+                    if (seo.title) setPostTitle(seo.title);
+                    if (seo.slug) setSlugRaw(seo.slug);
+                    if (seo.metaDescription) setMetaDescription(seo.metaDescription);
+                    setStatus("Згенеровано заголовок, SEO-слаг та опис");
+                    toast.success("SEO-дані згенеровано з тексту");
+                    return;
+                }
+                if (cmd.id === "next_match") {
+                    const ok = writingDeskRef.current?.nextMatch();
+                    if (!ok) setStatus("Немає активного пошуку слова для переходу далі");
+                    return;
+                }
+                if (cmd.id === "prev_match") {
+                    const ok = writingDeskRef.current?.prevMatch();
+                    if (!ok) setStatus("Немає активного пошуку слова для переходу назад");
+                    return;
+                }
+                if (cmd.id === "start_word_search") {
+                    setAwaitingWordSearchTerm(true);
+                    writingDeskRef.current?.focusWordSearch();
+                    setStatus("Скажіть слово або словосполучення для пошуку");
+                    return;
+                }
+                if (cmd.id === "close_article") {
+                    closeEditorToContext();
+                    return;
+                }
+                if (cmd.id === "create_new_article") {
+                    if (pageMode) startPageFlow();
+                    else startArticleFlow();
+                    return;
+                }
+                if (cmd.id === "scroll_bottom") {
+                    writingDeskRef.current?.scrollToBottom();
+                    setStatus("Прокручено вниз до курсору");
+                    return;
+                }
+                if (cmd.id === "scroll_top") {
+                    writingDeskRef.current?.scrollToTop();
+                    setStatus("Прокручено вгору");
+                    return;
+                }
+                if (cmd.id === "close_slug") {
+                    setWriteStep("title");
+                    setStatus("Крок 2: скажіть назву, потім «закінчити заголовок»");
+                    return;
+                }
+                if (cmd.id === "finish_title") {
+                    setWriteStep("body");
+                    setStatus("Крок 3: диктуйте текст");
+                    return;
+                }
+                if (cmd.id === "delete_sentence") {
+                    if (writeStep === "body") {
+                        pushUndoSnapshot();
+                        setDraft((d) => d.replace(/[^.!?]*[.!?]?$/, "").trim());
+                        setStatus("Стерто останнє речення");
+                    }
+                    return;
+                }
+                if (cmd.id === "clear_all") {
+                    pushUndoSnapshot();
+                    if (writeStep === "slug") setSlugRaw("");
+                    else if (writeStep === "title") setPostTitle("");
+                    else setDraft("");
+                    setStatus("Очищено поточне поле");
+                    return;
+                }
+                if (cmd.id === "period" && writeStep === "body") {
+                    setDraft((d) => d.trimEnd() + ".");
+                    return;
+                }
+                if (cmd.id === "comma" && writeStep === "body") {
+                    setDraft((d) => d.trimEnd() + ",");
+                    return;
+                }
+                if (cmd.id === "exclamation" && writeStep === "body") {
+                    setDraft((d) => d.trimEnd() + "!");
+                    return;
+                }
+                if (cmd.id === "question" && writeStep === "body") {
+                    setDraft((d) => d.trimEnd() + "?");
+                    return;
+                }
+                if (cmd.id === "colon" && writeStep === "body") {
+                    setDraft((d) => d.trimEnd() + ":");
+                    return;
+                }
+                if (cmd.id === "semicolon" && writeStep === "body") {
+                    setDraft((d) => d.trimEnd() + ";");
+                    return;
+                }
+                if (cmd.id === "new_paragraph" && writeStep === "body") {
+                    setDraft((d) => d.trimEnd() + "\n\n");
+                    return;
+                }
+                if (cmd.id === "done" || cmd.id === "save_post") {
+                    if (pageMode) savePage(false);
+                    else savePost(false);
+                    return;
+                }
+                if (cmd.id === "publish_post") {
+                    if (pageMode) savePage(true);
+                    else savePost(true);
+                    return;
+                }
+                if (cmd.id === "back") {
+                    if (writeStep === "body") {
+                        setWriteStep("title");
+                        setStatus("Повернулись до заголовку");
+                        return;
+                    }
+                    if (writeStep === "title") {
+                        setWriteStep("slug");
+                        setStatus("Повернулись до слагу");
+                        return;
+                    }
+                    setMode("navigate");
+                    setStatus(pageMode ? "Сторінки" : "Нова стаття");
+                    return;
+                }
+            }
+
+            if (writeStep === "slug") {
+                setSlugRaw((prev) => (prev ? prev + " " + cleanTranscript : cleanTranscript));
+                return;
+            }
+            if (writeStep === "title") {
+                setPostTitle((prev) => {
+                    const combined = prev ? prev + " " + cleanTranscript : cleanTranscript;
+                    return combined.charAt(0).toUpperCase() + combined.slice(1);
+                });
+                return;
+            }
+
+            setDraft((d) => formatSmartPunctuation(d, cleanTranscript));
+        },
+        [
+            awaitingWordSearchTerm,
+            wordSearchQuery,
+            draft,
+            postTitle,
+            metaDescription,
+            generatedSlug,
+            writeStep,
+            pageMode,
+            activateRelatedHints,
+            pushUndoSnapshot,
+            handleUndo,
+            savePost,
+            savePage,
+            closeEditorToContext,
+            startArticleFlow,
+            startPageFlow,
+        ]
+    );
 
     const onFinal = useCallback(
         (text) => {
+            if (pageSearchOpen && mode === "navigate") {
+                const publishCmd = parsePublishSelectedCommand(text);
+                if (publishCmd?.type === "publish_selected") {
+                    const publishedPage = pageSearchRef.current?.publishActivePage();
+                    if (!publishedPage) setStatus("Оберіть сторінку у списку для публікації");
+                    return;
+                }
+
+                const colCmd = parseSearchColumnsCommand(text);
+                if (colCmd?.type === "two_columns") {
+                    setTwoColumnsWithMaterials(true);
+                    setStatus("Увімкнено дві колонки та колонку матеріалів");
+                    return;
+                }
+                if (colCmd?.type === "one_column") {
+                    setTwoColumnsWithMaterials(false);
+                    setStatus("Переключено пошук сторінок на 1 колонку");
+                    return;
+                }
+
+                const scrollCmd = parseSearchScrollCommand(text);
+                if (scrollCmd) {
+                    if (scrollCmd.type === "close") {
+                        setPageSearchOpen(false);
+                        setStatus("Пошук сторінок закрито");
+                        return;
+                    }
+                    if (scrollCmd.direction === "down") {
+                        pageSearchRef.current?.scrollDown(scrollCmd.steps);
+                        setStatus(scrollCmd.steps ? `Гортаємо вниз на ${scrollCmd.steps}` : "Гортаємо список вниз");
+                    } else {
+                        pageSearchRef.current?.scrollUp(scrollCmd.steps);
+                        setStatus(scrollCmd.steps ? `Гортаємо вверх на ${scrollCmd.steps}` : "Гортаємо список вверх");
+                    }
+                    return;
+                }
+
+                const matchedPage = matchPageFromVoice(text, pages);
+                if (matchedPage) {
+                    startPageFlow(matchedPage.page);
+                    return;
+                }
+            }
+
             if (searchOpen && mode === "navigate") {
                 const publishCmd = parsePublishSelectedCommand(text);
                 if (publishCmd?.type === "publish_selected") {
@@ -975,7 +1219,18 @@ export default function SimulationMode() {
             if (cmd) applyNavigate(cmd);
             else setStatus("Чую: «" + text + "» — скажіть точніше з підказки");
         },
-        [searchOpen, mode, section, blogPosts, openPostForEditing, applyNavigate, applyWrite]
+        [
+            pageSearchOpen,
+            searchOpen,
+            mode,
+            section,
+            pages,
+            blogPosts,
+            startPageFlow,
+            openPostForEditing,
+            applyNavigate,
+            applyWrite,
+        ]
     );
 
     const { supported, listening, interim, lastHeard, error, start, stop } = useCommandSpeech({
@@ -996,14 +1251,21 @@ export default function SimulationMode() {
     };
 
     const helperPrompt = useMemo(() => {
+        if (pageSearchOpen && mode === "navigate") {
+            return "Скажіть назву/номер сторінки, «дві колонки», «одна колонка» або «опублікувати».";
+        }
         if (searchOpen && mode === "navigate") {
             return "Скажіть назву/номер статті, «дві колонки», «одна колонка» або «опублікувати».";
         }
         if (mode === "write") {
-            return "L.U.N.O.S. SPACE: «виділи слово ...» → підсвітить «стерти виділене слово» та наступні збіги.";
+            return pageMode
+                ? "L.U.N.O.S. SPACE (сторінка): надиктуйте слаг, заголовок, текст або JSON блоків і скажіть «зберегти»."
+                : "L.U.N.O.S. SPACE: «виділи слово ...» → підсвітить «стерти виділене слово» та наступні збіги.";
         }
-        return "Натисніть на мікрофон і скажіть: «блог», «пошук» або «заявки»";
-    }, [mode, searchOpen]);
+        return "Натисніть на мікрофон і скажіть: «блог», «сторінки» або «заявки»";
+    }, [mode, searchOpen, pageSearchOpen, pageMode]);
+
+    const anyDrawerOpen = searchOpen || pageSearchOpen;
 
     return (
         <div className="fixed inset-0 z-[200] overflow-hidden bg-white">
@@ -1045,7 +1307,12 @@ export default function SimulationMode() {
                     <button
                         type="button"
                         onClick={toggleMic}
-                        className={"inline-flex h-11 w-11 items-center justify-center rounded-full border shadow-sm " + (listening ? "border-red-300 bg-red-50 text-red-600" : "border-[#0A44CA]/15 bg-white text-[#0A44CA]")}
+                        className={
+                            "inline-flex h-11 w-11 items-center justify-center rounded-full border shadow-sm " +
+                            (listening
+                                ? "border-red-300 bg-red-50 text-red-600"
+                                : "border-[#0A44CA]/15 bg-white text-[#0A44CA]")
+                        }
                         aria-label={listening ? "Зупинити" : "Говорити"}
                         title="Натисніть і скажіть команду"
                     >
@@ -1087,6 +1354,7 @@ export default function SimulationMode() {
                 }}
             />
 
+            {/* Vertical L.U.N.O.S. Page Search Drawer */}
             <PageSearchDrawer
                 ref={pageSearchRef}
                 open={pageSearchOpen && mode === "navigate"}
@@ -1095,15 +1363,25 @@ export default function SimulationMode() {
                 query={pageSearchQuery}
                 onQueryChange={setPageSearchQuery}
                 onSelectPage={(page) => startPageFlow(page)}
-                onPublishPage={() => {}}
-                twoColumnsWithMaterials={false}
-                onSetTwoColumnsMaterials={() => {}}
-                onClose={() => setPageSearchOpen(false)}
+                onPublishPage={(page) => publishPageFromSearch(page)}
+                twoColumnsWithMaterials={twoColumnsWithMaterials}
+                onSetTwoColumnsMaterials={(val) => {
+                    setTwoColumnsWithMaterials(Boolean(val));
+                    setStatus(
+                        val
+                            ? "Увімкнено дві колонки та колонку матеріалів"
+                            : "Переключено пошук сторінок на 1 колонку"
+                    );
+                }}
+                onClose={() => {
+                    setPageSearchOpen(false);
+                    setStatus("Сторінки — оберіть дію");
+                }}
             />
 
             {/* Floating navigation hints */}
             <AnimatePresence>
-                {mode === "navigate" && !searchOpen ? (
+                {mode === "navigate" && !anyDrawerOpen ? (
                     <HintClouds key={section || "root"} hints={hints} title={title} />
                 ) : null}
             </AnimatePresence>
@@ -1123,14 +1401,16 @@ export default function SimulationMode() {
                 ) : null}
             </AnimatePresence>
 
-            {/* Main stage: Article on the LEFT, persistent Voice Orb in the CENTER, floating hints on the RIGHT */}
+            {/* Main stage */}
             <div
                 className={
                     "relative z-10 flex h-full w-full items-center justify-center px-4 pt-16 transition-all duration-300 " +
                     (mode === "write"
                         ? "flex-col gap-5 md:flex-row md:items-center md:justify-start md:gap-8 md:pl-8 md:pr-[24%]"
-                        : searchOpen
-                          ? "md:pl-[340px]"
+                        : anyDrawerOpen
+                          ? twoColumnsWithMaterials
+                              ? "md:pl-[640px]"
+                              : "md:pl-[340px]"
                           : "")
                 }
             >
@@ -1159,11 +1439,11 @@ export default function SimulationMode() {
                                 nextStep === "slug"
                                     ? "Крок 1: надиктуйте слаг"
                                     : nextStep === "title"
-                                      ? "Крок 2: скажіть назву статті"
-                                      : "Крок 3: диктуйте текст статті"
+                                      ? "Крок 2: скажіть назву"
+                                      : "Крок 3: диктуйте текст"
                             );
                         }}
-                        onClose={closeArticleToSearch}
+                        onClose={closeEditorToContext}
                     />
                 ) : null}
 
@@ -1183,16 +1463,16 @@ export default function SimulationMode() {
                 </div>
             </div>
 
-            {/* Quick save bar when editing an existing post in simulation */}
-            {mode === "write" && editingPostId ? (
+            {/* Quick save bar when editing an existing post or page in simulation */}
+            {mode === "write" && (editingPostId || pageMode) ? (
                 <div className="fixed bottom-5 right-6 z-30 flex items-center gap-2">
                     <button
                         type="button"
-                        onClick={() => savePost(false)}
+                        onClick={() => (pageMode ? savePage(false) : savePost(false))}
                         className="inline-flex items-center gap-2 rounded-full bg-[#0A44CA] px-4 py-2.5 text-[12.5px] font-semibold text-white shadow-lg shadow-[#0A44CA]/25 hover:bg-[#0A44CA]/90"
                     >
                         <Save className="h-4 w-4" />
-                        Зберегти правки
+                        {pageMode ? "Зберегти сторінку" : "Зберегти правки"}
                     </button>
                 </div>
             ) : null}
