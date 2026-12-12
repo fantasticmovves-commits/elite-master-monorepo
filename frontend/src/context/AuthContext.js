@@ -1,5 +1,10 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import api from "@/api";
+import api, {
+    clearStoredTokens,
+    getStoredAccessToken,
+    getStoredRefreshToken,
+    setStoredTokens,
+} from "@/api";
 
 const AuthContext = createContext(null);
 
@@ -10,14 +15,33 @@ export function AuthProvider({ children }) {
         let alive = true;
         (async () => {
             try {
-                const { data } = await api.get("/auth/me");
+                const token = getStoredAccessToken();
+                const { data } = await api.get(
+                    "/auth/me",
+                    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
+                );
                 if (alive) setUser(data);
             } catch {
                 try {
-                    await api.post("/auth/refresh");
-                    const { data } = await api.get("/auth/me");
+                    const storedRefresh = getStoredRefreshToken();
+                    const { data: refreshed } = await api.post(
+                        "/auth/refresh",
+                        storedRefresh ? { refresh_token: storedRefresh } : {}
+                    );
+                    if (refreshed?.access_token || refreshed?.refresh_token) {
+                        setStoredTokens({
+                            access_token: refreshed.access_token ?? "",
+                            refresh_token: refreshed.refresh_token ?? storedRefresh,
+                        });
+                    }
+                    const nextToken = refreshed?.access_token || getStoredAccessToken();
+                    const { data } = await api.get(
+                        "/auth/me",
+                        nextToken ? { headers: { Authorization: `Bearer ${nextToken}` } } : undefined
+                    );
                     if (alive) setUser(data);
                 } catch {
+                    clearStoredTokens();
                     if (alive) setUser(false);
                 }
             }
@@ -29,6 +53,12 @@ export function AuthProvider({ children }) {
 
     const login = async (email, password) => {
         const { data } = await api.post("/auth/login", { email, password });
+        if (data?.access_token || data?.refresh_token) {
+            setStoredTokens({
+                access_token: data.access_token || "",
+                refresh_token: data.refresh_token || "",
+            });
+        }
         setUser(data);
         return data;
     };
@@ -36,7 +66,10 @@ export function AuthProvider({ children }) {
     const logout = async () => {
         try {
             await api.post("/auth/logout");
+        } catch {
+            // ignore logout network errors
         } finally {
+            clearStoredTokens();
             setUser(false);
         }
     };
