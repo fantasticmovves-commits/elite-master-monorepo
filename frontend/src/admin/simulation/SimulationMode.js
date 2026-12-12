@@ -310,7 +310,12 @@ export default function SimulationMode() {
                     },
                 ],
                 applyAction: async () => {
-                    await saveSettingsData({ phone: nextPhone, contactPhone: nextPhone });
+                    await api.put("/admin/settings", { phone: nextPhone, contactPhone: nextPhone }).catch(
+                        async () => await api.post("/admin/settings", { phone: nextPhone, contactPhone: nextPhone })
+                    );
+                    // State will be synced when saveSettings runs or via toast
+                    toast.success(`Контактний телефон оновлено на «${nextPhone}»`);
+                    setStatus(`AI Agent: оновлено телефон на «${nextPhone}»`);
                 },
             };
         }
@@ -354,7 +359,7 @@ export default function SimulationMode() {
                 setStatus(`AI Agent виконав задачу: «${clean}»`);
             },
         };
-    }, [saveSettingsData]);
+    }, []);
 
     const handleSendAgentPrompt = useCallback((overridePrompt) => {
         const taskText = String(overridePrompt ?? agentPrompt).trim();
@@ -419,6 +424,9 @@ export default function SimulationMode() {
             const plan = buildAgentPlanFromPrompt(agentPrompt);
             if (typeof plan.applyAction === "function") {
                 await plan.applyAction();
+            }
+            if (Array.isArray(plan.changes) && plan.changes[0]?.target === "settings.phone") {
+                setSettingsData((prev) => ({ ...prev, phone: plan.changes[0].after }));
             }
             setAgentPhase("applied");
             toast.success("Зміни підтверджено та застосовано AI-агентом");
