@@ -1104,7 +1104,7 @@ export default function SimulationMode() {
             {/* Floating navigation hints */}
             <AnimatePresence>
                 {mode === "navigate" && !searchOpen ? (
-                    <HintClouds key={section || "root"} hints={hints} title={title} activeId={highlightedHintIds?.[0]} />
+                    <HintClouds key={section || "root"} hints={hints} title={title} />
                 ) : null}
             </AnimatePresence>
 
