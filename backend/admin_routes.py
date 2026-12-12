@@ -2,6 +2,7 @@ import os
 import re
 import uuid
 import logging
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
@@ -528,6 +529,122 @@ async def analytics_visitor_detail(sid: str):
     if not doc:
         raise HTTPException(status_code=404, detail="Сесію не знайдено")
     return doc
+
+
+
+
+# ---------- DevTools live log buffer ----------
+_SERVER_LOG_BUFFER = deque(maxlen=400)
+
+
+class _MemoryLogHandler(logging.Handler):
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            msg = self.format(record)
+        except Exception:
+            msg = record.getMessage()
+        _SERVER_LOG_BUFFER.append(
+            {
+                "t": datetime.now(timezone.utc).isoformat(),
+                "level": record.levelname,
+                "logger": record.name,
+                "msg": msg,
+            }
+        )
+
+
+def _ensure_memory_log_handler() -> None:
+    root = logging.getLogger()
+    if any(isinstance(h, _MemoryLogHandler) for h in root.handlers):
+        return
+    h = _MemoryLogHandler()
+    h.setLevel(logging.INFO)
+    h.setFormatter(logging.Formatter("%(name)s | %(message)s"))
+    root.addHandler(h)
+    # also attach to app loggers
+    for name in ("admin_routes", "server", "uvicorn", "uvicorn.error", "uvicorn.access"):
+        logging.getLogger(name).addHandler(h)
+
+
+_ensure_memory_log_handler()
+
+
+
+@admin_router.get("/devtools/logs")
+async def devtools_logs(source: str = "server", limit: int = 150):
+    """Логи для DevTools: server (process), database (остання активність у Mongo)."""
+    _ensure_memory_log_handler()
+    limit = max(1, min(int(limit or 150), 400))
+    src = (source or "server").lower().strip()
+
+    if src == "server":
+        items = list(_SERVER_LOG_BUFFER)[-limit:]
+        items = list(reversed(items))
+        return {"source": "server", "items": items, "total": len(_SERVER_LOG_BUFFER)}
+
+    if src == "database":
+        items = []
+        # security
+        sec = await db.security_events.find({}, {"_id": 0}).sort("created_at", -1).to_list(min(80, limit))
+        for e in sec:
+            items.append(
+                {
+                    "t": e.get("created_at"),
+                    "level": "HIGH" if e.get("severity") == "high" else "INFO",
+                    "logger": "db.security_events",
+                    "msg": f"{e.get('kind')}: {e.get('path') or ''} {e.get('detail') or ''}".strip(),
+                    "meta": {"resolved": e.get("resolved"), "id": e.get("id")},
+                }
+            )
+        # leads
+        leads = await db.leads.find({}, {"_id": 0}).sort("created_at", -1).to_list(min(60, limit))
+        for L in leads:
+            items.append(
+                {
+                    "t": L.get("created_at"),
+                    "level": "INFO",
+                    "logger": "db.leads",
+                    "msg": f"lead [{L.get('status')}] {L.get('name') or ''} {L.get('phone') or ''}".strip(),
+                    "meta": {"id": L.get("id")},
+                }
+            )
+        # login attempts if any
+        try:
+            attempts = await db.login_attempts.find({}, {"_id": 0}).sort("updated_at", -1).to_list(30)
+            for a in attempts:
+                items.append(
+                    {
+                        "t": a.get("updated_at") or a.get("created_at"),
+                        "level": "WARN" if (a.get("count") or 0) > 3 else "INFO",
+                        "logger": "db.login_attempts",
+                        "msg": f"login attempts {a.get('identifier')}: {a.get('count')}",
+                        "meta": a,
+                    }
+                )
+        except Exception:
+            pass
+        # settings touch
+        settings = await db.settings.find_one({"_key": "site"}, {"_id": 0, "updated_at": 1, "admin_bg": 1})
+        if settings:
+            items.append(
+                {
+                    "t": settings.get("updated_at"),
+                    "level": "INFO",
+                    "logger": "db.settings",
+                    "msg": f"site settings updated_at={settings.get('updated_at')} admin_bg={settings.get('admin_bg')}",
+                    "meta": {},
+                }
+            )
+
+        def _key(x):
+            return x.get("t") or ""
+
+        items.sort(key=_key, reverse=True)
+        items = items[:limit]
+        return {"source": "database", "items": items, "total": len(items)}
+
+    # page logs are client-side only
+    return {"source": "page", "items": [], "total": 0, "note": "page logs are client-side"}
 
 
 VALID_TILE_KEYS = {"leads", "analytics", "pages", "menus", "blog", "media", "security", "settings", "agent", "devtools", "lunos", "simulation"}
