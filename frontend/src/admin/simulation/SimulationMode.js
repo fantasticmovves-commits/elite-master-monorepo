@@ -11,7 +11,6 @@ import {
     RefreshCw,
     Save,
     Send,
-    Settings as SettingsIcon,
     Sliders,
     Trash2,
     Upload,
@@ -254,6 +253,26 @@ export default function SimulationMode() {
     const [leads, setLeads] = useState([]);
     const [loadingLeads, setLoadingLeads] = useState(false);
 
+    const [mediaItems, setMediaItems] = useState([]);
+    const [loadingMedia, setLoadingMedia] = useState(false);
+    const [uploadingMedia, setUploadingMedia] = useState(false);
+    const [selectedMediaId, setSelectedMediaId] = useState(null);
+    const [copiedMediaUrl, setCopiedMediaUrl] = useState("");
+    const mediaFileInputRef = useRef(null);
+
+    const [settingsData, setSettingsData] = useState({
+        siteName: "",
+        phone: "",
+        email: "",
+        telegramChatId: "",
+        themeSeason: "default",
+        editorTheme: "light",
+        adminBg: "default",
+    });
+    const [loadingSettings, setLoadingSettings] = useState(false);
+    const [savingSettings, setSavingSettings] = useState(false);
+    const [testingTelegram, setTestingTelegram] = useState(false);
+
     const searchDrawerRef = useRef(null);
     const pageSearchRef = useRef(null);
     const writingDeskRef = useRef(null);
@@ -482,26 +501,6 @@ export default function SimulationMode() {
         }
     }, []);
 
-    const [mediaItems, setMediaItems] = useState([]);
-    const [loadingMedia, setLoadingMedia] = useState(false);
-    const [uploadingMedia, setUploadingMedia] = useState(false);
-    const [selectedMediaId, setSelectedMediaId] = useState(null);
-    const [copiedMediaUrl, setCopiedMediaUrl] = useState("");
-    const mediaFileInputRef = useRef(null);
-
-    const [settingsData, setSettingsData] = useState({
-        siteName: "",
-        phone: "",
-        email: "",
-        telegramChatId: "",
-        themeSeason: "default",
-        editorTheme: "light",
-        adminBg: "default",
-    });
-    const [loadingSettings, setLoadingSettings] = useState(false);
-    const [savingSettings, setSavingSettings] = useState(false);
-    const [testingTelegram, setTestingTelegram] = useState(false);
-
     const resolveMediaUrl = useCallback((item) => {
         if (!item) return "";
         return (
@@ -608,7 +607,9 @@ export default function SimulationMode() {
                 toast.info("Немає посилання для копіювання");
                 return;
             }
-            const fullUrl = url.startsWith("http") ? url : `${window.location.origin}${url.startsWith("/") ? "" : "/"}${url}`;
+            const fullUrl = url.startsWith("http")
+                ? url
+                : `${window.location.origin}${url.startsWith("/") ? "" : "/"}${url}`;
             try {
                 await navigator.clipboard.writeText(fullUrl);
                 setCopiedMediaUrl(fullUrl);
@@ -634,7 +635,9 @@ export default function SimulationMode() {
                 try {
                     await api.delete(`/admin/media/${id}`);
                 } catch {
-                    await api.delete(`/admin/media`, { data: { id, filename: target.filename, url: resolveMediaUrl(target) } });
+                    await api.delete("/admin/media", {
+                        data: { id, filename: target.filename, url: resolveMediaUrl(target) },
+                    });
                 }
                 toast.success("Файл видалено з медіа");
                 setStatus("Файл видалено");
@@ -744,7 +747,7 @@ export default function SimulationMode() {
                 .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
                 .join(",");
         });
-        const csvContent = "﻿" + [headers.join(","), ...rows].join("\n");
+        const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
         const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -2175,10 +2178,17 @@ export default function SimulationMode() {
                             <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
                                 {mediaItems.map((item, idx) => {
                                     const itemKey = item._id || item.id || resolveMediaUrl(item) || String(idx);
-                                    const isSelected = itemKey === (selectedMediaItem?._id || selectedMediaItem?.id || resolveMediaUrl(selectedMediaItem) || "0");
+                                    const selectedKey =
+                                        selectedMediaItem?._id ||
+                                        selectedMediaItem?.id ||
+                                        resolveMediaUrl(selectedMediaItem) ||
+                                        "0";
+                                    const isSelected = itemKey === selectedKey;
                                     const url = resolveMediaUrl(item);
                                     const name = resolveMediaName(item, idx);
-                                    const isImg = /\.(jpg|jpeg|png|webp|gif|avif|svg)(\?|$)/i.test(url || name) || String(item.mimeType || item.type || "").startsWith("image/");
+                                    const isImg =
+                                        /\.(jpg|jpeg|png|webp|gif|avif|svg)(\?|$)/i.test(url || name) ||
+                                        String(item.mimeType || item.type || "").startsWith("image/");
 
                                     return (
                                         <button
@@ -2321,7 +2331,7 @@ export default function SimulationMode() {
                             </div>
                         )}
                     </motion.div>
-                ) : 
+                ) : mode === "navigate" && !anyDrawerOpen && section === "ai_agent" ? (
                     <motion.div
                         key="card-ai_agent"
                         initial={{ opacity: 0, y: 16 }}
