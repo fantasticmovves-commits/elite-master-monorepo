@@ -497,9 +497,9 @@ async def analytics_overview():
             {"$unwind": "$pages"},
             {"$group": {"_id": "$pages.path", "count": {"$sum": 1}}},
             {"$sort": {"count": -1}},
-            {"$limit": 8},
+            {"$limit": 15},
         ]
-    ).to_list(8)
+    ).to_list(15)
 
     return {
         "total": total,
