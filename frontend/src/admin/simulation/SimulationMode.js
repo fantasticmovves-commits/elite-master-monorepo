@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Mic, MicOff, Save, X } from "lucide-react";
+import { Bot, Mic, MicOff, Save, Users, X } from "lucide-react";
 import VoiceOrb from "./VoiceOrb";
 import HintClouds from "./HintClouds";
 import WritingDesk from "./WritingDesk";
@@ -217,7 +217,7 @@ export default function SimulationMode() {
     const [status, setStatus] = useState("Натисніть мікрофон і говоріть");
     const [lang, setLang] = useState("uk-UA");
 
-    // Blog & Page search drawer states
+    // Blog, Page & Visitors states
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [blogPosts, setBlogPosts] = useState([]);
@@ -227,6 +227,8 @@ export default function SimulationMode() {
     const [loadingPages, setLoadingPages] = useState(false);
     const [loadingPosts, setLoadingPosts] = useState(false);
     const [twoColumnsWithMaterials, setTwoColumnsWithMaterials] = useState(false);
+    const [visitorsSummary, setVisitorsSummary] = useState(null);
+    const [loadingVisitors, setLoadingVisitors] = useState(false);
 
     const searchDrawerRef = useRef(null);
     const pageSearchRef = useRef(null);
@@ -319,6 +321,43 @@ export default function SimulationMode() {
             return [];
         } finally {
             setLoadingPages(false);
+        }
+    }, []);
+
+    const fetchVisitorsStats = useCallback(async (period = "all") => {
+        setLoadingVisitors(true);
+        try {
+            let data = null;
+            try {
+                const res = await api.get("/admin/analytics", { params: { period } });
+                data = res.data;
+            } catch {
+                const res = await api.get("/admin/stats", { params: { period } });
+                data = res.data;
+            }
+            const total =
+                data?.totalVisitors ??
+                data?.visitors ??
+                data?.total ??
+                data?.views ??
+                null;
+            const today =
+                data?.todayVisitors ??
+                data?.today ??
+                data?.daily ??
+                null;
+            setVisitorsSummary({ period, total, today, raw: data });
+            setStatus(
+                total !== null
+                    ? `Відвідувачі (${period}): ${total}${today !== null ? ` • сьогодні: ${today}` : ""}`
+                    : "Відвідувачі — статистику оновлено"
+            );
+            return data;
+        } catch (e) {
+            setStatus("Відвідувачі — відкрито розділ");
+            return null;
+        } finally {
+            setLoadingVisitors(false);
         }
     }, []);
 
@@ -650,6 +689,60 @@ export default function SimulationMode() {
                 openPageSearch();
                 return;
             }
+            if (cmd.id === "ai_agent") {
+                setSearchOpen(false);
+                setPageSearchOpen(false);
+                setSection("ai_agent");
+                setStatus("AI Agent — оберіть дію або продиктуйте завдання");
+                return;
+            }
+            if (cmd.id === "visitors") {
+                setSearchOpen(false);
+                setPageSearchOpen(false);
+                setSection("visitors");
+                setStatus("Відвідувачі — завантаження статистики…");
+                fetchVisitorsStats("all");
+                return;
+            }
+            if (cmd.id === "agent_create_post") {
+                startArticleFlow();
+                return;
+            }
+            if (cmd.id === "agent_create_page") {
+                startPageFlow();
+                return;
+            }
+            if (cmd.id === "agent_audit_seo") {
+                const audit = auditArticleSeo({
+                    slug: generatedSlug,
+                    postTitle,
+                    metaDescription,
+                    text: draft,
+                });
+                setStatus(audit.summary);
+                toast.info(audit.summary);
+                return;
+            }
+            if (cmd.id === "agent_open_admin") {
+                window.location.href = "/admin/agent";
+                return;
+            }
+            if (cmd.id === "visitors_refresh") {
+                fetchVisitorsStats(visitorsSummary?.period || "all");
+                return;
+            }
+            if (cmd.id === "visitors_today") {
+                fetchVisitorsStats("today");
+                return;
+            }
+            if (cmd.id === "visitors_week") {
+                fetchVisitorsStats("week");
+                return;
+            }
+            if (cmd.id === "visitors_open_admin") {
+                window.location.href = "/admin/analytics";
+                return;
+            }
             if (cmd.id === "back") {
                 if (searchOpen) {
                     setSearchOpen(false);
@@ -664,6 +757,11 @@ export default function SimulationMode() {
                 if (section === "create_post") {
                     setSection("blog");
                     setStatus("Блог — оберіть дію");
+                    return;
+                }
+                if (section === "ai_agent" || section === "visitors") {
+                    setSection(null);
+                    setStatus("Скажіть команду…");
                     return;
                 }
                 setSection(null);
@@ -727,12 +825,18 @@ export default function SimulationMode() {
             searchOpen,
             pageSearchOpen,
             pageMode,
+            generatedSlug,
+            postTitle,
+            metaDescription,
+            draft,
+            visitorsSummary,
             savePost,
             savePage,
             startArticleFlow,
             startPageFlow,
             openBlogSearch,
             openPageSearch,
+            fetchVisitorsStats,
         ]
     );
 
@@ -1257,13 +1361,19 @@ export default function SimulationMode() {
         if (searchOpen && mode === "navigate") {
             return "Скажіть назву/номер статті, «дві колонки», «одна колонка» або «опублікувати».";
         }
+        if (section === "ai_agent") {
+            return "AI Agent: скажіть «написати статтю», «створити сторінку», «seo аудит» або «відкрити ai».";
+        }
+        if (section === "visitors") {
+            return "Відвідувачі: скажіть «за сьогодні», «за тиждень», «оновити» або «відкрити аналітику».";
+        }
         if (mode === "write") {
             return pageMode
                 ? "L.U.N.O.S. SPACE (сторінка): надиктуйте слаг, заголовок, текст або JSON блоків і скажіть «зберегти»."
                 : "L.U.N.O.S. SPACE: «виділи слово ...» → підсвітить «стерти виділене слово» та наступні збіги.";
         }
-        return "Натисніть на мікрофон і скажіть: «блог», «сторінки» або «заявки»";
-    }, [mode, searchOpen, pageSearchOpen, pageMode]);
+        return "Натисніть на мікрофон і скажіть: «блог», «сторінки», «ai agent» або «відвідувачі»";
+    }, [mode, searchOpen, pageSearchOpen, pageMode, section]);
 
     const anyDrawerOpen = searchOpen || pageSearchOpen;
 
@@ -1383,6 +1493,68 @@ export default function SimulationMode() {
             <AnimatePresence>
                 {mode === "navigate" && !anyDrawerOpen ? (
                     <HintClouds key={section || "root"} hints={hints} title={title} />
+                ) : null}
+            </AnimatePresence>
+
+            {/* Compact section card for AI Agent or Visitors in navigate mode */}
+            <AnimatePresence>
+                {mode === "navigate" && !anyDrawerOpen && (section === "ai_agent" || section === "visitors") ? (
+                    <motion.div
+                        key={`card-${section}`}
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 12 }}
+                        className="fixed bottom-20 left-1/2 z-30 w-[min(460px,calc(100vw-32px))] -translate-x-1/2 rounded-2xl border border-[#0A44CA]/15 bg-white/95 p-4 text-[#0A44CA] shadow-lg backdrop-blur-md"
+                    >
+                        {section === "ai_agent" ? (
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2.5">
+                                    <Bot className="h-5 w-5 text-[#2563EB]" />
+                                    <div>
+                                        <p className="text-[13px] font-bold">AI Agent</p>
+                                        <p className="text-[11.5px] text-[#0A44CA]/65">
+                                            Створення контенту, SEO-перевірка або відкриття панелі агента
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => (window.location.href = "/admin/agent")}
+                                    className="rounded-xl bg-[#0A44CA] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                                >
+                                    Відкрити
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2.5">
+                                    <Users className="h-5 w-5 text-[#2563EB]" />
+                                    <div>
+                                        <p className="text-[13px] font-bold">
+                                            Відвідувачі{" "}
+                                            {loadingVisitors
+                                                ? "· оновлення…"
+                                                : visitorsSummary?.total !== null && visitorsSummary?.total !== undefined
+                                                  ? `· ${visitorsSummary.total}`
+                                                  : ""}
+                                        </p>
+                                        <p className="text-[11.5px] text-[#0A44CA]/65">
+                                            {visitorsSummary?.today !== null && visitorsSummary?.today !== undefined
+                                                ? `Сьогодні: ${visitorsSummary.today} · Період: ${visitorsSummary.period}`
+                                                : "Перегляд трафіку та статистики відвідувань"}
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => (window.location.href = "/admin/analytics")}
+                                    className="rounded-xl bg-[#0A44CA] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                                >
+                                    Аналітика
+                                </button>
+                            </div>
+                        )}
+                    </motion.div>
                 ) : null}
             </AnimatePresence>
 
