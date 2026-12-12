@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bot, Mic, MicOff, Save, Users, X } from "lucide-react";
+import { Bot, Mic, MicOff, Save, X } from "lucide-react";
 import VoiceOrb from "./VoiceOrb";
 import HintClouds from "./HintClouds";
 import WritingDesk from "./WritingDesk";
 import BlogSearchDrawer from "./BlogSearchDrawer";
 import PageSearchDrawer from "./PageSearchDrawer";
 import EditorFloatingHints from "./EditorFloatingHints";
+import VisitorsStatsPanel from "./VisitorsStatsPanel";
 import { useVoiceLevel } from "./useVoiceLevel";
 import { useCommandSpeech } from "./useCommandSpeech";
 import {
@@ -64,16 +65,28 @@ function normalizePageDraft(page) {
     return "";
 }
 
-function parseBlocksFromDraft(draftText, fallbackBlocks = []) {
+function parseBlocksFromDraft(draftText, fallbackBlocks = [], fallbackTitle = "") {
     const raw = String(draftText || "").trim();
-    if (!raw) return fallbackBlocks;
-    try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-    } catch {
-        // Not a JSON blocks array — keep existing blocks if editing a page
+    if (raw) {
+        try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) return parsed;
+        } catch {
+            // Plain text dictated into draft
+        }
+        if (Array.isArray(fallbackBlocks) && fallbackBlocks.length > 0) {
+            return fallbackBlocks;
+        }
+        return [
+            {
+                id: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+                type: "text",
+                title: { ua: fallbackTitle, ru: fallbackTitle },
+                body: { ua: raw, ru: raw },
+            },
+        ];
     }
-    return fallbackBlocks;
+    return Array.isArray(fallbackBlocks) ? fallbackBlocks : [];
 }
 
 function removeLastNWords(text, count) {
@@ -90,18 +103,13 @@ function removeLastNWords(text, count) {
     if (!matches.length) return "";
 
     const cutFrom = matches[Math.max(0, matches.length - n)].start;
-    let before = src.slice(0, cutFrom);
-    before = before.replace(/[ \t]+$/g, "");
-    return before;
+    return src.slice(0, cutFrom).replace(/[ \t]+$/g, "");
 }
 
 function deleteRangeClean(src, start, end) {
     const s = Math.max(0, Math.min(start, src.length));
     const e = Math.max(s, Math.min(end, src.length));
-    const left = src.slice(0, s);
-    const right = src.slice(e);
-    const joined = `${left}${right}`.replace(/[ \t]{2,}/g, " ");
-    return joined;
+    return `${src.slice(0, s)}${src.slice(e)}`.replace(/[ \t]{2,}/g, " ");
 }
 
 function insertAroundWord(src, anchorWord, content, position = "after") {
@@ -110,9 +118,7 @@ function insertAroundWord(src, anchorWord, content, position = "after") {
     const ins = String(content || "").trim();
     if (!text || !anchor || !ins) return { next: text, inserted: false };
 
-    const lowerText = text.toLowerCase();
-    const lowerAnchor = anchor.toLowerCase();
-    const idx = lowerText.indexOf(lowerAnchor);
+    const idx = text.toLowerCase().indexOf(anchor.toLowerCase());
     if (idx === -1) return { next: text, inserted: false };
 
     if (position === "before") {
@@ -193,17 +199,15 @@ function matchPageFromVoice(transcript, pageList = []) {
     return best;
 }
 
-/**
- * L.U.N.O.S. SPACE — full-screen voice command and editing interface.
- */
 export default function SimulationMode() {
     const [entered, setEntered] = useState(false);
-    const [section, setSection] = useState(null); // null = root
-    const [mode, setMode] = useState("navigate"); // navigate | write
-    const [writeStep, setWriteStep] = useState("slug"); // slug | title | body
+    const [section, setSection] = useState(null);
+    const [mode, setMode] = useState("navigate");
+    const [writeStep, setWriteStep] = useState("slug");
     const [editingPostId, setEditingPostId] = useState(null);
     const [editingPageId, setEditingPageId] = useState(null);
     const [editingPageBlocks, setEditingPageBlocks] = useState([]);
+    const [editingPageMeta, setEditingPageMeta] = useState({ inNav: false, order: 0, navLabel: {}, seo: {} });
     const [pageMode, setPageMode] = useState(false);
     const [slugRaw, setSlugRaw] = useState("");
     const [postTitle, setPostTitle] = useState("");
@@ -217,7 +221,6 @@ export default function SimulationMode() {
     const [status, setStatus] = useState("Натисніть мікрофон і говоріть");
     const [lang, setLang] = useState("uk-UA");
 
-    // Blog, Page & Visitors states
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [blogPosts, setBlogPosts] = useState([]);
@@ -327,34 +330,47 @@ export default function SimulationMode() {
     const fetchVisitorsStats = useCallback(async (period = "all") => {
         setLoadingVisitors(true);
         try {
-            let data = null;
+            const res = await api.get("/admin/analytics/overview");
+            const data = res.data || {};
+
+            let extra = {};
             try {
-                const res = await api.get("/admin/analytics", { params: { period } });
-                data = res.data;
+                const detailRes = await api.get("/admin/analytics");
+                if (detailRes?.data && typeof detailRes.data === "object") {
+                    extra = detailRes.data;
+                }
             } catch {
-                const res = await api.get("/admin/stats", { params: { period } });
-                data = res.data;
+                // Optional endpoint
             }
-            const total =
-                data?.totalVisitors ??
-                data?.visitors ??
-                data?.total ??
-                data?.views ??
-                null;
-            const today =
-                data?.todayVisitors ??
-                data?.today ??
-                data?.daily ??
-                null;
-            setVisitorsSummary({ period, total, today, raw: data });
+
+            const merged = { ...extra, ...data };
+            const total = merged.total ?? null;
+            const today = merged.today ?? null;
+            const week = merged.week ?? null;
+            const online = merged.online ?? null;
+
+            const activeCount =
+                period === "today" ? today : period === "week" ? week : total;
+            const periodLabel =
+                period === "today" ? "сьогодні" : period === "week" ? "7 днів" : "усього";
+
+            setVisitorsSummary({
+                ...merged,
+                period,
+                total,
+                today,
+                week,
+                online,
+            });
             setStatus(
-                total !== null
-                    ? `Відвідувачі (${period}): ${total}${today !== null ? ` • сьогодні: ${today}` : ""}`
+                activeCount !== null && activeCount !== undefined
+                    ? `Відвідувачі (${periodLabel}): ${activeCount}${online ? ` • онлайн: ${online}` : ""}`
                     : "Відвідувачі — статистику оновлено"
             );
-            return data;
+            return merged;
         } catch (e) {
-            setStatus("Відвідувачі — відкрито розділ");
+            toast.error(apiErrorText(e));
+            setStatus("Відвідувачі — не вдалося завантажити аналітику");
             return null;
         } finally {
             setLoadingVisitors(false);
@@ -383,6 +399,7 @@ export default function SimulationMode() {
         setEditingPostId(null);
         setEditingPageId(null);
         setEditingPageBlocks([]);
+        setEditingPageMeta({ inNav: false, order: 0, navLabel: {}, seo: {} });
         setPageMode(false);
         setSlugRaw("");
         setPostTitle("");
@@ -418,6 +435,7 @@ export default function SimulationMode() {
         setPageMode(false);
         setEditingPageId(null);
         setEditingPageBlocks([]);
+        setEditingPageMeta({ inNav: false, order: 0, navLabel: {}, seo: {} });
         setEditingPostId(id);
         setSlugRaw(slugText);
         setPostTitle(titleText);
@@ -456,8 +474,11 @@ export default function SimulationMode() {
             try {
                 await api.put(`/admin/posts/${id}`, {
                     slug: slugText,
-                    title: post.title || { ua: titleText, ru: titleText },
-                    body: post.body || { ua: bodyText, ru: bodyText },
+                    title: typeof post.title === "object" && post.title !== null ? post.title : { ua: titleText, ru: titleText },
+                    excerpt: typeof post.excerpt === "object" && post.excerpt !== null ? post.excerpt : {},
+                    body: typeof post.body === "object" && post.body !== null ? post.body : { ua: bodyText, ru: bodyText },
+                    image: post.image || "",
+                    seo: typeof post.seo === "object" && post.seo !== null ? post.seo : {},
                     published: true,
                 });
                 toast.success(`Статтю «${titleText}» переведено в статус «Опубліковано»`);
@@ -485,12 +506,12 @@ export default function SimulationMode() {
 
             try {
                 await api.put(`/admin/pages/${id}`, {
-                    ...page,
                     slug: slugText,
-                    title:
-                        typeof page.title === "object" && page.title !== null
-                            ? page.title
-                            : { ua: titleText, ru: titleText },
+                    title: typeof page.title === "object" && page.title !== null ? page.title : { ua: titleText, ru: titleText },
+                    navLabel: typeof page.navLabel === "object" && page.navLabel !== null ? page.navLabel : { ua: titleText, ru: titleText },
+                    inNav: Boolean(page.inNav),
+                    order: Number(page.order ?? 0),
+                    seo: typeof page.seo === "object" && page.seo !== null ? page.seo : {},
                     blocks: Array.isArray(page.blocks) ? page.blocks : [],
                     published: true,
                 });
@@ -569,6 +590,7 @@ export default function SimulationMode() {
         setPageMode(false);
         setEditingPageId(null);
         setEditingPageBlocks([]);
+        setEditingPageMeta({ inNav: false, order: 0, navLabel: {}, seo: {} });
         setEditingPostId(null);
         setSlugRaw("");
         setPostTitle("");
@@ -597,12 +619,20 @@ export default function SimulationMode() {
             const pageTitle = normalizePageTitle(existingPage);
             setEditingPageId(existingPage.id || existingPage._id || null);
             setEditingPageBlocks(Array.isArray(existingPage.blocks) ? existingPage.blocks : []);
+            setEditingPageMeta({
+                inNav: Boolean(existingPage.inNav),
+                order: Number(existingPage.order ?? 0),
+                navLabel: typeof existingPage.navLabel === "object" && existingPage.navLabel !== null ? existingPage.navLabel : {},
+                seo: typeof existingPage.seo === "object" && existingPage.seo !== null ? existingPage.seo : {},
+            });
             setSlugRaw(existingPage.slug || buildSeoSlug(pageTitle));
             setPostTitle(pageTitle);
             setMetaDescription(
-                typeof existingPage.excerpt === "string"
-                    ? existingPage.excerpt
-                    : existingPage.excerpt?.ua || existingPage.excerpt?.ru || ""
+                typeof existingPage.seo?.ua?.description === "string"
+                    ? existingPage.seo.ua.description
+                    : typeof existingPage.excerpt === "string"
+                      ? existingPage.excerpt
+                      : existingPage.excerpt?.ua || existingPage.excerpt?.ru || ""
             );
             setDraft(normalizePageDraft(existingPage));
             setWriteStep("title");
@@ -610,6 +640,7 @@ export default function SimulationMode() {
         } else {
             setEditingPageId(null);
             setEditingPageBlocks([]);
+            setEditingPageMeta({ inNav: false, order: 0, navLabel: {}, seo: {} });
             setSlugRaw("");
             setPostTitle("");
             setMetaDescription("");
@@ -628,13 +659,32 @@ export default function SimulationMode() {
             const firstLine = draft.split("\n")[0]?.trim() || "Нова сторінка";
             const finalTitle = postTitle.trim() || firstLine;
             const finalSlug = generatedSlug || buildSeoSlug(finalTitle) || "page-" + Date.now();
-            const nextBlocks = parseBlocksFromDraft(draft, editingPageBlocks);
+            const nextBlocks = parseBlocksFromDraft(draft, editingPageBlocks, finalTitle);
+
+            const nextSeo = {
+                ...editingPageMeta.seo,
+                ...(metaDescription
+                    ? {
+                          ua: {
+                              ...(editingPageMeta.seo?.ua || {}),
+                              title: editingPageMeta.seo?.ua?.title || finalTitle,
+                              description: metaDescription,
+                          },
+                      }
+                    : {}),
+            };
 
             const payload = {
                 slug: finalSlug,
                 title: { ua: finalTitle, ru: finalTitle },
+                navLabel:
+                    editingPageMeta.navLabel?.ua || editingPageMeta.navLabel?.ru
+                        ? editingPageMeta.navLabel
+                        : { ua: finalTitle, ru: finalTitle },
+                inNav: editingPageMeta.inNav,
+                order: editingPageMeta.order,
+                seo: nextSeo,
                 blocks: nextBlocks,
-                ...(metaDescription ? { excerpt: { ua: metaDescription, ru: metaDescription } } : {}),
                 published,
             };
 
@@ -651,6 +701,7 @@ export default function SimulationMode() {
                 setStatus(published ? "Сторінку опубліковано" : "Сторінку збережено");
                 setEditingPageId(null);
                 setEditingPageBlocks([]);
+                setEditingPageMeta({ inNav: false, order: 0, navLabel: {}, seo: {} });
                 setPageMode(false);
                 setSlugRaw("");
                 setPostTitle("");
@@ -667,7 +718,7 @@ export default function SimulationMode() {
                 setStatus("Помилка збереження сторінки");
             }
         },
-        [editingPageId, editingPageBlocks, generatedSlug, postTitle, draft, metaDescription, fetchPages]
+        [editingPageId, editingPageBlocks, editingPageMeta, generatedSlug, postTitle, draft, metaDescription, fetchPages]
     );
 
     const applyNavigate = useCallback(
@@ -1395,7 +1446,6 @@ export default function SimulationMode() {
                 }}
             />
 
-            {/* Top bar */}
             <div className="absolute left-0 right-0 top-14 z-30 flex items-center justify-between px-5 py-3">
                 <div className="flex items-center gap-3">
                     <span className="rounded-full bg-[#0A44CA]/10 px-3 py-1 text-[12px] font-semibold uppercase tracking-wider text-[#0A44CA]">
@@ -1439,7 +1489,6 @@ export default function SimulationMode() {
                 </div>
             </div>
 
-            {/* Vertical L.U.N.O.S. Blog Search Drawer */}
             <BlogSearchDrawer
                 ref={searchDrawerRef}
                 open={searchOpen && mode === "navigate"}
@@ -1464,7 +1513,6 @@ export default function SimulationMode() {
                 }}
             />
 
-            {/* Vertical L.U.N.O.S. Page Search Drawer */}
             <PageSearchDrawer
                 ref={pageSearchRef}
                 open={pageSearchOpen && mode === "navigate"}
@@ -1489,76 +1537,56 @@ export default function SimulationMode() {
                 }}
             />
 
-            {/* Floating navigation hints */}
             <AnimatePresence>
                 {mode === "navigate" && !anyDrawerOpen ? (
                     <HintClouds key={section || "root"} hints={hints} title={title} />
                 ) : null}
             </AnimatePresence>
 
-            {/* Compact section card for AI Agent or Visitors in navigate mode */}
             <AnimatePresence>
-                {mode === "navigate" && !anyDrawerOpen && (section === "ai_agent" || section === "visitors") ? (
+                {mode === "navigate" && !anyDrawerOpen && section === "visitors" ? (
+                    <VisitorsStatsPanel
+                        key="visitors-stats-panel"
+                        stats={visitorsSummary}
+                        loading={loadingVisitors}
+                        period={visitorsSummary?.period || "all"}
+                        onChangePeriod={(nextPeriod) => {
+                            setVisitorsSummary((prev) => ({ ...(prev || {}), period: nextPeriod }));
+                            fetchVisitorsStats(nextPeriod);
+                        }}
+                        onRefresh={(p) => fetchVisitorsStats(p || "all")}
+                        onOpenFullAnalytics={() => (window.location.href = "/admin/analytics")}
+                    />
+                ) : mode === "navigate" && !anyDrawerOpen && section === "ai_agent" ? (
                     <motion.div
-                        key={`card-${section}`}
+                        key="card-ai_agent"
                         initial={{ opacity: 0, y: 16 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 12 }}
                         className="fixed bottom-20 left-1/2 z-30 w-[min(460px,calc(100vw-32px))] -translate-x-1/2 rounded-2xl border border-[#0A44CA]/15 bg-white/95 p-4 text-[#0A44CA] shadow-lg backdrop-blur-md"
                     >
-                        {section === "ai_agent" ? (
-                            <div className="flex items-center justify-between gap-3">
-                                <div className="flex items-center gap-2.5">
-                                    <Bot className="h-5 w-5 text-[#2563EB]" />
-                                    <div>
-                                        <p className="text-[13px] font-bold">AI Agent</p>
-                                        <p className="text-[11.5px] text-[#0A44CA]/65">
-                                            Створення контенту, SEO-перевірка або відкриття панелі агента
-                                        </p>
-                                    </div>
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                                <Bot className="h-5 w-5 text-[#2563EB]" />
+                                <div>
+                                    <p className="text-[13px] font-bold">AI Agent</p>
+                                    <p className="text-[11.5px] text-[#0A44CA]/65">
+                                        Створення контенту, SEO-перевірка або відкриття панелі агента
+                                    </p>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() => (window.location.href = "/admin/agent")}
-                                    className="rounded-xl bg-[#0A44CA] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                                >
-                                    Відкрити
-                                </button>
                             </div>
-                        ) : (
-                            <div className="flex items-center justify-between gap-3">
-                                <div className="flex items-center gap-2.5">
-                                    <Users className="h-5 w-5 text-[#2563EB]" />
-                                    <div>
-                                        <p className="text-[13px] font-bold">
-                                            Відвідувачі{" "}
-                                            {loadingVisitors
-                                                ? "· оновлення…"
-                                                : visitorsSummary?.total !== null && visitorsSummary?.total !== undefined
-                                                  ? `· ${visitorsSummary.total}`
-                                                  : ""}
-                                        </p>
-                                        <p className="text-[11.5px] text-[#0A44CA]/65">
-                                            {visitorsSummary?.today !== null && visitorsSummary?.today !== undefined
-                                                ? `Сьогодні: ${visitorsSummary.today} · Період: ${visitorsSummary.period}`
-                                                : "Перегляд трафіку та статистики відвідувань"}
-                                        </p>
-                                    </div>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => (window.location.href = "/admin/analytics")}
-                                    className="rounded-xl bg-[#0A44CA] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                                >
-                                    Аналітика
-                                </button>
-                            </div>
-                        )}
+                            <button
+                                type="button"
+                                onClick={() => (window.location.href = "/admin/agent")}
+                                className="rounded-xl bg-[#0A44CA] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                            >
+                                Відкрити
+                            </button>
+                        </div>
                     </motion.div>
                 ) : null}
             </AnimatePresence>
 
-            {/* Chaotically floating editor hints to the RIGHT of the voice orb */}
             <AnimatePresence>
                 {mode === "write" && hintsVisible ? (
                     <EditorFloatingHints
@@ -1573,7 +1601,6 @@ export default function SimulationMode() {
                 ) : null}
             </AnimatePresence>
 
-            {/* Main stage */}
             <div
                 className={
                     "relative z-10 flex h-full w-full items-center justify-center px-4 pt-16 transition-all duration-300 " +
@@ -1635,7 +1662,6 @@ export default function SimulationMode() {
                 </div>
             </div>
 
-            {/* Quick save bar when editing an existing post or page in simulation */}
             {mode === "write" && (editingPostId || pageMode) ? (
                 <div className="fixed bottom-5 right-6 z-30 flex items-center gap-2">
                     <button
@@ -1649,7 +1675,6 @@ export default function SimulationMode() {
                 </div>
             ) : null}
 
-            {/* Clickable fallback chips (if voice fails) */}
             {mode === "navigate" ? (
                 <div className="absolute bottom-5 left-0 right-0 z-30 flex flex-wrap justify-center gap-2 px-4">
                     {hints.slice(0, 6).map((h) => (
