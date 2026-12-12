@@ -8,6 +8,7 @@ import BlogSearchDrawer from "./BlogSearchDrawer";
 import PageSearchDrawer from "./PageSearchDrawer";
 import EditorFloatingHints from "./EditorFloatingHints";
 import VisitorsStatsPanel from "./VisitorsStatsPanel";
+import LeadsSpacePanel from "./LeadsSpacePanel";
 import { useVoiceLevel } from "./useVoiceLevel";
 import { useCommandSpeech } from "./useCommandSpeech";
 import {
@@ -232,6 +233,8 @@ export default function SimulationMode() {
     const [twoColumnsWithMaterials, setTwoColumnsWithMaterials] = useState(false);
     const [visitorsSummary, setVisitorsSummary] = useState(null);
     const [loadingVisitors, setLoadingVisitors] = useState(false);
+    const [leads, setLeads] = useState([]);
+    const [loadingLeads, setLoadingLeads] = useState(false);
 
     const searchDrawerRef = useRef(null);
     const pageSearchRef = useRef(null);
@@ -376,6 +379,125 @@ export default function SimulationMode() {
             setLoadingVisitors(false);
         }
     }, []);
+
+    const fetchLeads = useCallback(async () => {
+        setLoadingLeads(true);
+        try {
+            let res;
+            try {
+                res = await api.get("/admin/leads");
+            } catch {
+                res = await api.get("/admin/requests");
+            }
+            const raw = res?.data;
+            const items = Array.isArray(raw)
+                ? raw
+                : Array.isArray(raw?.items)
+                  ? raw.items
+                  : Array.isArray(raw?.leads)
+                    ? raw.leads
+                    : Array.isArray(raw?.data)
+                      ? raw.data
+                      : [];
+            setLeads(items);
+            setStatus(`Заявки — завантажено ${items.length}`);
+            return items;
+        } catch (e) {
+            toast.error(apiErrorText(e));
+            setStatus("Заявки — не вдалося завантажити список");
+            return [];
+        } finally {
+            setLoadingLeads(false);
+        }
+    }, []);
+
+    const updateLeadStatus = useCallback(
+        async (lead, nextStatus) => {
+            const id = lead?._id || lead?.id;
+            if (!id) {
+                toast.error("Не знайдено ID заявки");
+                return;
+            }
+            try {
+                try {
+                    await api.patch(`/admin/leads/${id}`, { status: nextStatus });
+                } catch {
+                    await api.put(`/admin/leads/${id}`, { ...lead, status: nextStatus });
+                }
+                setLeads((prev) =>
+                    prev.map((item) =>
+                        (item?._id || item?.id) === id ? { ...item, status: nextStatus } : item
+                    )
+                );
+                const statusLabel =
+                    nextStatus === "in_progress"
+                        ? "В роботі"
+                        : nextStatus === "done"
+                          ? "Виконано"
+                          : nextStatus === "archived"
+                            ? "Архів"
+                            : "Нова";
+                toast.success(`Статус заявки змінено на «${statusLabel}»`);
+                setStatus(`Заявку переведено у статус «${statusLabel}»`);
+            } catch (e) {
+                toast.error(apiErrorText(e));
+                setStatus("Помилка зміни статусу заявки");
+            }
+        },
+        []
+    );
+
+    const deleteLead = useCallback(async (lead) => {
+        const id = lead?._id || lead?.id;
+        if (!id) {
+            toast.error("Не знайдено ID заявки");
+            return;
+        }
+        try {
+            await api.delete(`/admin/leads/${id}`);
+            setLeads((prev) => prev.filter((item) => (item?._id || item?.id) !== id));
+            toast.success("Заявку видалено");
+            setStatus("Заявку видалено");
+        } catch (e) {
+            toast.error(apiErrorText(e));
+            setStatus("Помилка видалення заявки");
+        }
+    }, []);
+
+    const exportLeadsCsv = useCallback(() => {
+        if (!leads.length) {
+            toast.info("Немає заявок для експорту");
+            return;
+        }
+        const headers = ["ID", "Ім'я", "Телефон", "Послуга", "Статус", "Коментар", "Дата"];
+        const rows = leads.map((l, idx) => {
+            const cols = [
+                l?._id || l?.id || idx + 1,
+                l?.name || l?.clientName || l?.client_name || "",
+                l?.phone || l?.tel || l?.contact || "",
+                l?.service || l?.appliance || l?.device || l?.topic || "",
+                l?.status || "new",
+                l?.message || l?.comment || l?.description || "",
+                l?.createdAt || l?.created_at || l?.date || "",
+            ];
+            return cols
+                .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
+                .join(",");
+        });
+        const csvContent = "﻿" + [headers.join(","), ...rows].join("
+");
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.setAttribute("download", `leads-${new Date().toISOString().slice(0, 10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        toast.success("Експортовано заявки у CSV");
+        setStatus("Експортовано заявки у CSV");
+    }, [leads]);
 
     const openBlogSearch = useCallback(async () => {
         setPageSearchOpen(false);
@@ -755,6 +877,30 @@ export default function SimulationMode() {
                 fetchVisitorsStats("all");
                 return;
             }
+            if (cmd.id === "leads" || cmd.id === "new_leads" || cmd.id === "leads_refresh") {
+                setSearchOpen(false);
+                setPageSearchOpen(false);
+                setSection("leads");
+                setStatus("Заявки — завантаження…");
+                fetchLeads();
+                return;
+            }
+            if (cmd.id === "leads_in_progress") {
+                const target = leads[0];
+                if (target) updateLeadStatus(target, "in_progress");
+                else setStatus("Немає активної заявки для переведення в роботу");
+                return;
+            }
+            if (cmd.id === "leads_done") {
+                const target = leads[0];
+                if (target) updateLeadStatus(target, "done");
+                else setStatus("Немає активної заявки для позначення виконаною");
+                return;
+            }
+            if (cmd.id === "leads_export") {
+                exportLeadsCsv();
+                return;
+            }
             if (cmd.id === "agent_create_post") {
                 startArticleFlow();
                 return;
@@ -810,7 +956,7 @@ export default function SimulationMode() {
                     setStatus("Блог — оберіть дію");
                     return;
                 }
-                if (section === "ai_agent" || section === "visitors") {
+                if (section === "ai_agent" || section === "visitors" || section === "leads") {
                     setSection(null);
                     setStatus("Скажіть команду…");
                     return;
@@ -881,6 +1027,7 @@ export default function SimulationMode() {
             metaDescription,
             draft,
             visitorsSummary,
+            leads,
             savePost,
             savePage,
             startArticleFlow,
@@ -1418,6 +1565,9 @@ export default function SimulationMode() {
         if (section === "visitors") {
             return "Відвідувачі: скажіть «за сьогодні», «за тиждень», «оновити» або «відкрити аналітику».";
         }
+        if (section === "leads") {
+            return "Заявки: оберіть картку зліва, змініть статус або скажіть «оновити», «в роботу», «виконано», «експорт».";
+        }
         if (mode === "write") {
             return pageMode
                 ? "L.U.N.O.S. SPACE (сторінка): надиктуйте слаг, заголовок, текст або JSON блоків і скажіть «зберегти»."
@@ -1556,6 +1706,20 @@ export default function SimulationMode() {
                         }}
                         onRefresh={(p) => fetchVisitorsStats(p || "all")}
                         onOpenFullAnalytics={() => (window.location.href = "/admin/analytics")}
+                    />
+                ) : mode === "navigate" && !anyDrawerOpen && section === "leads" ? (
+                    <LeadsSpacePanel
+                        key="leads-space-panel"
+                        leads={leads}
+                        loading={loadingLeads}
+                        onRefresh={fetchLeads}
+                        onUpdateStatus={updateLeadStatus}
+                        onDeleteLead={deleteLead}
+                        onExportCsv={exportLeadsCsv}
+                        onClose={() => {
+                            setSection(null);
+                            setStatus("Скажіть команду…");
+                        }}
                     />
                 ) : mode === "navigate" && !anyDrawerOpen && section === "ai_agent" ? (
                     <motion.div
