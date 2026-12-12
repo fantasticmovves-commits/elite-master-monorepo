@@ -655,6 +655,68 @@ export function parseDeleteWordsCommand(transcript) {
  * Matches voice line navigation commands such as:
  * "рядок 1", "рядок 20", "рядок 345", "рядок 500", "строка 12"
  */
+/**
+ * Parses voice commands inside Media space, e.g.:
+ * "обрати файл 2", "файл 1", "вибрати 3", "наступний файл", "попередній файл"
+ */
+export function parseMediaIndexCommand(transcript) {
+    const t = norm(transcript);
+    if (!t) return null;
+
+    if (/(наступн[ійий]\s+файл|наступн[ійий]\s+медіа|следующ[ийе]\s+файл)/.test(t)) {
+        return { action: "next" };
+    }
+    if (/(попередн[ійий]\s+файл|попередн[ійий]\s+медіа|предыдущ[ийе]\s+файл)/.test(t)) {
+        return { action: "prev" };
+    }
+
+    const hasFileNoun = /(файл|файлу|файли|медіа|медиа|картинк[ауи]|зображенн[яя]|фото|позиц[іяію]|номер)/.test(t);
+    const hasSelectVerb = /(обрат[иі]|вибрат[иі]|выбрат[иі]|відкрит[иі]|открыт[иі]|обер[иі]|вибер[иі])/.test(t);
+    const num = parseVoiceNumber(t);
+    if (num && num >= 1 && (hasFileNoun || hasSelectVerb || t.split(/\s+/).length <= 2)) {
+        return { action: "select_index", index: num };
+    }
+    return null;
+}
+
+/**
+ * Parses voice commands inside Settings space to change season theme, editor theme,
+ * background preset, or contact/Telegram fields.
+ */
+export function parseSettingsVoicePatch(transcript) {
+    const raw = String(transcript || "").trim();
+    const t = norm(raw);
+    if (!t) return null;
+
+    if (/(зимов[ауі]|зима|зиму|зимн[яуюий]|winter)/.test(t) && /(сезон|тема|theme|season)/.test(t)) {
+        return { patch: { themeSeason: "winter", activeSeason: "winter" }, summary: "Сезонну тему задано: зима" };
+    }
+    if (/(веснян[ауі]|весна|весну|spring)/.test(t) && /(сезон|тема|theme|season)/.test(t)) {
+        return { patch: { themeSeason: "spring", activeSeason: "spring" }, summary: "Сезонну тему задано: весна" };
+    }
+    if (/(літн[яюі]|літо|summer)/.test(t) && /(сезон|тема|theme|season)/.test(t)) {
+        return { patch: { themeSeason: "summer", activeSeason: "summer" }, summary: "Сезонну тему задано: літо" };
+    }
+    if (/(осінн[яюі]|осінь|autumn|fall)/.test(t) && /(сезон|тема|theme|season)/.test(t)) {
+        return { patch: { themeSeason: "autumn", activeSeason: "autumn" }, summary: "Сезонну тему задано: осінь" };
+    }
+
+    if (/(темн[ауі]\s+тема|темна\s+адмінка|dark\s+theme|темн[ийая]\s+редактор)/.test(t)) {
+        return { patch: { editorTheme: "dark", themeMode: "dark" }, summary: "Темну тему увімкнено" };
+    }
+    if (/(світл[ауі]\s+тема|світла\s+адмінка|light\s+theme|світл[ийая]\s+редактор)/.test(t)) {
+        return { patch: { editorTheme: "light", themeMode: "light" }, summary: "Світлу тему увімкнено" };
+    }
+
+    const phoneMatch = raw.match(/(?:телефон|номер)\s+([+0-9()\s-]{7,20})/i);
+    if (phoneMatch?.[1]) {
+        const phone = phoneMatch[1].trim();
+        return { patch: { phone, contactPhone: phone }, summary: `Оновлено телефон: ${phone}` };
+    }
+
+    return null;
+}
+
 export function parseLineJumpCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;

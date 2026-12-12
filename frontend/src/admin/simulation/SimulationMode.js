@@ -1,6 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bot, Mic, MicOff, Save, X } from "lucide-react";
+import {
+    Bot,
+    Check,
+    Copy,
+    FolderOpen,
+    Image as ImageIcon,
+    Mic,
+    MicOff,
+    RefreshCw,
+    Save,
+    Send,
+    Settings as SettingsIcon,
+    Sliders,
+    Trash2,
+    Upload,
+    X,
+} from "lucide-react";
 import VoiceOrb from "./VoiceOrb";
 import HintClouds from "./HintClouds";
 import WritingDesk from "./WritingDesk";
@@ -27,12 +43,14 @@ import {
     parseInsertAroundWordCommand,
     parseLanguageSwitchCommand,
     parseLineJumpCommand,
+    parseMediaIndexCommand,
     parseParagraphCommand,
     parsePublishSelectedCommand,
     parseReplaceWordCommand,
     parseSearchColumnsCommand,
     parseSearchScrollCommand,
     parseSelectWordCommand,
+    parseSettingsVoicePatch,
     parseStepJumpCommand,
 } from "./commandTree";
 import api, { apiErrorText } from "@/api";
@@ -463,6 +481,248 @@ export default function SimulationMode() {
             setStatus("Помилка видалення заявки");
         }
     }, []);
+
+    const [mediaItems, setMediaItems] = useState([]);
+    const [loadingMedia, setLoadingMedia] = useState(false);
+    const [uploadingMedia, setUploadingMedia] = useState(false);
+    const [selectedMediaId, setSelectedMediaId] = useState(null);
+    const [copiedMediaUrl, setCopiedMediaUrl] = useState("");
+    const mediaFileInputRef = useRef(null);
+
+    const [settingsData, setSettingsData] = useState({
+        siteName: "",
+        phone: "",
+        email: "",
+        telegramChatId: "",
+        themeSeason: "default",
+        editorTheme: "light",
+        adminBg: "default",
+    });
+    const [loadingSettings, setLoadingSettings] = useState(false);
+    const [savingSettings, setSavingSettings] = useState(false);
+    const [testingTelegram, setTestingTelegram] = useState(false);
+
+    const resolveMediaUrl = useCallback((item) => {
+        if (!item) return "";
+        return (
+            item.url ||
+            item.path ||
+            item.fileUrl ||
+            item.file_url ||
+            item.src ||
+            (item.filename ? `/uploads/${item.filename}` : "")
+        );
+    }, []);
+
+    const resolveMediaName = useCallback((item, idx = 0) => {
+        if (!item) return `Файл #${idx + 1}`;
+        return item.name || item.originalName || item.original_name || item.filename || item.title || `Файл #${idx + 1}`;
+    }, []);
+
+    const fetchMediaItems = useCallback(async () => {
+        setLoadingMedia(true);
+        try {
+            let res;
+            try {
+                res = await api.get("/admin/media");
+            } catch {
+                res = await api.get("/admin/uploads");
+            }
+            const raw = res?.data;
+            const list = Array.isArray(raw)
+                ? raw
+                : Array.isArray(raw?.items)
+                  ? raw.items
+                  : Array.isArray(raw?.files)
+                    ? raw.files
+                    : Array.isArray(raw?.media)
+                      ? raw.media
+                      : [];
+            setMediaItems(list);
+            if (list.length > 0) {
+                const firstId = list[0]._id || list[0].id || resolveMediaUrl(list[0]) || "0";
+                setSelectedMediaId((prev) => prev || firstId);
+            }
+            setStatus(`Медіа — завантажено файлів: ${list.length}`);
+            return list;
+        } catch (e) {
+            toast.error(apiErrorText(e));
+            setStatus("Медіа — не вдалося завантажити бібліотеку");
+            return [];
+        } finally {
+            setLoadingMedia(false);
+        }
+    }, [resolveMediaUrl]);
+
+    const uploadMediaFile = useCallback(
+        async (file) => {
+            if (!file) return null;
+            setUploadingMedia(true);
+            try {
+                const formData = new FormData();
+                formData.append("file", file);
+                let res;
+                try {
+                    res = await api.post("/admin/media/upload", formData, {
+                        headers: { "Content-Type": "multipart/form-data" },
+                    });
+                } catch {
+                    res = await api.post("/admin/media", formData, {
+                        headers: { "Content-Type": "multipart/form-data" },
+                    });
+                }
+                const created = res?.data?.item || res?.data?.file || res?.data;
+                toast.success(`Завантажено файл: ${file.name}`);
+                setStatus(`Завантажено у медіа: ${file.name}`);
+                await fetchMediaItems();
+                if (created) {
+                    const cid = created._id || created.id || resolveMediaUrl(created);
+                    if (cid) setSelectedMediaId(cid);
+                }
+                return created;
+            } catch (e) {
+                toast.error(apiErrorText(e));
+                setStatus("Помилка завантаження файлу");
+                return null;
+            } finally {
+                setUploadingMedia(false);
+            }
+        },
+        [fetchMediaItems, resolveMediaUrl]
+    );
+
+    const selectedMediaItem = useMemo(() => {
+        if (!mediaItems.length) return null;
+        return (
+            mediaItems.find(
+                (m, i) => (m._id || m.id || resolveMediaUrl(m) || String(i)) === selectedMediaId
+            ) || mediaItems[0]
+        );
+    }, [mediaItems, selectedMediaId, resolveMediaUrl]);
+
+    const copyMediaUrl = useCallback(
+        async (item = null) => {
+            const target = item || selectedMediaItem;
+            const url = resolveMediaUrl(target);
+            if (!url) {
+                toast.info("Немає посилання для копіювання");
+                return;
+            }
+            const fullUrl = url.startsWith("http") ? url : `${window.location.origin}${url.startsWith("/") ? "" : "/"}${url}`;
+            try {
+                await navigator.clipboard.writeText(fullUrl);
+                setCopiedMediaUrl(fullUrl);
+                toast.success("Посилання скопійовано");
+                setStatus("Скопійовано посилання на файл");
+            } catch {
+                setCopiedMediaUrl(fullUrl);
+                toast.info(fullUrl);
+            }
+        },
+        [selectedMediaItem, resolveMediaUrl]
+    );
+
+    const deleteMediaItem = useCallback(
+        async (item = null) => {
+            const target = item || selectedMediaItem;
+            if (!target) {
+                toast.info("Оберіть файл для видалення");
+                return;
+            }
+            const id = target._id || target.id || encodeURIComponent(resolveMediaName(target));
+            try {
+                try {
+                    await api.delete(`/admin/media/${id}`);
+                } catch {
+                    await api.delete(`/admin/media`, { data: { id, filename: target.filename, url: resolveMediaUrl(target) } });
+                }
+                toast.success("Файл видалено з медіа");
+                setStatus("Файл видалено");
+                await fetchMediaItems();
+            } catch (e) {
+                toast.error(apiErrorText(e));
+                setStatus("Помилка видалення файлу");
+            }
+        },
+        [selectedMediaItem, resolveMediaName, resolveMediaUrl, fetchMediaItems]
+    );
+
+    const fetchSettingsData = useCallback(async () => {
+        setLoadingSettings(true);
+        try {
+            let res;
+            try {
+                res = await api.get("/admin/settings");
+            } catch {
+                res = await api.get("/settings");
+            }
+            const raw = res?.data?.settings || res?.data || {};
+            setSettingsData((prev) => ({
+                ...prev,
+                ...raw,
+                siteName: raw.siteName ?? raw.site_name ?? prev.siteName ?? "",
+                phone: raw.phone ?? raw.contactPhone ?? prev.phone ?? "",
+                email: raw.email ?? raw.contactEmail ?? prev.email ?? "",
+                telegramChatId: raw.telegramChatId ?? raw.telegram_chat_id ?? prev.telegramChatId ?? "",
+                themeSeason: raw.themeSeason ?? raw.activeSeason ?? prev.themeSeason ?? "default",
+                editorTheme: raw.editorTheme ?? raw.themeMode ?? prev.editorTheme ?? "light",
+                adminBg: raw.adminBg ?? raw.backgroundPreset ?? prev.adminBg ?? "default",
+            }));
+            setStatus("Налаштування — завантажено");
+            return raw;
+        } catch (e) {
+            toast.error(apiErrorText(e));
+            setStatus("Налаштування — не вдалося завантажити");
+            return null;
+        } finally {
+            setLoadingSettings(false);
+        }
+    }, []);
+
+    const saveSettingsData = useCallback(
+        async (overridePatch = null) => {
+            setSavingSettings(true);
+            const payload = overridePatch ? { ...settingsData, ...overridePatch } : settingsData;
+            try {
+                try {
+                    await api.put("/admin/settings", payload);
+                } catch {
+                    await api.post("/admin/settings", payload);
+                }
+                setSettingsData(payload);
+                toast.success("Налаштування збережено");
+                setStatus("Налаштування збережено на сервері");
+            } catch (e) {
+                toast.error(apiErrorText(e));
+                setStatus("Помилка збереження налаштувань");
+            } finally {
+                setSavingSettings(false);
+            }
+        },
+        [settingsData]
+    );
+
+    const testTelegramNotification = useCallback(async () => {
+        setTestingTelegram(true);
+        try {
+            try {
+                await api.post("/admin/settings/telegram-test", {
+                    chatId: settingsData.telegramChatId,
+                });
+            } catch {
+                await api.post("/admin/telegram/test", {
+                    chatId: settingsData.telegramChatId,
+                });
+            }
+            toast.success("Тестове повідомлення Telegram надіслано");
+            setStatus("Тест Telegram виконано успішно");
+        } catch (e) {
+            toast.error(apiErrorText(e));
+            setStatus("Не вдалося надіслати тест Telegram");
+        } finally {
+            setTestingTelegram(false);
+        }
+    }, [settingsData.telegramChatId]);
 
     const exportLeadsCsv = useCallback(() => {
         if (!leads.length) {
@@ -955,7 +1215,13 @@ export default function SimulationMode() {
                     setStatus("Блог — оберіть дію");
                     return;
                 }
-                if (section === "ai_agent" || section === "visitors" || section === "leads") {
+                if (
+                    section === "ai_agent" ||
+                    section === "visitors" ||
+                    section === "leads" ||
+                    section === "media" ||
+                    section === "settings"
+                ) {
                     setSection(null);
                     setStatus("Скажіть команду…");
                     return;
@@ -964,7 +1230,69 @@ export default function SimulationMode() {
                 setStatus("Скажіть команду…");
                 return;
             }
-            if (cmd.id === "blog" || cmd.id === "pages" || cmd.id === "media" || cmd.id === "leads" || cmd.id === "settings") {
+            if (cmd.id === "media") {
+                setSearchOpen(false);
+                setPageSearchOpen(false);
+                setSection("media");
+                setStatus("Медіа — завантаження бібліотеки…");
+                fetchMediaItems();
+                return;
+            }
+            if (cmd.id === "media_upload") {
+                setSection("media");
+                mediaFileInputRef.current?.click();
+                setStatus("Оберіть файл для завантаження у медіа");
+                return;
+            }
+            if (cmd.id === "media_gallery") {
+                setSection("media");
+                fetchMediaItems();
+                return;
+            }
+            if (cmd.id === "media_copy_url") {
+                copyMediaUrl();
+                return;
+            }
+            if (cmd.id === "media_delete") {
+                deleteMediaItem();
+                return;
+            }
+            if (cmd.id === "settings") {
+                setSearchOpen(false);
+                setPageSearchOpen(false);
+                setSection("settings");
+                setStatus("Налаштування — завантаження…");
+                fetchSettingsData();
+                return;
+            }
+            if (cmd.id === "settings_save") {
+                saveSettingsData();
+                return;
+            }
+            if (cmd.id === "settings_theme_season") {
+                const order = ["default", "winter", "spring", "summer", "autumn"];
+                const curIdx = order.indexOf(settingsData.themeSeason || "default");
+                const nextSeason = order[(curIdx + 1) % order.length];
+                saveSettingsData({ themeSeason: nextSeason });
+                return;
+            }
+            if (cmd.id === "settings_editor_theme") {
+                const nextTheme = settingsData.editorTheme === "dark" ? "light" : "dark";
+                saveSettingsData({ editorTheme: nextTheme });
+                return;
+            }
+            if (cmd.id === "settings_bg") {
+                const bgOrder = ["default", "glass", "nordic"];
+                const curBg = bgOrder.indexOf(settingsData.adminBg || "default");
+                const nextBg = bgOrder[(curBg + 1) % bgOrder.length];
+                saveSettingsData({ adminBg: nextBg });
+                return;
+            }
+            if (cmd.id === "settings_telegram_test") {
+                testTelegramNotification();
+                return;
+            }
+            if (cmd.id === "blog" || cmd.id === "pages" || cmd.id === "leads") {
                 setSearchOpen(false);
                 setPageSearchOpen(false);
                 setSection(cmd.id);
@@ -1027,6 +1355,7 @@ export default function SimulationMode() {
             draft,
             visitorsSummary,
             leads,
+            settingsData,
             fetchLeads,
             updateLeadStatus,
             exportLeadsCsv,
@@ -1037,6 +1366,12 @@ export default function SimulationMode() {
             openBlogSearch,
             openPageSearch,
             fetchVisitorsStats,
+            fetchMediaItems,
+            copyMediaUrl,
+            deleteMediaItem,
+            fetchSettingsData,
+            saveSettingsData,
+            testTelegramNotification,
         ]
     );
 
@@ -1518,6 +1853,41 @@ export default function SimulationMode() {
                 return;
             }
 
+            if (section === "media") {
+                const mediaCmd = parseMediaIndexCommand(text);
+                if (mediaCmd?.action === "select_index" && mediaItems.length) {
+                    const clamped = Math.min(Math.max(0, mediaCmd.index - 1), mediaItems.length - 1);
+                    const picked = mediaItems[clamped];
+                    const pid = picked._id || picked.id || resolveMediaUrl(picked) || String(clamped);
+                    setSelectedMediaId(pid);
+                    setStatus(`Обрано файл #${clamped + 1}: ${resolveMediaName(picked, clamped)}`);
+                    return;
+                }
+                if ((mediaCmd?.action === "next" || mediaCmd?.action === "prev") && mediaItems.length) {
+                    const curIndex = Math.max(
+                        0,
+                        mediaItems.findIndex(
+                            (m, i) => (m._id || m.id || resolveMediaUrl(m) || String(i)) === selectedMediaId
+                        )
+                    );
+                    const delta = mediaCmd.action === "next" ? 1 : -1;
+                    const nextIdx = (curIndex + delta + mediaItems.length) % mediaItems.length;
+                    const picked = mediaItems[nextIdx];
+                    const pid = picked._id || picked.id || resolveMediaUrl(picked) || String(nextIdx);
+                    setSelectedMediaId(pid);
+                    setStatus(`Обрано файл #${nextIdx + 1}: ${resolveMediaName(picked, nextIdx)}`);
+                    return;
+                }
+            }
+
+            if (section === "settings") {
+                const patchCmd = parseSettingsVoicePatch(text);
+                if (patchCmd?.patch) {
+                    saveSettingsData(patchCmd.patch);
+                    return;
+                }
+            }
+
             const pool = !section ? ROOT_HINTS : SECTIONS[section]?.hints || ROOT_HINTS;
             const cmd = matchCommand(text, pool);
             if (cmd) applyNavigate(cmd);
@@ -1530,8 +1900,13 @@ export default function SimulationMode() {
             section,
             pages,
             blogPosts,
+            mediaItems,
+            selectedMediaId,
             startPageFlow,
             openPostForEditing,
+            resolveMediaUrl,
+            resolveMediaName,
+            saveSettingsData,
             applyNavigate,
             applyWrite,
         ]
@@ -1567,6 +1942,12 @@ export default function SimulationMode() {
         if (section === "visitors") {
             return "Відвідувачі: скажіть «за сьогодні», «за тиждень», «оновити» або «відкрити аналітику».";
         }
+        if (section === "media") {
+            return "Медіа: завантажте файл, оберіть картку або скажіть «файл 2», «копіювати посилання», «видалити файл».";
+        }
+        if (section === "settings") {
+            return "Налаштування: змініть сезонну чи редакторну тему, перевірте Telegram або скажіть «зберегти налаштування».";
+        }
         if (section === "leads") {
             return "Заявки: оберіть картку зліва, змініть статус або скажіть «оновити», «в роботу», «виконано», «експорт».";
         }
@@ -1575,13 +1956,23 @@ export default function SimulationMode() {
                 ? "L.U.N.O.S. SPACE (сторінка): надиктуйте слаг, заголовок, текст або JSON блоків і скажіть «зберегти»."
                 : "L.U.N.O.S. SPACE: «виділи слово ...» → підсвітить «стерти виділене слово» та наступні збіги.";
         }
-        return "Натисніть на мікрофон і скажіть: «блог», «сторінки», «ai agent» або «відвідувачі»";
+        return "Натисніть на мікрофон і скажіть: «блог», «сторінки», «медіа», «налаштування», «ai agent» або «відвідувачі»";
     }, [mode, searchOpen, pageSearchOpen, pageMode, section]);
 
     const anyDrawerOpen = searchOpen || pageSearchOpen;
 
     return (
         <div className="fixed inset-0 z-[200] overflow-hidden bg-white">
+            <input
+                ref={mediaFileInputRef}
+                type="file"
+                className="hidden"
+                onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) uploadMediaFile(file);
+                    e.target.value = "";
+                }}
+            />
             <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -1723,7 +2114,214 @@ export default function SimulationMode() {
                             setStatus("Скажіть команду…");
                         }}
                     />
-                ) : mode === "navigate" && !anyDrawerOpen && section === "ai_agent" ? (
+                ) : mode === "navigate" && !anyDrawerOpen && section === "media" ? (
+                    <motion.div
+                        key="media-space-panel"
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 12 }}
+                        className="fixed bottom-20 left-1/2 z-30 w-[min(680px,calc(100vw-32px))] -translate-x-1/2 rounded-2xl border border-[#0A44CA]/15 bg-white/95 p-4 text-[#0A44CA] shadow-xl backdrop-blur-md"
+                    >
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <FolderOpen className="h-4 w-4 text-[#2563EB]" />
+                                <span className="text-[13.5px] font-bold">Медіабібліотека ({mediaItems.length})</span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() => mediaFileInputRef.current?.click()}
+                                    disabled={uploadingMedia}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A44CA] px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#0A44CA]/90 disabled:opacity-60"
+                                >
+                                    <Upload className="h-3.5 w-3.5" />
+                                    {uploadingMedia ? "Завантаження…" : "Завантажити"}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => fetchMediaItems()}
+                                    disabled={loadingMedia}
+                                    className="inline-flex items-center gap-1 rounded-xl border border-[#0A44CA]/15 bg-white px-2.5 py-1.5 text-[11.5px] font-medium text-[#0A44CA] hover:bg-[#0A44CA]/5"
+                                >
+                                    <RefreshCw className={`h-3.5 w-3.5 ${loadingMedia ? "animate-spin" : ""}`} />
+                                    Оновити
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => copyMediaUrl()}
+                                    className="inline-flex items-center gap-1 rounded-xl border border-[#0A44CA]/15 bg-white px-2.5 py-1.5 text-[11.5px] font-medium text-[#0A44CA] hover:bg-[#0A44CA]/5"
+                                >
+                                    <Copy className="h-3.5 w-3.5" />
+                                    Копіювати URL
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => deleteMediaItem()}
+                                    className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11.5px] font-medium text-red-600 hover:bg-red-100"
+                                >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    Видалити
+                                </button>
+                            </div>
+                        </div>
+
+                        {loadingMedia ? (
+                            <p className="py-6 text-center text-[12px] text-[#0A44CA]/60">Завантаження файлів…</p>
+                        ) : mediaItems.length === 0 ? (
+                            <p className="py-6 text-center text-[12px] text-[#0A44CA]/60">
+                                Файлів ще немає — натисніть «Завантажити» або скажіть «завантажити файл».
+                            </p>
+                        ) : (
+                            <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4">
+                                {mediaItems.map((item, idx) => {
+                                    const itemKey = item._id || item.id || resolveMediaUrl(item) || String(idx);
+                                    const isSelected = itemKey === (selectedMediaItem?._id || selectedMediaItem?.id || resolveMediaUrl(selectedMediaItem) || "0");
+                                    const url = resolveMediaUrl(item);
+                                    const name = resolveMediaName(item, idx);
+                                    const isImg = /\.(jpg|jpeg|png|webp|gif|avif|svg)(\?|$)/i.test(url || name) || String(item.mimeType || item.type || "").startsWith("image/");
+
+                                    return (
+                                        <button
+                                            key={itemKey}
+                                            type="button"
+                                            onClick={() => setSelectedMediaId(itemKey)}
+                                            className={
+                                                "group flex flex-col overflow-hidden rounded-xl border text-left transition " +
+                                                (isSelected
+                                                    ? "border-[#0A44CA] bg-[#0A44CA]/5 ring-2 ring-[#0A44CA]/25"
+                                                    : "border-[#0A44CA]/10 bg-white hover:border-[#0A44CA]/30")
+                                            }
+                                        >
+                                            <div className="flex h-20 w-full items-center justify-center bg-[#F4F7FF]">
+                                                {isImg && url ? (
+                                                    <img
+                                                        src={url}
+                                                        alt={name}
+                                                        className="h-full w-full object-cover"
+                                                        loading="lazy"
+                                                    />
+                                                ) : (
+                                                    <ImageIcon className="h-6 w-6 text-[#0A44CA]/45" />
+                                                )}
+                                            </div>
+                                            <div className="p-2">
+                                                <p className="truncate text-[11px] font-semibold text-[#0A44CA]">
+                                                    #{idx + 1} {name}
+                                                </p>
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {copiedMediaUrl ? (
+                            <p className="mt-2 truncate text-[11px] text-emerald-700">
+                                Останнє посилання: {copiedMediaUrl}
+                            </p>
+                        ) : null}
+                    </motion.div>
+                ) : mode === "navigate" && !anyDrawerOpen && section === "settings" ? (
+                    <motion.div
+                        key="settings-space-panel"
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 12 }}
+                        className="fixed bottom-20 left-1/2 z-30 w-[min(640px,calc(100vw-32px))] -translate-x-1/2 rounded-2xl border border-[#0A44CA]/15 bg-white/95 p-4 text-[#0A44CA] shadow-xl backdrop-blur-md"
+                    >
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <Sliders className="h-4 w-4 text-[#2563EB]" />
+                                <span className="text-[13.5px] font-bold">Налаштування системи</span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() => testTelegramNotification()}
+                                    disabled={testingTelegram}
+                                    className="inline-flex items-center gap-1 rounded-xl border border-[#0A44CA]/15 bg-white px-2.5 py-1.5 text-[11.5px] font-medium text-[#0A44CA] hover:bg-[#0A44CA]/5"
+                                >
+                                    <Send className="h-3.5 w-3.5" />
+                                    {testingTelegram ? "Надсилання…" : "Тест Telegram"}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => saveSettingsData()}
+                                    disabled={savingSettings}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A44CA] px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#0A44CA]/90 disabled:opacity-60"
+                                >
+                                    <Check className="h-3.5 w-3.5" />
+                                    {savingSettings ? "Збереження…" : "Зберегти"}
+                                </button>
+                            </div>
+                        </div>
+
+                        {loadingSettings ? (
+                            <p className="py-5 text-center text-[12px] text-[#0A44CA]/60">Завантаження налаштувань…</p>
+                        ) : (
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <label className="flex flex-col gap-1 text-[11.5px] font-medium">
+                                    <span>Сезонна тема</span>
+                                    <select
+                                        value={settingsData.themeSeason || "default"}
+                                        onChange={(e) =>
+                                            setSettingsData((prev) => ({ ...prev, themeSeason: e.target.value }))
+                                        }
+                                        className="rounded-xl border border-[#0A44CA]/15 bg-white px-3 py-2 text-[12px] text-[#0A44CA] outline-none focus:border-[#0A44CA]"
+                                    >
+                                        <option value="default">Базова (стандарт)</option>
+                                        <option value="winter">Зима</option>
+                                        <option value="spring">Весна</option>
+                                        <option value="summer">Літо</option>
+                                        <option value="autumn">Осінь</option>
+                                    </select>
+                                </label>
+
+                                <label className="flex flex-col gap-1 text-[11.5px] font-medium">
+                                    <span>Тема редактора / адмінки</span>
+                                    <select
+                                        value={settingsData.editorTheme || "light"}
+                                        onChange={(e) =>
+                                            setSettingsData((prev) => ({ ...prev, editorTheme: e.target.value }))
+                                        }
+                                        className="rounded-xl border border-[#0A44CA]/15 bg-white px-3 py-2 text-[12px] text-[#0A44CA] outline-none focus:border-[#0A44CA]"
+                                    >
+                                        <option value="light">Світла (Light)</option>
+                                        <option value="dark">Темна (Dark)</option>
+                                    </select>
+                                </label>
+
+                                <label className="flex flex-col gap-1 text-[11.5px] font-medium">
+                                    <span>Контактний телефон</span>
+                                    <input
+                                        type="text"
+                                        value={settingsData.phone || ""}
+                                        onChange={(e) =>
+                                            setSettingsData((prev) => ({ ...prev, phone: e.target.value }))
+                                        }
+                                        placeholder="+380..."
+                                        className="rounded-xl border border-[#0A44CA]/15 bg-white px-3 py-2 text-[12px] text-[#0A44CA] outline-none focus:border-[#0A44CA]"
+                                    />
+                                </label>
+
+                                <label className="flex flex-col gap-1 text-[11.5px] font-medium">
+                                    <span>Стиль фону</span>
+                                    <select
+                                        value={settingsData.adminBg || "default"}
+                                        onChange={(e) =>
+                                            setSettingsData((prev) => ({ ...prev, adminBg: e.target.value }))
+                                        }
+                                        className="rounded-xl border border-[#0A44CA]/15 bg-white px-3 py-2 text-[12px] text-[#0A44CA] outline-none focus:border-[#0A44CA]"
+                                    >
+                                        <option value="default">Класична сітка</option>
+                                        <option value="glass">Glassmorphism</option>
+                                        <option value="nordic">Scandinavian</option>
+                                    </select>
+                                </label>
+                            </div>
+                        )}
+                    </motion.div>
+                ) : 
                     <motion.div
                         key="card-ai_agent"
                         initial={{ opacity: 0, y: 16 }}
