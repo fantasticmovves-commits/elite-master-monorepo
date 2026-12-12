@@ -7,25 +7,24 @@ function seeded(i) {
 }
 
 /**
- * Floating hint "clouds" with chaotic drift.
+ * Floating hints on elliptical orbits with pulse on active.
  */
-export default function HintClouds({ hints = [], title = "" }) {
+export default function HintClouds({ hints = [], title = "", activeId = null }) {
     const layout = useMemo(() => {
+        const cx = 50;
+        const cy = 48;
         return hints.map((h, i) => {
-            const r1 = seeded(i + 1);
-            const r2 = seeded(i + 17);
-            const r3 = seeded(i + 33);
-            // Keep away from center orb (~middle of screen)
-            const side = i % 2 === 0 ? -1 : 1;
-            const left = 8 + r1 * 28 + (side > 0 ? 52 : 0);
-            const top = 22 + r2 * 56;
+            const angle = (i / Math.max(hints.length, 1)) * Math.PI * 2;
+            const rx = 28 + seeded(i + 3) * 8;
+            const ry = 18 + seeded(i + 7) * 6;
+            const duration = 12 + seeded(i + 11) * 6;
             return {
                 ...h,
-                left: `${Math.min(Math.max(left, 4), 78)}%`,
-                top: `${Math.min(Math.max(top, 22), 76)}%`,
-                duration: 7 + r3 * 6,
-                delay: r1 * 0.4,
-                rotate: (r2 - 0.5) * 8,
+                angle,
+                rx,
+                ry,
+                duration,
+                delay: seeded(i + 5) * 0.5,
             };
         });
     }, [hints]);
@@ -36,38 +35,58 @@ export default function HintClouds({ hints = [], title = "" }) {
                 <motion.p
                     initial={{ opacity: 0, y: -12 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="absolute left-1/2 top-24 z-10 -translate-x-1/2 font-serif text-2xl font-medium tracking-tight text-[#0A44CA]/80"
+                    className="absolute left-1/2 top-20 z-10 -translate-x-1/2 font-serif text-2xl font-medium tracking-tight text-[#0A44CA]/80"
                 >
                     {title}
                 </motion.p>
             ) : null}
 
-            {layout.map((h) => (
-                <motion.div
-                    key={h.id}
-                    initial={{ opacity: 0, scale: 0.7 }}
-                    animate={{
-                        opacity: 1,
-                        scale: 1,
-                        x: [0, 18, -12, 8, 0],
-                        y: [0, -14, 10, -6, 0],
-                        rotate: [h.rotate, h.rotate + 3, h.rotate - 2, h.rotate],
-                    }}
-                    transition={{
-                        opacity: { duration: 0.5, delay: h.delay },
-                        scale: { duration: 0.55, delay: h.delay },
-                        x: { duration: h.duration, repeat: Infinity, ease: "easeInOut" },
-                        y: { duration: h.duration * 1.1, repeat: Infinity, ease: "easeInOut" },
-                        rotate: { duration: h.duration * 1.3, repeat: Infinity, ease: "easeInOut" },
-                    }}
-                    className="absolute z-[5]"
-                    style={{ left: h.left, top: h.top }}
-                >
-                    <div className="rounded-full border border-[#0A44CA]/12 bg-white/90 px-5 py-3 shadow-[0_12px_40px_rgba(10,68,202,0.12)] backdrop-blur-md">
-                        <span className="font-serif text-[17px] font-medium tracking-tight text-[#0A44CA]">{h.label}</span>
-                    </div>
-                </motion.div>
-            ))}
+            {layout.map((h) => {
+                const isActive = h.id === activeId;
+                return (
+                    <motion.div
+                        key={h.id}
+                        initial={{ opacity: 0, scale: 0.6 }}
+                        animate={{
+                            opacity: 1,
+                            scale: isActive ? [1, 1.08, 1] : 1,
+                            x: [
+                                Math.cos(h.angle) * h.rx + "%",
+                                Math.cos(h.angle + 0.4) * h.rx + "%",
+                                Math.cos(h.angle + 0.8) * h.rx + "%",
+                                Math.cos(h.angle + 1.2) * h.rx + "%",
+                                Math.cos(h.angle) * h.rx + "%",
+                            ],
+                            y: [
+                                Math.sin(h.angle) * h.ry + "%",
+                                Math.sin(h.angle + 0.4) * h.ry + "%",
+                                Math.sin(h.angle + 0.8) * h.ry + "%",
+                                Math.sin(h.angle + 1.2) * h.ry + "%",
+                                Math.sin(h.angle) * h.ry + "%",
+                            ],
+                        }}
+                        transition={{
+                            opacity: { duration: 0.4, delay: h.delay },
+                            scale: isActive
+                                ? { duration: 1.2, repeat: Infinity, ease: "easeInOut" }
+                                : { duration: 0.4 },
+                            x: { duration: h.duration, repeat: Infinity, ease: "linear" },
+                            y: { duration: h.duration, repeat: Infinity, ease: "linear" },
+                        }}
+                        className="absolute left-1/2 top-1/2 z-[5] -translate-x-1/2 -translate-y-1/2"
+                    >
+                        <div
+                            className={`rounded-full border px-5 py-3 shadow-lg backdrop-blur-md transition-all ${
+                                isActive
+                                    ? "border-[#0A44CA] bg-[#0A44CA] text-white shadow-[0_0_24px_rgba(10,68,202,0.45)]"
+                                    : "border-[#0A44CA]/15 bg-white/90 text-[#0A44CA] shadow-[0_12px_40px_rgba(10,68,202,0.12)]"
+                            }`}
+                        >
+                            <span className="font-serif text-[16px] font-medium tracking-tight">{h.label}</span>
+                        </div>
+                    </motion.div>
+                );
+            })}
         </div>
     );
 }
