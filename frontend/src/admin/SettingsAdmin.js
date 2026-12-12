@@ -112,7 +112,17 @@ export default function SettingsAdmin() {
     });
 
     useEffect(() => {
-        if (data && !dirty) setForm({ ...EMPTY, ...data });
+        if (data && !dirty) {
+            setForm({
+                ...EMPTY,
+                ...data,
+                custom_code: {
+                    css: data.custom_code?.css ?? EMPTY.custom_code?.css ?? "",
+                    js: data.custom_code?.js ?? EMPTY.custom_code?.js ?? "",
+                },
+                phones: Array.isArray(data.phones) ? data.phones : [],
+            });
+        }
     }, [data, dirty]);
 
     const save = useMutation({
@@ -146,12 +156,30 @@ export default function SettingsAdmin() {
     };
 
     return (
-        <div className="mx-auto max-w-3xl" data-testid="admin-settings-page">
-            <div className="admin-subbar -mx-5 flex items-center justify-between px-5 py-3 md:-mx-8 md:px-8">
+        <div className="relative space-y-6" data-testid="admin-settings-page">
+            <style>{`
+                @keyframes emSetIn {
+                    from { opacity: 0; transform: translateY(12px) scale(.98); }
+                    to { opacity: 1; transform: translateY(0) scale(1); }
+                }
+                .em-set-tile { animation: emSetIn .55s cubic-bezier(.22,1,.36,1) both; }
+                @keyframes emSetSoft {
+                    0%,100% { transform: translate(0,0); }
+                    50% { transform: translate(10px,-8px); }
+                }
+                .em-set-blob { animation: emSetSoft 11s ease-in-out infinite; }
+            `}</style>
+            <div className="pointer-events-none absolute -left-16 -top-8 h-56 w-56 rounded-full bg-sky-200/40 blur-3xl em-set-blob" />
+            <div className="pointer-events-none absolute right-0 top-20 h-64 w-64 rounded-full bg-violet-200/30 blur-3xl em-set-blob" style={{ animationDelay: "1.5s" }} />
+
+            <div className="relative flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <div className="admin-accent-bar mb-2.5" aria-hidden="true" />
-                    <h1 className="font-serif text-3xl font-medium tracking-tight">Налаштування сайту</h1>
-                    <p className="mt-1 text-[13.5px] text-muted-foreground">Контакти, тема редакторів, сезонна тема, сповіщення та SEO</p>
+                    <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-sky-100 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-600 shadow-sm">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Control center
+                    </div>
+                    <h1 className="font-serif text-4xl font-medium tracking-tight text-slate-900 md:text-[2.75rem]">Налаштування</h1>
+                    <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-slate-500">Контакти, теми, фон адмінки, custom CSS/JS і сповіщення</p>
                 </div>
                 <button
                     onClick={() => save.mutate()}
@@ -165,10 +193,10 @@ export default function SettingsAdmin() {
                 </button>
             </div>
 
-            <div className="mt-6 space-y-5">
-                <div className="space-y-4 admin-card p-5" data-testid="admin-editor-theme-card">
+            <div className="relative mt-2 space-y-4">
+                <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur" data-testid="admin-editor-theme-card">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500">
                             <Sparkles className="h-4 w-4" aria-hidden="true" />
                             Тема адмінки в стилі редакторів (Ghost / Notion / Tiptap)
                         </p>
@@ -229,25 +257,25 @@ export default function SettingsAdmin() {
                                             </span>
                                             {active ? <Check className="h-4 w-4 text-accent" aria-hidden="true" /> : null}
                                         </span>
-                                        <span className="mt-1 block text-[12px] leading-snug text-muted-foreground">{opt.hint}</span>
+                                        <span className="mt-1 block text-[12px] leading-snug text-slate-500">{opt.hint}</span>
                                     </div>
                                 </button>
                             );
                         })}
                     </div>
-                    <p className="text-[12.5px] text-muted-foreground">
+                    <p className="text-[12.5px] text-slate-500">
                         Перемикає характер робочої області адмінки, карток, топбару та полів введення — натисніть «Зберегти», щоб закріпити вибір у базі.
                     </p>
                 </div>
 
-                <div className="space-y-4 admin-card p-5">
-                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Бренд</p>
+                <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Бренд</p>
                     <LangField label="Назва компанії" value={form.brand} onChange={(v) => set({ brand: v })} />
                     <LangField label="Слоган" value={form.tagline} onChange={(v) => set({ tagline: v })} />
                 </div>
 
-                <div className="space-y-4 admin-card p-5" data-testid="theme-card">
-                    <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur" data-testid="theme-card">
+                    <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500">
                         <Palette className="h-4 w-4" aria-hidden="true" />
                         Стиль сайту (сезонна тема)
                     </p>
@@ -270,19 +298,19 @@ export default function SettingsAdmin() {
                                             {opt.label}
                                             {active ? <Check className="h-4 w-4 text-accent" aria-hidden="true" /> : null}
                                         </span>
-                                        <span className="block text-[12px] text-muted-foreground">{opt.hint}</span>
+                                        <span className="block text-[12px] text-slate-500">{opt.hint}</span>
                                     </span>
                                 </button>
                             );
                         })}
                     </div>
-                    <p className="text-[12.5px] text-muted-foreground">
+                    <p className="text-[12.5px] text-slate-500">
                         Змінюється акцентний колір сайту: кнопки, посилання, іконки. «Авто» сам перемикає тему за календарем — весна: березень–травень, літо: червень–серпень, осінь: вересень–листопад, зима: грудень–лютий.
                     </p>
                 </div>
 
-                <div className="space-y-4 admin-card p-5" data-testid="admin-bg-card">
-                    <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur" data-testid="admin-bg-card">
+                    <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500">
                         <Wallpaper className="h-4 w-4" aria-hidden="true" />
                         Фон адмін-панелі
                     </p>
@@ -295,7 +323,7 @@ export default function SettingsAdmin() {
                                     key={opt.key}
                                     onClick={() => set({ admin_bg: opt.key })}
                                     className={`overflow-hidden rounded-xl border text-left transition-all ${
-                                        active ? "border-accent ring-2 ring-accent/30" : "border-border hover:border-accent/40"
+                                        active ? "border-sky-400 ring-2 ring-sky-200 shadow-md" : "border-border hover:border-accent/40"
                                     }`}
                                     data-testid={`admin-bg-option-${opt.key}`}
                                 >
@@ -305,19 +333,19 @@ export default function SettingsAdmin() {
                                             {opt.label}
                                             {active ? <Check className="h-4 w-4 text-accent" aria-hidden="true" /> : null}
                                         </span>
-                                        <span className="block text-[11.5px] text-muted-foreground">{opt.hint}</span>
+                                        <span className="block text-[11.5px] text-slate-500">{opt.hint}</span>
                                     </span>
                                 </button>
                             );
                         })}
                     </div>
-                    <p className="text-[12.5px] text-muted-foreground">
+                    <p className="text-[12.5px] text-slate-500">
                         Змінюється лише фон вашої адмін-панелі — відвідувачі сайту цього не бачать. Темні й неонові варіанти автоматично адаптують картки та текст для читабельності.
                     </p>
                 </div>
 
-                <div className="space-y-4 admin-card p-5" data-testid="admin-sidebar-bg-card">
-                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Фон лівої панелі (меню)</p>
+                <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur" data-testid="admin-sidebar-bg-card">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Фон лівої панелі (меню)</p>
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {[
                             { key: "classic", label: "Classic", hint: "Темний metro з кольоровими плямами", color: "linear-gradient(160deg,#0D1015 0%,#152038 100%)", anim: false },
@@ -334,7 +362,7 @@ export default function SettingsAdmin() {
                                     type="button"
                                     onClick={() => set({ admin_sidebar_bg: opt.key })}
                                     className={`overflow-hidden rounded-xl border text-left transition-all ${
-                                        active ? "border-accent ring-2 ring-accent/30" : "border-border hover:border-accent/40"
+                                        active ? "border-sky-400 ring-2 ring-sky-200 shadow-md" : "border-border hover:border-accent/40"
                                     }`}
                                     data-testid={`admin-sidebar-bg-${opt.key}`}
                                 >
@@ -350,19 +378,19 @@ export default function SettingsAdmin() {
                                             {opt.label}
                                             {active ? <Check className="h-4 w-4 text-accent" aria-hidden="true" /> : null}
                                         </span>
-                                        <span className="block text-[11.5px] text-muted-foreground">{opt.hint}</span>
+                                        <span className="block text-[11.5px] text-slate-500">{opt.hint}</span>
                                     </span>
                                 </button>
                             );
                         })}
                     </div>
-                    <p className="text-[12.5px] text-muted-foreground">
+                    <p className="text-[12.5px] text-slate-500">
                         Тільки ліва колонка з плитками меню. Snow city і Fireflies — з анімацією (поважає reduced-motion системи).
                     </p>
                 </div>
 
-                <div className="space-y-4 admin-card p-5" data-testid="admin-nav-style-card">
-                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Стиль плиток меню</p>
+                <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur" data-testid="admin-nav-style-card">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Стиль плиток меню</p>
                     <div className="grid gap-2 sm:grid-cols-2">
                         {[
                             { key: "classic", label: "Classic", hint: "Кольорові metro-плитки" },
@@ -380,12 +408,12 @@ export default function SettingsAdmin() {
                                     type="button"
                                     onClick={() => set({ admin_nav_style: opt.key, admin_nav_glass: opt.key === "glass" })}
                                     className={`rounded-xl border p-3 text-left transition-all ${
-                                        active ? "border-accent ring-2 ring-accent/30" : "border-border hover:border-accent/40"
+                                        active ? "border-sky-400 ring-2 ring-sky-200 shadow-md" : "border-border hover:border-accent/40"
                                     }`}
                                     data-testid={`admin-nav-style-${opt.key}`}
                                 >
                                     <span className="block text-[13.5px] font-semibold">{opt.label}</span>
-                                    <span className="block text-[11.5px] text-muted-foreground">{opt.hint}</span>
+                                    <span className="block text-[11.5px] text-slate-500">{opt.hint}</span>
                                 </button>
                             );
                         })}
@@ -400,15 +428,15 @@ export default function SettingsAdmin() {
                         />
                         <span>
                             <span className="block text-[14px] font-semibold">Bento sizes</span>
-                            <span className="mt-1 block text-[12.5px] text-muted-foreground">
+                            <span className="mt-1 block text-[12.5px] text-slate-500">
                                 Різні розміри плиток (ширші/вищі), як у bento-grid. Форма скруглення лишається.
                             </span>
                         </span>
                     </label>
                 </div>
 
-                <div className="space-y-4 admin-card p-5">
-                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Контакти</p>
+                <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Контакти</p>
                     <StringListField label="Телефони" items={form.phones} onChange={(v) => set({ phones: v })} placeholder="(044) 466 66 32" />
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5">
@@ -432,9 +460,9 @@ export default function SettingsAdmin() {
                     <LangField label="Години роботи" value={form.hours} onChange={(v) => set({ hours: v })} />
                 </div>
 
-                <div className="space-y-4 admin-card p-5" data-testid="custom-code-card">
-                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Власний код (CSS / JS)</p>
-                    <p className="text-[12.5px] text-muted-foreground">
+                <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur" data-testid="custom-code-card">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Власний код (CSS / JS)</p>
+                    <p className="text-[12.5px] text-slate-500">
                         Ці стилі й скрипти підвантажуються тільки на публічних сторінках сайту. В адмінці вони не виконуються.
                     </p>
                     <div className="space-y-1.5">
@@ -461,17 +489,17 @@ export default function SettingsAdmin() {
                     </div>
                 </div>
 
-                <div className="space-y-4 admin-card p-5">
-                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Заявки — email</p>
+                <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Заявки — email</p>
                     <div className="space-y-1.5">
                         <Label>Email для листів про нові заявки та відгуки</Label>
                         <Input value={form.notify_email} onChange={(e) => set({ notify_email: e.target.value })} placeholder="elite.mastergp@gmail.com" data-testid="settings-notify-email-input" />
-                        <p className="text-[12.5px] text-muted-foreground">На цю адресу приходитиме лист щоразу, коли клієнт залишає заявку чи відгук на сайті. Усе також зберігається в розділі «Заявки».</p>
+                        <p className="text-[12.5px] text-slate-500">На цю адресу приходитиме лист щоразу, коли клієнт залишає заявку чи відгук на сайті. Усе також зберігається в розділі «Заявки».</p>
                     </div>
                 </div>
 
-                <div className="space-y-4 admin-card p-5">
-                    <p className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">Заявки — Telegram</p>
+                <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Заявки — Telegram</p>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5">
                             <Label>Токен бота</Label>
@@ -482,13 +510,13 @@ export default function SettingsAdmin() {
                             <Input value={form.telegram_chat_id} onChange={(e) => set({ telegram_chat_id: e.target.value })} placeholder="123456789" data-testid="settings-telegram-chatid-input" />
                         </div>
                     </div>
-                    <p className="text-[12.5px] text-muted-foreground">
+                    <p className="text-[12.5px] text-slate-500">
                         Створіть бота через @BotFather у Telegram і вставте токен. Щоб дізнатись chat ID — напишіть боту будь-яке повідомлення і запитайте @userinfobot, або використайте ID групи, куди додано бота. Порожні поля — сповіщення в Telegram вимкнені.
                     </p>
                     <button
                         onClick={() => testTelegram.mutate()}
                         disabled={testTelegram.isPending}
-                        className="inline-flex items-center gap-2 rounded-full border border-border px-5 py-2.5 text-[14px] font-semibold transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-2.5 text-[14px] font-semibold text-slate-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-sky-300 hover:text-sky-700 disabled:opacity-50"
                         data-testid="settings-telegram-test-button"
                     >
                         <Send className="h-4 w-4" aria-hidden="true" />
