@@ -1,0 +1,42 @@
+html[data-admin-editor-theme="lunas_space"] body {
+    background-color: var(--em-editor-surface, #080D1A);
+    background-image:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.14), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(129, 140, 248, 0.14), transparent 42%),
+        linear-gradient(rgba(148, 163, 200, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 200, 0.04) 1px, transparent 1px);
+    background-size: auto, auto, 32px 32px, 32px 32px;
+    color: var(--em-editor-ink, #F1F5FF);
+}
+
+html[data-admin-editor-theme="lunas_space"] [data-testid="admin-header"],
+html[data-admin-editor-theme="lunas_space"] .admin-topbar,
+html[data-admin-editor-theme="lunas_space"] header {
+    background: rgba(10, 17, 34, 0.82) !important;
+    backdrop-filter: blur(18px);
+    border-color: rgba(56, 189, 248, 0.22) !important;
+    color: var(--em-editor-ink, #F1F5FF) !important;
+}
+
+html[data-admin-editor-theme="lunas_space"] .bg-white,
+html[data-admin-editor-theme="lunas_space"] .bg-background {
+    background-color: rgba(14, 23, 45, 0.78) !important;
+    color: var(--em-editor-ink, #F1F5FF) !important;
+    border-color: rgba(56, 189, 248, 0.18) !important;
+    box-shadow: var(--em-editor-glow, 0 0 28px rgba(56, 189, 248, 0.16));
+}
+
+html[data-admin-editor-theme="lunas_space"] input,
+html[data-admin-editor-theme="lunas_space"] select,
+html[data-admin-editor-theme="lunas_space"] textarea {
+    background-color: rgba(8, 13, 26, 0.75) !important;
+    color: var(--em-editor-ink, #F1F5FF) !important;
+    border-color: rgba(56, 189, 248, 0.25) !important;
+}
+
+html[data-admin-editor-theme="lunas_space"] table,
+html[data-admin-editor-theme="lunas_space"] tr,
+html[data-admin-editor-theme="lunas_space"] th,
+html[data-admin-editor-theme="lunas_space"] td {
+    border-color: rgba(56, 189, 248, 0.14) !important;
+}
