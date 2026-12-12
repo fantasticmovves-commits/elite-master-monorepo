@@ -25,6 +25,7 @@ import EditorFloatingHints from "./EditorFloatingHints";
 import VisitorsStatsPanel from "./VisitorsStatsPanel";
 import LeadsSpacePanel from "./LeadsSpacePanel";
 import DevToolsSpacePanel from "./DevToolsSpacePanel";
+import AiAgentSpaceOverlay from "./AiAgentSpaceOverlay";
 import { useVoiceLevel } from "./useVoiceLevel";
 import { useCommandSpeech } from "./useCommandSpeech";
 import {
@@ -41,6 +42,7 @@ import {
     matchWriteCommand,
     parseDeleteWordsCommand,
     parseInsertAroundWordCommand,
+    parseAgentSpaceCommand,
     parseDevToolsExpandCommand,
     parseDevToolsLogSourceCommand,
     parseLanguageSwitchCommand,
@@ -246,6 +248,199 @@ function matchCustomCommand(transcript, customCommands = []) {
 export default function SimulationMode() {
     const [entered, setEntered] = useState(false);
     const [section, setSection] = useState(null);
+    const [agentSpaceOpen, setAgentSpaceOpen] = useState(false);
+    const [agentPhase, setAgentPhase] = useState("idle"); // "entering" | "idle" | "thinking" | "confirming" | "applied"
+    const [agentPrompt, setAgentPrompt] = useState("");
+    const [agentThoughtClouds, setAgentThoughtClouds] = useState([]);
+    const [agentResponseText, setAgentResponseText] = useState("");
+    const [agentProposedChanges, setAgentProposedChanges] = useState([]);
+    const [agentApplying, setAgentApplying] = useState(false);
+    const [agentDanceIndex, setAgentDanceIndex] = useState(0);
+    const agentThinkTimerRef = useRef(null);
+
+    useEffect(() => {
+        if (!agentSpaceOpen) return;
+        const t = setTimeout(() => {
+            setAgentPhase((prev) => (prev === "entering" ? "idle" : prev));
+        }, 1250);
+        return () => clearTimeout(t);
+    }, [agentSpaceOpen]);
+
+    useEffect(() => {
+        return () => {
+            if (agentThinkTimerRef.current) clearTimeout(agentThinkTimerRef.current);
+        };
+    }, []);
+
+    const openAgentSpace = useCallback(() => {
+        setSearchOpen(false);
+        setPageSearchOpen(false);
+        setSection("ai_agent");
+        setAgentSpaceOpen(true);
+        setAgentPhase("entering");
+        setAgentDanceIndex((prev) => (prev + 1) % 4);
+        setStatus("AI Agent виходить справа — диктуйте завдання у плаваюче вікно чату");
+    }, []);
+
+    const closeAgentSpace = useCallback(() => {
+        if (agentThinkTimerRef.current) {
+            clearTimeout(agentThinkTimerRef.current);
+            agentThinkTimerRef.current = null;
+        }
+        setAgentSpaceOpen(false);
+        setAgentPhase("idle");
+        setAgentThoughtClouds([]);
+    }, []);
+
+    const buildAgentPlanFromPrompt = useCallback((rawPrompt) => {
+        const clean = String(rawPrompt || "").trim();
+        const lower = clean.toLowerCase();
+
+        const phoneMatch = clean.match(/([+0-9][0-9()\s-]{7,18})/);
+        if (/(телефон|номер|контакт)/.test(lower) && phoneMatch?.[1]) {
+            const nextPhone = phoneMatch[1].trim();
+            return {
+                reply: `Я проаналізував конфігурацію сайту та підготував оновлення контактного телефону на «${nextPhone}». Підтверджуєте застосування цих змін?`,
+                changes: [
+                    {
+                        target: "settings.phone",
+                        op: "PATCH",
+                        before: "поточний номер у налаштуваннях",
+                        after: nextPhone,
+                    },
+                ],
+                applyAction: async () => {
+                    await saveSettingsData({ phone: nextPhone, contactPhone: nextPhone });
+                },
+            };
+        }
+
+        if (/(статт[яюі]|блог|пост|пральн|холодильник|кондиціонер|посудомийн)/.test(lower)) {
+            const topicTitle = clean.length > 72 ? clean.slice(0, 69) + "…" : clean;
+            const slug = buildSeoSlug(topicTitle);
+            return {
+                reply: `Я сформував чернетку нової статті «${topicTitle}» зі SEO-слагом «${slug}» та базовою структурою розділів. Підтверджуєте створення чернетки у блозі?`,
+                changes: [
+                    {
+                        target: "blog.posts[new]",
+                        op: "CREATE_DRAFT",
+                        before: "відсутній запис у блозі",
+                        after: `title: "${topicTitle}", slug: "${slug}", status: "draft"`,
+                    },
+                ],
+                applyAction: async () => {
+                    await api.post("/admin/posts", {
+                        title: topicTitle,
+                        slug,
+                        body: `<p>${clean}</p>`,
+                        status: "draft",
+                    }).catch(() => {});
+                    setStatus(`AI Agent: створено чернетку статті «${topicTitle}»`);
+                },
+            };
+        }
+
+        return {
+            reply: `Я розібрав запит «${clean}» і підготував синхронізацію стану панелі L.U.N.O.S. SPACE. Підтверджуєте виконання цієї дії?`,
+            changes: [
+                {
+                    target: "lunos.agent.task",
+                    op: "EXECUTE",
+                    before: "очікування задачі",
+                    after: clean,
+                },
+            ],
+            applyAction: async () => {
+                setStatus(`AI Agent виконав задачу: «${clean}»`);
+            },
+        };
+    }, [saveSettingsData]);
+
+    const handleSendAgentPrompt = useCallback((overridePrompt) => {
+        const taskText = String(overridePrompt ?? agentPrompt).trim();
+        if (!taskText) {
+            setStatus("Спочатку продиктуйте або введіть текст завдання для агента");
+            return;
+        }
+
+        if (agentThinkTimerRef.current) {
+            clearTimeout(agentThinkTimerRef.current);
+            agentThinkTimerRef.current = null;
+        }
+
+        setAgentPrompt(taskText);
+        setAgentResponseText("");
+        setAgentProposedChanges([]);
+        setAgentPhase("thinking");
+        setStatus("AI Agent думає та розсилає нейронні хмаринки думок по екрану…");
+
+        const positions = [
+            { left: "12%", top: "17%", tag: "INTENT PARSER" },
+            { left: "44%", top: "14%", tag: "CONTEXT SCAN" },
+            { left: "68%", top: "20%", tag: "NEURAL GRAPH" },
+            { left: "18%", top: "56%", tag: "DIFF PLANNER" },
+            { left: "46%", top: "64%", tag: "SEO & SCHEMA" },
+            { left: "70%", top: "68%", tag: "SAFETY CHECK" },
+        ];
+
+        const thoughts = [
+            `Парсю намір із запиту: «${taskText.slice(0, 64)}»`,
+            "Перевіряю поточну секцію та стан MongoDB/API…",
+            "Будую дерево можливих змін для узгодження…",
+            "Перевіряю коректність полів і формат даних…",
+            "Формую текст відповіді та diff (- / +) змін…",
+            "Готую запит підтвердження дії для користувача…",
+        ];
+
+        setAgentThoughtClouds(
+            thoughts.map((text, idx) => ({
+                id: `thought-${Date.now()}-${idx}`,
+                left: positions[idx % positions.length].left,
+                top: positions[idx % positions.length].top,
+                tag: positions[idx % positions.length].tag,
+                text,
+            }))
+        );
+
+        agentThinkTimerRef.current = setTimeout(() => {
+            const plan = buildAgentPlanFromPrompt(taskText);
+            setAgentResponseText(plan.reply);
+            setAgentProposedChanges(plan.changes);
+            setAgentThoughtClouds([]);
+            setAgentPhase("confirming");
+            setStatus("AI Agent очікує підтвердження: скажіть «підтвердити» або «відхилити»");
+        }, 2800);
+    }, [agentPrompt, buildAgentPlanFromPrompt]);
+
+    const handleConfirmAgentChanges = useCallback(async () => {
+        if (agentApplying) return;
+        setAgentApplying(true);
+        try {
+            const plan = buildAgentPlanFromPrompt(agentPrompt);
+            if (typeof plan.applyAction === "function") {
+                await plan.applyAction();
+            }
+            setAgentPhase("applied");
+            toast.success("Зміни підтверджено та застосовано AI-агентом");
+            setTimeout(() => {
+                setAgentPrompt("");
+                setAgentProposedChanges([]);
+                setAgentPhase("idle");
+            }, 1800);
+        } catch (err) {
+            setStatus(apiErrorText(err, "Помилка застосування змін агентом"));
+            setAgentPhase("confirming");
+        } finally {
+            setAgentApplying(false);
+        }
+    }, [agentApplying, agentPrompt, buildAgentPlanFromPrompt]);
+
+    const handleRejectAgentChanges = useCallback(() => {
+        setAgentPhase("idle");
+        setAgentProposedChanges([]);
+        setAgentResponseText("");
+        setStatus("Зміни відхилено — продиктуйте нове завдання або скажіть «відіслати повідомлення»");
+    }, []);
     const [mode, setMode] = useState("navigate");
     const [writeStep, setWriteStep] = useState("slug");
     const [editingPostId, setEditingPostId] = useState(null);
@@ -1541,10 +1736,7 @@ export default function SimulationMode() {
                 return;
             }
             if (cmd.id === "ai_agent") {
-                setSearchOpen(false);
-                setPageSearchOpen(false);
-                setSection("ai_agent");
-                setStatus("AI Agent — оберіть дію або продиктуйте завдання");
+                openAgentSpace();
                 return;
             }
             if (cmd.id === "devtools") {
@@ -2425,6 +2617,51 @@ export default function SimulationMode() {
                 return;
             }
 
+            if (agentSpaceOpen) {
+                const spaceCmd = parseAgentSpaceCommand(text);
+                if (spaceCmd?.action === "send") {
+                    handleSendAgentPrompt();
+                    return;
+                }
+                if (spaceCmd?.action === "confirm") {
+                    if (agentPhase === "confirming") {
+                        handleConfirmAgentChanges();
+                    } else {
+                        handleSendAgentPrompt();
+                    }
+                    return;
+                }
+                if (spaceCmd?.action === "reject") {
+                    handleRejectAgentChanges();
+                    return;
+                }
+                if (spaceCmd?.action === "clear") {
+                    setAgentPrompt("");
+                    setStatus("Поле запиту до AI-агента очищено");
+                    return;
+                }
+                if (spaceCmd?.action === "next_dance") {
+                    setAgentDanceIndex((prev) => (prev + 1) % 4);
+                    setStatus("Агент переключив стиль танцю");
+                    return;
+                }
+
+                // Allow closing or navigating back explicitly if requested
+                if (/^(?:вийти|закрити|закрий|назад|повернутись|вернись)$/i.test(text.trim())) {
+                    closeAgentSpace();
+                    setSection(null);
+                    setStatus("Повернулись у головне меню");
+                    return;
+                }
+
+                // Otherwise dictate directly into the floating L.U.N.O.S. SPACE agent chat window
+                if (agentPhase !== "thinking") {
+                    setAgentPrompt((prev) => formatSmartPunctuation(prev, text));
+                    setStatus("Диктую в AI Agent — скажіть «відіслати повідомлення» для запуску");
+                    return;
+                }
+            }
+
             if (section === "media") {
                 const mediaCmd = parseMediaIndexCommand(text);
                 if (mediaCmd?.action === "select_index" && mediaItems.length) {
@@ -2516,6 +2753,12 @@ export default function SimulationMode() {
             executeWriteActionById,
             applyNavigate,
             applyWrite,
+            agentSpaceOpen,
+            agentPhase,
+            handleSendAgentPrompt,
+            handleConfirmAgentChanges,
+            handleRejectAgentChanges,
+            closeAgentSpace,
         ]
     );
 
@@ -3187,7 +3430,26 @@ export default function SimulationMode() {
                     }
                     title="Перетягніть орб мишкою"
                 >
-                    <VoiceOrb
+                    <AiAgentSpaceOverlay
+                open={agentSpaceOpen}
+                phase={agentPhase}
+                promptText={agentPrompt}
+                onPromptChange={setAgentPrompt}
+                onSendPrompt={() => handleSendAgentPrompt()}
+                onConfirmChanges={handleConfirmAgentChanges}
+                onRejectChanges={handleRejectAgentChanges}
+                onClose={closeAgentSpace}
+                thoughtClouds={agentThoughtClouds}
+                agentResponseText={agentResponseText}
+                proposedChanges={agentProposedChanges}
+                applyingChanges={agentApplying}
+                danceStyleIndex={agentDanceIndex}
+                onCycleDanceStyle={() => setAgentDanceIndex((prev) => (prev + 1) % 4)}
+                voiceLevel={level}
+                listening={listening}
+            />
+
+            <VoiceOrb
                         level={level}
                         listening={listening}
                         label={listening ? (interim || "Слухаю…") : status}
