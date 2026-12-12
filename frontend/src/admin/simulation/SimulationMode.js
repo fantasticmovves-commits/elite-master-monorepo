@@ -2041,6 +2041,7 @@ export default function SimulationMode() {
             startPageFlow,
             openBlogSearch,
             openPageSearch,
+            openAgentSpace,
             fetchVisitorsStats,
             fetchMediaItems,
             copyMediaUrl,
