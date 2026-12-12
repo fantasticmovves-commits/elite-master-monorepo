@@ -5,6 +5,8 @@ export const ROOT_HINTS = [
     { id: "pages", label: "Сторінки", phrases: ["відкрий сторінки", "открой страницы", "сторінки", "страницы", "pages", "сторінка"] },
     { id: "media", label: "Медіа", phrases: ["відкрий медіа", "открой медиа", "медіа", "медиа", "media"] },
     { id: "leads", label: "Заявки", phrases: ["відкрий заявки", "открой заявки", "заявки", "лиды", "leads"] },
+    { id: "visitors", label: "Відвідувачі", phrases: ["відкрий відвідувачі", "відвідувачі", "посетители", "аналітика", "аналитика", "статистика", "visitors"] },
+    { id: "ai_agent", label: "AI Agent", phrases: ["відкрий ai", "ai agent", "ай агент", "агент", "нейромережа", "помічник"] },
     { id: "settings", label: "Налаштування", phrases: ["налаштування", "настройки", "settings", "відкрий налаштування", "открой настройки"] },
     { id: "exit", label: "Вийти", phrases: ["вийти", "выход", "закрити", "закрыть", "exit", "стоп", "закрий"] },
 ];
@@ -62,7 +64,30 @@ export const SECTIONS = {
     leads: {
         title: "Заявки",
         hints: [
-            { id: "new_leads", label: "Нові заявки", phrases: ["нові заявки", "новые", "новые заявки"] },
+            { id: "leads_refresh", label: "Оновити заявки", phrases: ["оновити", "обновить", "нові заявки", "новые заявки"] },
+            { id: "leads_in_progress", label: "В роботу", phrases: ["в роботу", "в работу"] },
+            { id: "leads_done", label: "Виконано", phrases: ["виконано", "выполнено"] },
+            { id: "leads_export", label: "Експорт CSV", phrases: ["експорт", "экспорт", "csv"] },
+            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
+        ],
+    },
+    visitors: {
+        title: "Відвідувачі",
+        hints: [
+            { id: "visitors_today", label: "За сьогодні", phrases: ["за сьогодні", "сьогодні", "сегодня", "за сегодня"] },
+            { id: "visitors_week", label: "За тиждень", phrases: ["за тиждень", "тиждень", "за неделю", "7 днів"] },
+            { id: "visitors_refresh", label: "Оновити", phrases: ["оновити", "обновить"] },
+            { id: "visitors_open_admin", label: "Відкрити аналітику", phrases: ["відкрити аналітику", "открыть аналитику", "повна аналітика"] },
+            { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
+        ],
+    },
+    ai_agent: {
+        title: "AI Agent",
+        hints: [
+            { id: "agent_create_post", label: "Написати статтю", phrases: ["написати статтю", "створити статтю", "написать статью"] },
+            { id: "agent_create_page", label: "Створити сторінку", phrases: ["створити сторінку", "создать страницу"] },
+            { id: "agent_audit_seo", label: "SEO аудит", phrases: ["seo аудит", "перевірити seo", "проверить seo"] },
+            { id: "agent_open_admin", label: "Відкрити AI", phrases: ["відкрити ai", "відкрити агента", "открыть ai"] },
             { id: "back", label: "Назад", phrases: ["назад", "повернутись", "вернись"] },
         ],
     },
@@ -354,6 +379,9 @@ export function buildSeoSlug(input) {
         .slice(0, 70);
 }
 
+/**
+ * Generates title, slug, and meta description directly from dictated article body text.
+ */
 export function generateSeoFromBody(bodyText, currentTitle = "") {
     const plain = String(bodyText || "")
         .replace(/<[^>]+>/g, " ")
@@ -401,6 +429,9 @@ export function generateSeoFromBody(bodyText, currentTitle = "") {
     };
 }
 
+/**
+ * Audits article SEO & text metrics.
+ */
 export function auditArticleSeo({ slug = "", postTitle = "", metaDescription = "", text = "" }) {
     const plain = String(text || "").replace(/\s+/g, " ").trim();
     const words = plain ? plain.split(/\s+/).length : 0;
@@ -467,67 +498,9 @@ export function parseVoiceNumber(text) {
     return null;
 }
 
-export function parseMediaIndexCommand(transcript = "") {
-    const clean = String(transcript).toLowerCase().trim();
-    const m = clean.match(/(?:файл|медіа|фото|картинка|элемент|номер)\s*#?\s*(\d{1,3})|^(\d{1,3})$/);
-    const numStr = m?.[1] || m?.[2];
-    if (!numStr) return null;
-    const idx = Number(numStr) - 1;
-    return idx >= 0 ? idx : null;
-}
-
-export function parseSettingsVoicePatch(transcript = "") {
-    const raw = String(transcript || "").trim();
-    const low = raw.toLowerCase().replace(/ё/g, "е");
-    if (!low) return null;
-
-    if (/(?:сезон|тема)[^\n]*?(?:авто|auto)/i.test(low)) return { patch: { theme_mode: "auto" }, label: "Тема сайту: Авто" };
-    if (/(?:весна|spring)/i.test(low) && !/вставит|вікно/i.test(low)) return { patch: { theme_mode: "spring" }, label: "Тема сайту: Весна" };
-    if (/(?:літо|лето|summer)/i.test(low)) return { patch: { theme_mode: "summer" }, label: "Тема сайту: Літо" };
-    if (/(?:осінь|осень|autumn)/i.test(low)) return { patch: { theme_mode: "autumn" }, label: "Тема сайту: Осінь" };
-    if (/(?:зима|winter)/i.test(low)) return { patch: { theme_mode: "winter" }, label: "Тема сайту: Зима" };
-
-    if (/\bghost\b/i.test(low)) return { patch: { admin_editor_theme: "ghost" }, label: "Редактор: Ghost" };
-    if (/\bnotion\b/i.test(low)) return { patch: { admin_editor_theme: "notion" }, label: "Редактор: Notion" };
-    if (/\btiptap\b/i.test(low)) return { patch: { admin_editor_theme: "tiptap" }, label: "Редактор: Tiptap" };
-    if (/(?:класичн\w*\s+тема|классическ\w*\s+тема)/i.test(low)) return { patch: { admin_editor_theme: "default" }, label: "Редактор: Класика" };
-
-    const bgMap = [
-        { re: /(?:неон\s*фіолет|неон\s*фиолет)/i, val: "neon-violet", name: "Неон Фіолет" },
-        { re: /(?:неон\s*кібер|неон\s*кибер)/i, val: "neon-cyber", name: "Неон Кібер" },
-        { re: /(?:неон\s*лайм)/i, val: "neon-lime", name: "Неон Лайм" },
-        { re: /(?:графіт|графит)/i, val: "graphite", name: "Графіт" },
-        { re: /(?:пісок|песок)/i, val: "sand", name: "Пісок" },
-        { re: /(?:м'ята|мята)/i, val: "mint", name: "М'ята" },
-        { re: /(?:небо)/i, val: "sky", name: "Небо" },
-        { re: /(?:світлий\s*фон|светлый\s*фон)/i, val: "light", name: "Світлий" },
-    ];
-    for (const item of bgMap) {
-        if (item.re.test(low)) {
-            return { patch: { admin_bg: item.val }, label: `Фон адмінки: ${item.name}` };
-        }
-    }
-
-    const emailMatch = raw.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-    if (emailMatch && /(?:пошта|email|емейл|почта)/i.test(low)) {
-        return { patch: { email: emailMatch[0] }, label: `Email: ${emailMatch[0]}` };
-    }
-
-    const tgMatch = raw.match(/(?:телеграм|telegram|тг)\s*[@:]?\s*([a-zA-Z0-9_.-]{3,})/i);
-    if (tgMatch?.[1]) {
-        const handle = tgMatch[1].startsWith("@") ? tgMatch[1] : `@${tgMatch[1]}`;
-        return { patch: { telegram: handle }, label: `Telegram: ${handle}` };
-    }
-
-    const viberMatch = raw.match(/(?:вайбер|viber)\s*[:+]?\s*([+0-9()\s-]{6,})/i);
-    if (viberMatch?.[1]) {
-        const v = viberMatch[1].trim();
-        return { patch: { viber: v }, label: `Viber: ${v}` };
-    }
-
-    return null;
-}
-
+/**
+ * Parses commands like "виділи слово автомобіль", "виділити слово компресор", "выдели слово насос".
+ */
 export function parseSelectWordCommand(transcript) {
     const raw = (transcript || "").trim();
     if (!raw) return null;
@@ -538,6 +511,10 @@ export function parseSelectWordCommand(transcript) {
     return { word };
 }
 
+/**
+ * Parses voice step jump commands:
+ * "перейти до заголовка", "перейти до тексту", "перейти до слагу", "крок 2", "шаг 3"
+ */
 export function parseStepJumpCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;
@@ -547,6 +524,10 @@ export function parseStepJumpCommand(transcript) {
     return null;
 }
 
+/**
+ * Parses voice language switch commands:
+ * "перемкнути на російську", "мова рус", "перемкнути на українську", "мова укр"
+ */
 export function parseLanguageSwitchCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;
@@ -559,6 +540,11 @@ export function parseLanguageSwitchCommand(transcript) {
     return null;
 }
 
+/**
+ * Parses voice insert after/before word commands:
+ * "вставити після слово тиск перевірити тиск фреону"
+ * "вставити перед слово компресор новий"
+ */
 export function parseInsertAroundWordCommand(transcript) {
     const raw = (transcript || "").trim();
     if (!raw) return null;
@@ -588,6 +574,10 @@ export function parseInsertAroundWordCommand(transcript) {
     return null;
 }
 
+/**
+ * Parses voice replacement commands such as:
+ * "замінити на компресор", "замінити на тихо гуде", "замінити гуде на тріщить"
+ */
 export function parseReplaceWordCommand(transcript) {
     const raw = (transcript || "").trim();
     if (!raw) return null;
@@ -611,6 +601,10 @@ export function parseReplaceWordCommand(transcript) {
     return null;
 }
 
+/**
+ * Parses paragraph jump, select, or delete commands:
+ * "абзац 3", "останній абзац", "виділити абзац 2", "стерти абзац 2", "стерти останній абзац"
+ */
 export function parseParagraphCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;
@@ -636,6 +630,10 @@ export function parseParagraphCommand(transcript) {
     return null;
 }
 
+/**
+ * Parses commands like "стерти 2 слова", "стерти 15 слів", "стерти 20 слов", "стерти слово",
+ * or colloquial ASR variants like "стерти слова", "стерти слів".
+ */
 export function parseDeleteWordsCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;
@@ -653,6 +651,10 @@ export function parseDeleteWordsCommand(transcript) {
     return null;
 }
 
+/**
+ * Matches voice line navigation commands such as:
+ * "рядок 1", "рядок 20", "рядок 345", "рядок 500", "строка 12"
+ */
 export function parseLineJumpCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;
@@ -664,6 +666,9 @@ export function parseLineJumpCommand(transcript) {
     return { type: "jump_line", lineNumber: num };
 }
 
+/**
+ * Smart punctuation formatting for dictated Ukrainian/Russian text.
+ */
 export function formatSmartPunctuation(prevText, spokenChunk) {
     const chunk = (spokenChunk || "").trim();
     if (!chunk) return prevText || "";
@@ -703,6 +708,9 @@ export function formatSmartPunctuation(prevText, spokenChunk) {
     return `${trimmedEnd} ${formatted}`;
 }
 
+/**
+ * Matches voice commands for switching between two columns (with materials) and one column in blog search.
+ */
 export function parseSearchColumnsCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;
@@ -715,6 +723,9 @@ export function parseSearchColumnsCommand(transcript) {
     return null;
 }
 
+/**
+ * Matches voice command to publish the currently selected/highlighted post in search.
+ */
 export function parsePublishSelectedCommand(transcript) {
     const t = norm(transcript);
     if (!t) return null;

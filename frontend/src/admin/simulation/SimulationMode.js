@@ -27,14 +27,12 @@ import {
     parseInsertAroundWordCommand,
     parseLanguageSwitchCommand,
     parseLineJumpCommand,
-    parseMediaIndexCommand,
     parseParagraphCommand,
     parsePublishSelectedCommand,
     parseReplaceWordCommand,
     parseSearchColumnsCommand,
     parseSearchScrollCommand,
     parseSelectWordCommand,
-    parseSettingsVoicePatch,
     parseStepJumpCommand,
 } from "./commandTree";
 import api, { apiErrorText } from "@/api";
@@ -238,33 +236,6 @@ export default function SimulationMode() {
     const [leads, setLeads] = useState([]);
     const [loadingLeads, setLoadingLeads] = useState(false);
 
-    const [mediaItems, setMediaItems] = useState([]);
-    const [loadingMedia, setLoadingMedia] = useState(false);
-    const [uploadingMedia, setUploadingMedia] = useState(false);
-    const [selectedMediaId, setSelectedMediaId] = useState(null);
-    const mediaFileInputRef = useRef(null);
-
-    const [settingsForm, setSettingsForm] = useState({
-        brand: {},
-        tagline: {},
-        phones: [],
-        email: "",
-        support_email: "",
-        notify_email: "",
-        telegram_bot_token: "",
-        telegram_chat_id: "",
-        theme_mode: "summer",
-        admin_editor_theme: "default",
-        admin_bg: "light",
-        viber: "",
-        telegram: "",
-        address: {},
-        hours: {},
-    });
-    const [loadingSettings, setLoadingSettings] = useState(false);
-    const [savingSettings, setSavingSettings] = useState(false);
-    const [settingsDirty, setSettingsDirty] = useState(false);
-
     const searchDrawerRef = useRef(null);
     const pageSearchRef = useRef(null);
     const writingDeskRef = useRef(null);
@@ -440,38 +411,41 @@ export default function SimulationMode() {
         }
     }, []);
 
-    const updateLeadStatus = useCallback(async (lead, nextStatus) => {
-        const id = lead?._id || lead?.id;
-        if (!id) {
-            toast.error("Не знайдено ID заявки");
-            return;
-        }
-        try {
-            try {
-                await api.patch(`/admin/leads/${id}`, { status: nextStatus });
-            } catch {
-                await api.put(`/admin/leads/${id}`, { ...lead, status: nextStatus });
+    const updateLeadStatus = useCallback(
+        async (lead, nextStatus) => {
+            const id = lead?._id || lead?.id;
+            if (!id) {
+                toast.error("Не знайдено ID заявки");
+                return;
             }
-            setLeads((prev) =>
-                prev.map((item) =>
-                    (item?._id || item?.id) === id ? { ...item, status: nextStatus } : item
-                )
-            );
-            const statusLabel =
-                nextStatus === "in_progress"
-                    ? "В роботі"
-                    : nextStatus === "done"
-                      ? "Виконано"
-                      : nextStatus === "archived"
-                        ? "Архів"
-                        : "Нова";
-            toast.success(`Статус заявки змінено на «${statusLabel}»`);
-            setStatus(`Заявку переведено у статус «${statusLabel}»`);
-        } catch (e) {
-            toast.error(apiErrorText(e));
-            setStatus("Помилка зміни статусу заявки");
-        }
-    }, []);
+            try {
+                try {
+                    await api.patch(`/admin/leads/${id}`, { status: nextStatus });
+                } catch {
+                    await api.put(`/admin/leads/${id}`, { ...lead, status: nextStatus });
+                }
+                setLeads((prev) =>
+                    prev.map((item) =>
+                        (item?._id || item?.id) === id ? { ...item, status: nextStatus } : item
+                    )
+                );
+                const statusLabel =
+                    nextStatus === "in_progress"
+                        ? "В роботі"
+                        : nextStatus === "done"
+                          ? "Виконано"
+                          : nextStatus === "archived"
+                            ? "Архів"
+                            : "Нова";
+                toast.success(`Статус заявки змінено на «${statusLabel}»`);
+                setStatus(`Заявку переведено у статус «${statusLabel}»`);
+            } catch (e) {
+                toast.error(apiErrorText(e));
+                setStatus("Помилка зміни статусу заявки");
+            }
+        },
+        []
+    );
 
     const deleteLead = useCallback(async (lead) => {
         const id = lead?._id || lead?.id;
@@ -510,7 +484,7 @@ export default function SimulationMode() {
                 .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
                 .join(",");
         });
-        const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+        const csvContent = "﻿" + [headers.join(","), ...rows].join("\n");
         const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -523,139 +497,6 @@ export default function SimulationMode() {
         toast.success("Експортовано заявки у CSV");
         setStatus("Експортовано заявки у CSV");
     }, [leads]);
-
-    const fetchMedia = useCallback(async () => {
-        setLoadingMedia(true);
-        try {
-            const res = await api.get("/admin/media");
-            const list = Array.isArray(res.data)
-                ? res.data
-                : Array.isArray(res.data?.items)
-                  ? res.data.items
-                  : [];
-            setMediaItems(list);
-            setSelectedMediaId((prev) => prev || (list[0]?.id || list[0]?._id || null));
-            setStatus(`Медіа — завантажено ${list.length} файлів`);
-            return list;
-        } catch (e) {
-            toast.error(apiErrorText(e));
-            setStatus("Медіа — помилка завантаження галереї");
-            return [];
-        } finally {
-            setLoadingMedia(false);
-        }
-    }, []);
-
-    const handleUploadMediaFile = useCallback(
-        async (file) => {
-            if (!file) return;
-            setUploadingMedia(true);
-            try {
-                const fd = new FormData();
-                fd.append("file", file);
-                const res = await api.post("/admin/upload", fd);
-                toast.success("Файл завантажено у медіабібліотеку");
-                setStatus(`Завантажено: ${file.name}`);
-                const createdId = res?.data?.id || null;
-                const updated = await fetchMedia();
-                if (createdId) setSelectedMediaId(createdId);
-                else if (updated?.[0]) setSelectedMediaId(updated[0].id || updated[0]._id);
-            } catch (e) {
-                toast.error(apiErrorText(e));
-                setStatus("Помилка завантаження файлу");
-            } finally {
-                setUploadingMedia(false);
-                if (mediaFileInputRef.current) mediaFileInputRef.current.value = "";
-            }
-        },
-        [fetchMedia]
-    );
-
-    const handleDeleteMedia = useCallback(
-        async (mediaId) => {
-            if (!mediaId) {
-                toast.error("Оберіть файл для видалення");
-                return;
-            }
-            try {
-                await api.delete(`/admin/media/${mediaId}`);
-                toast.success("Файл видалено");
-                setMediaItems((prev) => prev.filter((m) => (m.id || m._id) !== mediaId));
-                setSelectedMediaId((prev) => (prev === mediaId ? null : prev));
-                setStatus("Файл видалено з медіабібліотеки");
-            } catch (e) {
-                toast.error(apiErrorText(e));
-                setStatus("Помилка видалення файлу");
-            }
-        },
-        []
-    );
-
-    const handleCopyMediaUrl = useCallback((mediaId) => {
-        if (!mediaId) {
-            toast.info("Оберіть файл для копіювання URL");
-            return;
-        }
-        const base = process.env.REACT_APP_BACKEND_URL || window.location.origin;
-        const url = `${base.replace(/\/$/, "")}/api/media/file/${mediaId}`;
-        navigator.clipboard?.writeText(url);
-        toast.success("Посилання скопійовано");
-        setStatus("Скопійовано посилання на медіафайл");
-    }, []);
-
-    const fetchSettings = useCallback(async () => {
-        setLoadingSettings(true);
-        try {
-            const res = await api.get("/admin/settings");
-            const data = res.data || {};
-            setSettingsForm((prev) => ({ ...prev, ...data }));
-            setSettingsDirty(false);
-            setStatus("Налаштування — актуальні дані завантажено");
-            return data;
-        } catch (e) {
-            toast.error(apiErrorText(e));
-            setStatus("Налаштування — помилка завантаження");
-            return null;
-        } finally {
-            setLoadingSettings(false);
-        }
-    }, []);
-
-    const patchSettingsForm = useCallback((patch) => {
-        setSettingsDirty(true);
-        setSettingsForm((prev) => ({ ...prev, ...patch }));
-    }, []);
-
-    const saveSettings = useCallback(
-        async (customForm = null) => {
-            const payload = customForm || settingsForm;
-            setSavingSettings(true);
-            try {
-                await api.put("/admin/settings", payload);
-                setSettingsDirty(false);
-                toast.success("Налаштування збережено");
-                setStatus("Налаштування збережено на сервері");
-            } catch (e) {
-                toast.error(apiErrorText(e));
-                setStatus("Помилка збереження налаштувань");
-            } finally {
-                setSavingSettings(false);
-            }
-        },
-        [settingsForm]
-    );
-
-    const runTelegramTest = useCallback(async () => {
-        try {
-            await api.put("/admin/settings", settingsForm);
-            await api.post("/admin/telegram-test");
-            toast.success("Тестове повідомлення надіслано в Telegram");
-            setStatus("Telegram — тестове повідомлення надіслано");
-        } catch (e) {
-            toast.error(apiErrorText(e));
-            setStatus("Telegram — помилка тестового повідомлення");
-        }
-    }, [settingsForm]);
 
     const openBlogSearch = useCallback(async () => {
         setPageSearchOpen(false);
@@ -1059,42 +900,6 @@ export default function SimulationMode() {
                 exportLeadsCsv();
                 return;
             }
-            if (cmd.id === "media" || cmd.id === "media_gallery") {
-                setSearchOpen(false);
-                setPageSearchOpen(false);
-                setSection("media");
-                setStatus("Медіа — завантаження галереї…");
-                fetchMedia();
-                return;
-            }
-            if (cmd.id === "media_upload") {
-                mediaFileInputRef.current?.click();
-                return;
-            }
-            if (cmd.id === "media_copy_url") {
-                handleCopyMediaUrl(selectedMediaId);
-                return;
-            }
-            if (cmd.id === "media_delete") {
-                handleDeleteMedia(selectedMediaId);
-                return;
-            }
-            if (cmd.id === "settings") {
-                setSearchOpen(false);
-                setPageSearchOpen(false);
-                setSection("settings");
-                setStatus("Налаштування — завантаження…");
-                fetchSettings();
-                return;
-            }
-            if (cmd.id === "settings_save") {
-                saveSettings();
-                return;
-            }
-            if (cmd.id === "settings_telegram_test") {
-                runTelegramTest();
-                return;
-            }
             if (cmd.id === "agent_create_post") {
                 startArticleFlow();
                 return;
@@ -1150,11 +955,16 @@ export default function SimulationMode() {
                     setStatus("Блог — оберіть дію");
                     return;
                 }
+                if (section === "ai_agent" || section === "visitors" || section === "leads") {
+                    setSection(null);
+                    setStatus("Скажіть команду…");
+                    return;
+                }
                 setSection(null);
                 setStatus("Скажіть команду…");
                 return;
             }
-            if (cmd.id === "blog" || cmd.id === "pages") {
+            if (cmd.id === "blog" || cmd.id === "pages" || cmd.id === "media" || cmd.id === "leads" || cmd.id === "settings") {
                 setSearchOpen(false);
                 setPageSearchOpen(false);
                 setSection(cmd.id);
@@ -1204,7 +1014,7 @@ export default function SimulationMode() {
                 savePost(true);
                 return;
             }
-            setStatus(`L.U.N.O.S. SPACE: «${cmd.label}»`);
+            setStatus(`L.U.N.O.S. SPACE: «${cmd.label}» (демо)`);
         },
         [
             section,
@@ -1217,16 +1027,9 @@ export default function SimulationMode() {
             draft,
             visitorsSummary,
             leads,
-            selectedMediaId,
             fetchLeads,
             updateLeadStatus,
             exportLeadsCsv,
-            fetchMedia,
-            handleCopyMediaUrl,
-            handleDeleteMedia,
-            fetchSettings,
-            saveSettings,
-            runTelegramTest,
             savePost,
             savePage,
             startArticleFlow,
@@ -1715,26 +1518,6 @@ export default function SimulationMode() {
                 return;
             }
 
-            if (section === "media" && mode === "navigate") {
-                const mediaIdx = parseMediaIndexCommand(text);
-                if (mediaIdx !== null && mediaItems[mediaIdx]) {
-                    const item = mediaItems[mediaIdx];
-                    const id = item.id || item._id;
-                    setSelectedMediaId(id);
-                    setStatus(`Обрано файл #${mediaIdx + 1}: ${item.filename || item.original_filename || id}`);
-                    return;
-                }
-            }
-
-            if (section === "settings" && mode === "navigate") {
-                const parsedPatch = parseSettingsVoicePatch(text);
-                if (parsedPatch) {
-                    patchSettingsForm(parsedPatch.patch);
-                    setStatus(`${parsedPatch.label} (скажіть «зберегти» для запису)`);
-                    return;
-                }
-            }
-
             const pool = !section ? ROOT_HINTS : SECTIONS[section]?.hints || ROOT_HINTS;
             const cmd = matchCommand(text, pool);
             if (cmd) applyNavigate(cmd);
@@ -1747,8 +1530,6 @@ export default function SimulationMode() {
             section,
             pages,
             blogPosts,
-            mediaItems,
-            patchSettingsForm,
             startPageFlow,
             openPostForEditing,
             applyNavigate,
@@ -1789,18 +1570,12 @@ export default function SimulationMode() {
         if (section === "leads") {
             return "Заявки: оберіть картку зліва, змініть статус або скажіть «оновити», «в роботу», «виконано», «експорт».";
         }
-        if (section === "media") {
-            return "Медіа: скажіть «завантажити файл», номер файлу («2»), «копіювати посилання» або «видалити файл».";
-        }
-        if (section === "settings") {
-            return "Налаштування: скажіть «зима / літо / авто», «ghost / notion / tiptap», «графіт / неон кібер», «тест телеграм» або «зберегти».";
-        }
         if (mode === "write") {
             return pageMode
                 ? "L.U.N.O.S. SPACE (сторінка): надиктуйте слаг, заголовок, текст або JSON блоків і скажіть «зберегти»."
                 : "L.U.N.O.S. SPACE: «виділи слово ...» → підсвітить «стерти виділене слово» та наступні збіги.";
         }
-        return "Натисніть на мікрофон і скажіть: «блог», «сторінки», «медіа», «заявки» або «налаштування»";
+        return "Натисніть на мікрофон і скажіть: «блог», «сторінки», «ai agent» або «відвідувачі»";
     }, [mode, searchOpen, pageSearchOpen, pageMode, section]);
 
     const anyDrawerOpen = searchOpen || pageSearchOpen;
@@ -1821,14 +1596,6 @@ export default function SimulationMode() {
                         "linear-gradient(#0A44CA 1px, transparent 1px), linear-gradient(90deg, #0A44CA 1px, transparent 1px)",
                     backgroundSize: "48px 48px",
                 }}
-            />
-
-            <input
-                ref={mediaFileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handleUploadMediaFile(e.target.files?.[0])}
             />
 
             <div className="absolute left-0 right-0 top-14 z-30 flex items-center justify-between px-5 py-3">
@@ -1956,205 +1723,6 @@ export default function SimulationMode() {
                             setStatus("Скажіть команду…");
                         }}
                     />
-                ) : mode === "navigate" && !anyDrawerOpen && section === "media" ? (
-                    <motion.div
-                        key="panel-media"
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 12 }}
-                        className="fixed bottom-20 left-1/2 z-30 w-[min(780px,calc(100vw-32px))] -translate-x-1/2 rounded-2xl border border-[#0A44CA]/15 bg-white/95 p-4 text-[#0A44CA] shadow-xl backdrop-blur-md"
-                    >
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <p className="text-[13px] font-bold">Медіабібліотека ({mediaItems.length})</p>
-                                <p className="text-[11px] text-[#0A44CA]/65">
-                                    Скажіть «завантажити файл», номер файлу або «видалити файл»
-                                </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    disabled={uploadingMedia}
-                                    onClick={() => mediaFileInputRef.current?.click()}
-                                    className="rounded-xl bg-[#0A44CA] px-3 py-1.5 text-[11.5px] font-semibold text-white disabled:opacity-60"
-                                >
-                                    {uploadingMedia ? "Завантаження…" : "Завантажити"}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={fetchMedia}
-                                    className="rounded-xl border border-[#0A44CA]/20 px-3 py-1.5 text-[11.5px] font-semibold text-[#0A44CA]"
-                                >
-                                    Оновити
-                                </button>
-                            </div>
-                        </div>
-
-                        {loadingMedia ? (
-                            <p className="py-6 text-center text-[12px] text-[#0A44CA]/60">Завантаження галереї…</p>
-                        ) : mediaItems.length === 0 ? (
-                            <p className="py-6 text-center text-[12px] text-[#0A44CA]/60">Медіафайлів ще немає</p>
-                        ) : (
-                            <div className="grid max-h-56 grid-cols-3 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-5">
-                                {mediaItems.map((m, idx) => {
-                                    const id = m.id || m._id;
-                                    const active = selectedMediaId === id;
-                                    const src = `${(process.env.REACT_APP_BACKEND_URL || "").replace(/\/$/, "")}/api/media/file/${id}`;
-                                    const labelName = m.filename || m.original_filename || "";
-                                    return (
-                                        <div
-                                            key={id}
-                                            onClick={() => setSelectedMediaId(id)}
-                                            className={`group cursor-pointer overflow-hidden rounded-xl border p-1.5 transition ${
-                                                active ? "border-[#0A44CA] bg-[#0A44CA]/10 ring-2 ring-[#0A44CA]/25" : "border-[#0A44CA]/15 bg-white"
-                                            }`}
-                                        >
-                                            <img src={src} alt={labelName || `Файл ${idx + 1}`} className="h-20 w-full rounded-lg object-cover" />
-                                            <div className="mt-1 flex items-center justify-between gap-1 px-0.5 text-[10px]">
-                                                <span className="truncate font-semibold">#{idx + 1} {labelName}</span>
-                                                <div className="flex shrink-0 gap-1">
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            handleCopyMediaUrl(id);
-                                                        }}
-                                                        className="rounded bg-[#0A44CA]/10 px-1 py-0.5 text-[9.5px] font-semibold"
-                                                        title="Копіювати URL"
-                                                    >
-                                                        URL
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            handleDeleteMedia(id);
-                                                        }}
-                                                        className="rounded bg-red-50 px-1 py-0.5 text-[9.5px] font-semibold text-red-600"
-                                                        title="Видалити"
-                                                    >
-                                                        ×
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </motion.div>
-                ) : mode === "navigate" && !anyDrawerOpen && section === "settings" ? (
-                    <motion.div
-                        key="panel-settings"
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 12 }}
-                        className="fixed bottom-20 left-1/2 z-30 w-[min(680px,calc(100vw-32px))] -translate-x-1/2 rounded-2xl border border-[#0A44CA]/15 bg-white/95 p-4 text-[#0A44CA] shadow-xl backdrop-blur-md"
-                    >
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <p className="text-[13px] font-bold">
-                                    Швидкі налаштування {settingsDirty ? "• є незбережені зміни" : ""}
-                                </p>
-                                <p className="text-[11px] text-[#0A44CA]/65">
-                                    Сезонна тема, тема редакторів, фон адмінки, контакти та тест Telegram
-                                </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={runTelegramTest}
-                                    className="rounded-xl border border-[#0A44CA]/20 px-3 py-1.5 text-[11.5px] font-semibold text-[#0A44CA]"
-                                >
-                                    Тест TG
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={savingSettings || loadingSettings}
-                                    onClick={() => saveSettings()}
-                                    className="rounded-xl bg-[#0A44CA] px-3.5 py-1.5 text-[11.5px] font-semibold text-white disabled:opacity-60"
-                                >
-                                    {savingSettings ? "Зберігаємо…" : "Зберегти"}
-                                </button>
-                            </div>
-                        </div>
-
-                        <div className="grid gap-3 text-[11.5px] sm:grid-cols-3">
-                            <label className="flex flex-col gap-1">
-                                <span className="font-semibold text-[#0A44CA]/75">Сезонна тема сайту</span>
-                                <select
-                                    value={settingsForm.theme_mode || "summer"}
-                                    onChange={(e) => patchSettingsForm({ theme_mode: e.target.value })}
-                                    className="rounded-xl border border-[#0A44CA]/20 bg-white px-2.5 py-1.5"
-                                >
-                                    <option value="auto">Авто (за сезоном)</option>
-                                    <option value="spring">Весна</option>
-                                    <option value="summer">Літо</option>
-                                    <option value="autumn">Осінь</option>
-                                    <option value="winter">Зима</option>
-                                </select>
-                            </label>
-
-                            <label className="flex flex-col gap-1">
-                                <span className="font-semibold text-[#0A44CA]/75">Тема редакторів</span>
-                                <select
-                                    value={settingsForm.admin_editor_theme || "default"}
-                                    onChange={(e) => patchSettingsForm({ admin_editor_theme: e.target.value })}
-                                    className="rounded-xl border border-[#0A44CA]/20 bg-white px-2.5 py-1.5"
-                                >
-                                    <option value="default">Класична студія</option>
-                                    <option value="ghost">Ghost Editor</option>
-                                    <option value="notion">Notion</option>
-                                    <option value="tiptap">Tiptap</option>
-                                </select>
-                            </label>
-
-                            <label className="flex flex-col gap-1">
-                                <span className="font-semibold text-[#0A44CA]/75">Фон адмінки</span>
-                                <select
-                                    value={settingsForm.admin_bg || "light"}
-                                    onChange={(e) => patchSettingsForm({ admin_bg: e.target.value })}
-                                    className="rounded-xl border border-[#0A44CA]/20 bg-white px-2.5 py-1.5"
-                                >
-                                    <option value="light">Світлий</option>
-                                    <option value="sand">Пісок</option>
-                                    <option value="mint">М'ята</option>
-                                    <option value="sky">Небо</option>
-                                    <option value="graphite">Графіт</option>
-                                    <option value="neon-violet">Неон Фіолет</option>
-                                    <option value="neon-cyber">Неон Кібер</option>
-                                    <option value="neon-lime">Неон Лайм</option>
-                                </select>
-                            </label>
-
-                            <label className="flex flex-col gap-1">
-                                <span className="font-semibold text-[#0A44CA]/75">Email</span>
-                                <input
-                                    value={settingsForm.email || ""}
-                                    onChange={(e) => patchSettingsForm({ email: e.target.value })}
-                                    className="rounded-xl border border-[#0A44CA]/20 bg-white px-2.5 py-1.5"
-                                />
-                            </label>
-
-                            <label className="flex flex-col gap-1">
-                                <span className="font-semibold text-[#0A44CA]/75">Telegram</span>
-                                <input
-                                    value={settingsForm.telegram || ""}
-                                    onChange={(e) => patchSettingsForm({ telegram: e.target.value })}
-                                    className="rounded-xl border border-[#0A44CA]/20 bg-white px-2.5 py-1.5"
-                                />
-                            </label>
-
-                            <label className="flex flex-col gap-1">
-                                <span className="font-semibold text-[#0A44CA]/75">Viber</span>
-                                <input
-                                    value={settingsForm.viber || ""}
-                                    onChange={(e) => patchSettingsForm({ viber: e.target.value })}
-                                    className="rounded-xl border border-[#0A44CA]/20 bg-white px-2.5 py-1.5"
-                                />
-                            </label>
-                        </div>
-                    </motion.div>
                 ) : mode === "navigate" && !anyDrawerOpen && section === "ai_agent" ? (
                     <motion.div
                         key="card-ai_agent"
@@ -2275,7 +1843,7 @@ export default function SimulationMode() {
 
             {mode === "navigate" ? (
                 <div className="absolute bottom-5 left-0 right-0 z-30 flex flex-wrap justify-center gap-2 px-4">
-                    {hints.slice(0, 6).map((h) => (
+                    {hints.map((h) => (
                         <button
                             key={h.id}
                             type="button"
