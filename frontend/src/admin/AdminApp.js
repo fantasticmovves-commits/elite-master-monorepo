@@ -19,6 +19,7 @@ import {
     Settings as SettingsIcon,
     ShieldCheck,
     Sparkles,
+    Terminal,
     Users,
     X,
 } from "lucide-react";
@@ -37,6 +38,7 @@ import MediaLibrary from "@/admin/MediaLibrary";
 import BlogAdmin from "@/admin/BlogAdmin";
 import BlogEditor from "@/admin/BlogEditor";
 import SecurityAdmin from "@/admin/SecurityAdmin";
+import DevToolsAdmin from "@/admin/DevToolsAdmin";
 import AnalyticsAdmin from "@/admin/AnalyticsAdmin";
 import AgentAdmin from "@/admin/agent/AgentAdmin";
 import MenuBuilder from "@/admin/MenuBuilder";
@@ -54,6 +56,7 @@ const NAV_ITEMS = [
     { to: "/admin/media", label: "Медіа", icon: Image, exact: false, key: "media", color: "#D80073" },
     { to: "/admin/security", label: "Безпека", icon: ShieldCheck, exact: false, key: "security", color: "#B91C1C" },
     { to: "/admin/settings", label: "Налаштування", icon: SettingsIcon, exact: false, key: "settings", color: "#5B6B7A" },
+    { to: "/admin/devtools", label: "DevTools", icon: Terminal, exact: false, key: "devtools", color: "#0891B2" },
     { to: "/admin/simulation", label: "Симуляція", icon: Sparkles, exact: false, key: "simulation", color: "#7C3AED" },
 ];
 
@@ -349,6 +352,7 @@ const BENTO_SPAN = {
     media: "col-span-1 row-span-1",
     security: "col-span-1 row-span-1",
     settings: "col-span-1 row-span-1",
+    devtools: "col-span-1 row-span-1",
 };
 
 function tileFaceStyle(style, item, live) {
@@ -1300,6 +1304,7 @@ function AdminShell() {
                         <Route path="blog" element={<BlogAdmin />} />
                         <Route path="blog/:id" element={<BlogEditor />} />
                         <Route path="settings" element={<SettingsAdmin />} />
+                        <Route path="devtools" element={<DevToolsAdmin />} />
                         <Route path="security" element={<SecurityAdmin />} />
                         <Route path="simulation" element={<SimulationMode />} />
                     </Routes>
