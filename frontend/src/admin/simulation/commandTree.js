@@ -475,7 +475,7 @@ function norm(s) {
 export function parseVoiceNumber(text) {
     const clean = norm(text);
     if (!clean) return null;
-    const digitMatch = clean.match(/(\d{1,3})/);
+    const digitMatch = clean.match(/\b(\d{1,3})\b/);
     if (digitMatch) return Number(digitMatch[1]);
     for (const token of clean.split(/\s+/)) {
         if (WORD_NUMBERS[token]) return WORD_NUMBERS[token];
@@ -602,7 +602,7 @@ export function parseDeleteWordsCommand(transcript) {
     if (num && num >= 1 && num <= 20) {
         return { count: num };
     }
-    if (/(останнє слово|слово|слова|слів|последнее слово|слово|слова|слов)/.test(t)) {
+    if (/\b(останнє слово|слово|слова|слів|последнее слово|слово|слова|слов)\b/.test(t)) {
         return { count: 1 };
     }
     return null;
@@ -613,7 +613,7 @@ export function parseLineJumpCommand(transcript) {
     if (!t) return null;
     const hasLineWord = /(рядок|рядка|рядку|строка|строку|линия|линию)/.test(t);
     if (!hasLineWord) return null;
-    const digitMatch = t.match(/(\d{1,3})/);
+    const digitMatch = t.match(/\b(\d{1,3})\b/);
     const num = digitMatch ? Number(digitMatch[1]) : parseVoiceNumber(t);
     if (!num || num < 1) return null;
     return { type: "jump_line", lineNumber: num };
@@ -630,16 +630,13 @@ export function formatSmartPunctuation(prevText, spokenChunk) {
     let formatted = chunk;
     const lowerChunk = chunk.toLowerCase();
 
-    if (/^(чому|як|де|коли|хто|що|скільки|навіщо|чи|почему|как|где|когда|кто|что|сколько|зачем)/i.test(lowerChunk) && !startsNew && /[.!]$/.test(trimmedEnd)) {
+    if (/^(чому|як|де|коли|хто|що|скільки|навіщо|чи|почему|как|где|когда|кто|что|сколько|зачем)\b/i.test(lowerChunk) && !startsNew && /[.!]$/.test(trimmedEnd)) {
         formatted = chunk.charAt(0).toUpperCase() + chunk.slice(1);
-        return `${trimmedEnd}
-${formatted}`;
+        return `${trimmedEnd}\n${formatted}`;
     }
 
-    if (/^(але|однак|проте|тому|отже|наприклад|зокрема|крім того|до речі|но|однако|поэтому|например|кроме того)/i.test(lowerChunk) && trimmedEnd && !/[,;:
-]$/.test(trimmedEnd)) {
-        const lastSentenceStart = Math.max(trimmedEnd.lastIndexOf("."), trimmedEnd.lastIndexOf("!"), trimmedEnd.lastIndexOf("?"), trimmedEnd.lastIndexOf("
-"));
+    if (/^(але|однак|проте|тому|отже|наприклад|зокрема|крім того|до речі|но|однако|поэтому|например|кроме того)\b/i.test(lowerChunk) && trimmedEnd && !/[,;:\n]$/.test(trimmedEnd)) {
+        const lastSentenceStart = Math.max(trimmedEnd.lastIndexOf("."), trimmedEnd.lastIndexOf("!"), trimmedEnd.lastIndexOf("?"), trimmedEnd.lastIndexOf("\n"));
         const currentSentenceLen = trimmedEnd.length - lastSentenceStart;
         if (currentSentenceLen > 22) {
             return `${trimmedEnd}, ${formatted}`;
@@ -650,8 +647,7 @@ ${formatted}`;
         return formatted.charAt(0).toUpperCase() + formatted.slice(1);
     }
 
-    if (/
-$/.test(base)) {
+    if (/\n$/.test(base)) {
         return `${base}${formatted.charAt(0).toUpperCase()}${formatted.slice(1)}`;
     }
 
