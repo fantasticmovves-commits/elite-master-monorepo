@@ -2424,7 +2424,7 @@ export default function SimulationMode() {
                         pinging={dtPinging}
                         busyAction={dtBusy}
                         pagesCount={pages.length}
-                        postsCount={posts.length}
+                        postsCount={blogPosts.length}
                         leadsCount={leads.length}
                         newLeadsCount={leads.filter((l) => l?.status === "new").length}
                         securityOpen={dtSecStatus?.open_events ?? null}

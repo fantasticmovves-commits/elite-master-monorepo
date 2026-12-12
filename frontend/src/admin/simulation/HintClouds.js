@@ -103,7 +103,7 @@ export default function HintClouds({
             const r4 = seeded(i + 51);
 
             const isPrimary =
-                ["blog", "pages", "media", "leads", "visitors", "ai_agent", "settings"].includes(h.id) ||
+                ["blog", "pages", "media", "leads", "visitors", "devtools", "ai_agent", "settings"].includes(h.id) ||
                 i < 2;
 
             // Balanced left & right orbital distribution keeping center orb & top bar clear
