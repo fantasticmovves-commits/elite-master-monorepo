@@ -136,7 +136,6 @@ class SettingsModel(BaseModel):
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
     theme_mode: str = "summer"
-    admin_editor_theme: str = "default"
     admin_bg: str = "light"
     admin_sidebar_bg: str = "classic"
     admin_nav_glass: bool = False
@@ -157,9 +156,40 @@ async def admin_get_settings():
 
 @admin_router.put("/settings")
 async def admin_update_settings(settings: SettingsModel):
+    """Повне оновлення налаштувань із захистом від випадкового затирання custom_code / phones / brand."""
+    existing = await db.settings.find_one({"_key": "site"}) or {}
+    data = settings.model_dump()
+
+    # custom_code: не затираємо непорожній CSS/JS порожнім рядком з форми
+    new_cc = dict(data.get("custom_code") or {})
+    old_cc = existing.get("custom_code") or {}
+    if isinstance(old_cc, dict):
+        if not str(new_cc.get("css") or "").strip() and str(old_cc.get("css") or "").strip():
+            new_cc["css"] = old_cc.get("css") or ""
+        if not str(new_cc.get("js") or "").strip() and str(old_cc.get("js") or "").strip():
+            new_cc["js"] = old_cc.get("js") or ""
+    data["custom_code"] = new_cc
+
+    # phones: якщо прийшов порожній список, а в базі були номери — лишаємо старі
+    if not (data.get("phones") or []) and (existing.get("phones") or []):
+        data["phones"] = existing.get("phones") or []
+
+    # brand / tagline / address / hours — не затираємо непорожні словники порожніми
+    for key in ("brand", "tagline", "address", "hours"):
+        new_v = data.get(key) or {}
+        old_v = existing.get(key) or {}
+        if isinstance(old_v, dict) and isinstance(new_v, dict):
+            if not any(str(v).strip() for v in new_v.values()) and any(str(v).strip() for v in old_v.values()):
+                data[key] = old_v
+
+    # email fields
+    for key in ("email", "support_email", "notify_email", "viber", "telegram"):
+        if not str(data.get(key) or "").strip() and str(existing.get(key) or "").strip():
+            data[key] = existing.get(key) or ""
+
     await db.settings.update_one(
         {"_key": "site"},
-        {"$set": {**settings.model_dump(), "updated_at": _now()}},
+        {"$set": {**data, "updated_at": _now()}},
         upsert=True,
     )
     return {"ok": True}
@@ -500,7 +530,7 @@ async def analytics_visitor_detail(sid: str):
     return doc
 
 
-VALID_TILE_KEYS = {"leads", "analytics", "pages", "menus", "blog", "media", "security", "settings", "agent"}
+VALID_TILE_KEYS = {"leads", "analytics", "pages", "menus", "blog", "media", "security", "settings", "agent", "devtools", "lunos", "simulation"}
 
 
 class TileOrderModel(BaseModel):
