@@ -305,7 +305,7 @@ export default function SimulationMode() {
 
     const handleDevToolsOrbPointerDown = useCallback(
         (e) => {
-            if (section !== "devtools" || anyDrawerOpen) return;
+            if (section !== "devtools" || searchOpen || pageSearchOpen) return;
             if (e.button !== undefined && e.button !== 0) return;
             const rect = e.currentTarget.getBoundingClientRect();
             const startX = dtOrbPos ? dtOrbPos.x : rect.left;
@@ -322,7 +322,7 @@ export default function SimulationMode() {
                 e.currentTarget.setPointerCapture(e.pointerId);
             } catch {}
         },
-        [section, anyDrawerOpen, dtOrbPos]
+        [section, searchOpen, pageSearchOpen, dtOrbPos]
     );
 
     const handleDevToolsOrbPointerMove = useCallback(
