@@ -41,6 +41,7 @@ import {
     matchWriteCommand,
     parseDeleteWordsCommand,
     parseInsertAroundWordCommand,
+    parseDevToolsExpandCommand,
     parseDevToolsLogSourceCommand,
     parseLanguageSwitchCommand,
     parseLineJumpCommand,
@@ -2180,13 +2181,13 @@ export default function SimulationMode() {
             }
 
             if (section === "devtools") {
-                const normText = String(text || "").toLowerCase();
-                if (/розгорнут[ии]|повн[ау]\s+версі[яю]|на\s+весь\s+екран/.test(normText)) {
+                const dtExpandCmd = parseDevToolsExpandCommand(text);
+                if (dtExpandCmd?.action === "expand") {
                     setDtExpanded(true);
                     setStatus("DevTools: розгорнуто повну версію");
                     return;
                 }
-                if (/згорнут[ии]|компактн[ау]\s+версі[яю]/.test(normText)) {
+                if (dtExpandCmd?.action === "collapse") {
                     setDtExpanded(false);
                     setStatus("DevTools: згорнуто панель");
                     return;
