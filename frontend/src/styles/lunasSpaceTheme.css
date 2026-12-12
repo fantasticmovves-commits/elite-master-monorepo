@@ -1,0 +1,262 @@
+/* Lunas Space Admin Theme & QuickThemeBar Styles */
+
+.em-quick-theme-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+.em-theme-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.em-theme-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+.em-theme-pill.is-active {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.15);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+}
+
+.em-theme-pill.is-active .em-theme-pill-dot {
+  opacity: 1;
+}
+
+.em-theme-pill.is-lunas-space.is-active,
+html[data-admin-editor-theme="lunas_space"] .em-theme-pill.is-lunas-space.is-active {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(56, 189, 248, 0.14));
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.75);
+  box-shadow:
+    0 0 12px rgba(56, 189, 248, 0.45),
+    inset 0 0 10px rgba(56, 189, 248, 0.22);
+}
+
+.em-theme-pill.is-lunas-space.is-active .em-theme-pill-dot,
+html[data-admin-editor-theme="lunas_space"] .em-theme-pill.is-lunas-space.is-active .em-theme-pill-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+  opacity: 1;
+}
+
+/* Orbital / Lunas Space Structural Accents */
+html[data-admin-editor-theme="lunas_space"] {
+  color-scheme: dark;
+  --ls-bg-void: #050914;
+  --ls-bg-panel: rgba(10, 18, 36, 0.86);
+  --ls-bg-elevated: rgba(15, 27, 52, 0.92);
+  --ls-border-subtle: rgba(56, 189, 248, 0.22);
+  --ls-border-glow: rgba(56, 189, 248, 0.65);
+  --ls-text-primary: #e6f4ff;
+  --ls-text-muted: #8cb3d9;
+  --ls-accent: #38bdf8;
+  --ls-accent-secondary: #818cf8;
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-admin-shell,
+html[data-admin-editor-theme="lunas_space"] .admin-main,
+html[data-admin-editor-theme="lunas_space"] .em-admin-main {
+  background-color: var(--ls-bg-void);
+  color: var(--ls-text-primary);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-quick-theme-bar {
+  background: rgba(7, 14, 28, 0.85);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-theme-pill {
+  color: var(--ls-text-muted);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-theme-pill:hover {
+  color: var(--ls-text-primary);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-sidebar {
+  position: relative;
+  background: linear-gradient(180deg, #070e1d 0%, #050914 100%);
+  border-right: 1px solid var(--ls-border-subtle);
+  color: var(--ls-text-primary);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-sidebar-backdrop,
+html[data-admin-editor-theme="lunas_space"] .em-content-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-orbital-grid,
+html[data-admin-editor-theme="lunas_space"] .em-space-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(circle at 30% 20%, black 35%, transparent 85%);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-orbital-glow,
+html[data-admin-editor-theme="lunas_space"] .em-space-nebula {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.18), transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(129, 140, 248, 0.14), transparent 50%);
+  filter: blur(24px);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-sidebar-inner,
+html[data-admin-editor-theme="lunas_space"] .em-admin-content {
+  position: relative;
+  z-index: 1;
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--ls-border-subtle);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-brand-orbit {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-brand-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(56, 189, 248, 0.7);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-brand-core {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 12px #38bdf8;
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-brand-title {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f0f9ff;
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-brand-subtitle {
+  font-size: 11px;
+  color: var(--ls-text-muted);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-nav-item {
+  color: var(--ls-text-muted);
+  border-radius: 10px;
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-nav-item:hover,
+html[data-admin-editor-theme="lunas_space"] .em-nav-item.is-active {
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.18);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-user-block {
+  border-top: 1px solid var(--ls-border-subtle);
+  background: rgba(7, 14, 28, 0.75);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-user-avatar {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+}
+
+/* Topbar, Cards, Inputs, Tables */
+html[data-admin-editor-theme="lunas_space"] .em-admin-topbar,
+html[data-admin-editor-theme="lunas_space"] [data-testid="admin-content-topbar"] {
+  position: relative;
+  z-index: 2;
+  background: rgba(8, 15, 31, 0.84);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--ls-border-subtle);
+  color: var(--ls-text-primary);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-admin-main .card,
+html[data-admin-editor-theme="lunas_space"] .em-admin-main .panel,
+html[data-admin-editor-theme="lunas_space"] .em-admin-main [class*="card"],
+html[data-admin-editor-theme="lunas_space"] .em-admin-main [class*="panel"] {
+  background-color: var(--ls-bg-panel);
+  border-color: var(--ls-border-subtle);
+  color: var(--ls-text-primary);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-admin-main input,
+html[data-admin-editor-theme="lunas_space"] .em-admin-main textarea,
+html[data-admin-editor-theme="lunas_space"] .em-admin-main select {
+  background-color: var(--ls-bg-elevated);
+  color: var(--ls-text-primary);
+  border: 1px solid var(--ls-border-subtle);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-admin-main input:focus,
+html[data-admin-editor-theme="lunas_space"] .em-admin-main textarea:focus,
+html[data-admin-editor-theme="lunas_space"] .em-admin-main select:focus {
+  outline: none;
+  border-color: var(--ls-border-glow);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-admin-main table,
+html[data-admin-editor-theme="lunas_space"] .em-admin-main thead,
+html[data-admin-editor-theme="lunas_space"] .em-admin-main tbody,
+html[data-admin-editor-theme="lunas_space"] .em-admin-main tr {
+  background-color: transparent;
+  color: var(--ls-text-primary);
+  border-color: var(--ls-border-subtle);
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-admin-main th {
+  background-color: rgba(14, 26, 51, 0.9);
+  color: #bae6fd;
+}
+
+html[data-admin-editor-theme="lunas_space"] .em-admin-main tbody tr:hover {
+  background-color: rgba(56, 189, 248, 0.08);
+}
