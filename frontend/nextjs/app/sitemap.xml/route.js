@@ -1,33 +1,28 @@
-import { getBlogPosts, getNavPages, SITE_ORIGIN } from "@/lib/site-api";
+import { SITE_ORIGIN, getBlogPosts, getNavPages } from "@/lib/site-api";
 
 export const revalidate = 3600;
 
 export async function GET() {
   const [pages, posts] = await Promise.all([getNavPages(), getBlogPosts()]);
-  const today = new Date().toISOString().slice(0, 10);
+  const urls = new Set([`${SITE_ORIGIN}/`, `${SITE_ORIGIN}/blog`]);
 
-  const entries = [];
   for (const p of pages) {
-    if (!p?.slug) continue;
-    const loc = p.slug === "home" ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}/${p.slug}`;
-    entries.push(`  <url><loc>${loc}</loc><lastmod>${today}</lastmod></url>`);
+    if (!p?.slug || p.slug === "home") continue;
+    urls.add(`${SITE_ORIGIN}/${p.slug.replace(/^\/+|\/+$/g, "")}`);
   }
-  entries.push(`  <url><loc>${SITE_ORIGIN}/blog</loc><lastmod>${today}</lastmod></url>`);
   for (const post of posts) {
     if (!post?.slug) continue;
-    entries.push(`  <url><loc>${SITE_ORIGIN}/blog/${post.slug}</loc><lastmod>${today}</lastmod></url>`);
+    urls.add(`${SITE_ORIGIN}/blog/${post.slug.replace(/^\/+|\/+$/g, "")}`);
   }
 
-  const xml =
-    '<?xml version="1.0" encoding="UTF-8"?>\n' +
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    entries.join("\n") +
-    "\n</urlset>\n";
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${Array.from(urls)
+  .map((u) => `  <url><loc>${u}</loc></url>`)
+  .join("\n")}
+</urlset>`;
 
   return new Response(xml, {
-    headers: {
-      "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
-    },
+    headers: { "Content-Type": "application/xml; charset=utf-8" },
   });
 }

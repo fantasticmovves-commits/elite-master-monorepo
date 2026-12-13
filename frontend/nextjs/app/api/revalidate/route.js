@@ -1,49 +1,42 @@
-import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { NextResponse } from "next/server";
 
-function isAuthorized(req) {
-  const secret = (process.env.REVALIDATE_SECRET || "").trim();
-  if (!secret) return true;
+export async function POST(request) {
+  const secret = process.env.REVALIDATE_SECRET || "";
+  const headerSecret = request.headers.get("x-revalidate-secret") || "";
 
-  const authHeader = (req.headers.get("authorization") || "").trim();
-  const bearerToken = authHeader.toLowerCase().startsWith("bearer ")
-    ? authHeader.slice(7).trim()
-    : "";
-  const customHeader = (req.headers.get("x-revalidate-secret") || "").trim();
-
-  return bearerToken === secret || customHeader === secret;
-}
-
-export async function POST(req) {
-  if (!isAuthorized(req)) {
-    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  if (secret && headerSecret !== secret) {
+    return NextResponse.json({ ok: false, error: "Invalid secret" }, { status: 401 });
   }
 
   let body = {};
   try {
-    body = await req.json();
-  } catch {
-    body = {};
-  }
+    body = await request.json();
+  } catch {}
 
-  const paths = Array.isArray(body?.paths) ? body.paths : [];
-  const tags = Array.isArray(body?.tags) ? body.tags : [];
+  const slug = String(body.slug || "").replace(/^\/+|\/+$/g, "");
+  const type = body.type || "page";
 
-  for (const p of paths) {
-    if (typeof p === "string" && p.startsWith("/")) {
-      revalidatePath(p);
+  if (type === "blog") {
+    revalidateTag("blog");
+    revalidatePath("/blog");
+    if (slug) {
+      revalidateTag(`post:${slug}`);
+      revalidatePath(`/blog/${slug}`);
     }
-  }
-
-  for (const t of tags) {
-    if (typeof t === "string" && t.trim()) {
-      revalidateTag(t.trim());
-    }
-  }
-
-  if (!paths.length && !tags.length) {
+  } else if (type === "settings") {
+    revalidateTag("settings");
     revalidatePath("/", "layout");
+  } else {
+    revalidateTag("pages");
+    if (slug === "home" || !slug) {
+      revalidatePath("/");
+    } else {
+      revalidateTag(`page:${slug}`);
+      revalidatePath(`/${slug}`);
+    }
   }
 
-  return NextResponse.json({ ok: true, revalidatedPaths: paths, revalidatedTags: tags });
+  revalidatePath("/sitemap.xml");
+  return NextResponse.json({ ok: true, revalidated: true, type, slug: slug || "home" });
 }

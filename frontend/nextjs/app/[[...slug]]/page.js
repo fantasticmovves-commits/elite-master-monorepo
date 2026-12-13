@@ -28,14 +28,9 @@ function extractSeo(page, settings, lang = "ua") {
     "Elite Master";
 
   const description =
-    langSeo.description ||
-    legacyDesc ||
-    pickLang(settings?.tagline, lang) ||
-    "";
+    langSeo.description || legacyDesc || pickLang(settings?.tagline, lang) || "";
 
-  const heroBlock = Array.isArray(page?.blocks)
-    ? page.blocks.find((b) => b?.image)
-    : null;
+  const heroBlock = Array.isArray(page?.blocks) ? page.blocks.find((b) => b?.image) : null;
   const ogImage = resolveMediaUrl(heroBlock?.image || "");
 
   return { title, description, ogImage };
@@ -47,10 +42,7 @@ export async function generateMetadata({ params, searchParams }) {
   const lang = resolvedSearch?.lang === "ru" ? "ru" : "ua";
   const slugParts = resolvedParams?.slug || [];
 
-  const [page, settings] = await Promise.all([
-    getPageBySlug(slugParts),
-    getSiteSettings(),
-  ]);
+  const [page, settings] = await Promise.all([getPageBySlug(slugParts), getSiteSettings()]);
 
   if (!page) {
     return { title: "Сторінку не знайдено — Elite Master" };
@@ -95,12 +87,12 @@ export default async function DynamicSitePage({ params, searchParams }) {
   const blocks = Array.isArray(page.blocks) ? page.blocks : [];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F9F8F6] text-[#1C1D20]">
+    <div className="min-h-screen flex flex-col bg-[#F9F8F6] text-[#191B20]">
       <SiteHeader settings={settings} navPages={navPages} lang={lang} />
       <main className="flex-1" data-slug={page.slug} data-lang={lang}>
         <BlocksRenderer blocks={blocks} settings={settings} lang={lang} />
       </main>
-      <SiteFooter settings={settings} navPages={navPages} lang={lang} />
+      <SiteFooter settings={settings} lang={lang} />
     </div>
   );
 }

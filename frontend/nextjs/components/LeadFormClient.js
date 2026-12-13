@@ -1,145 +1,149 @@
 "use client";
 
 import { useState } from "react";
-import { API_BASE } from "@/lib/site-api";
+import { ArrowRight, Check, Phone } from "lucide-react";
+import { API_BASE, SITE_STRINGS, phoneToTel, pickLang } from "@/lib/site-api";
 
-export default function LeadFormClient({ lang = "ua" }) {
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [appliance, setAppliance] = useState("");
-  const [message, setMessage] = useState("");
-  const [status, setStatus] = useState("idle");
-  const [errorMsg, setErrorMsg] = useState("");
+const inputCls =
+  "w-full rounded-xl border border-black/15 bg-white px-4 py-3.5 text-[15px] placeholder:text-[#5C5D60]/70 transition-colors focus:border-[#0A44CA] outline-none";
 
-  const isRu = lang === "ru";
+export function LeadForm({ lang = "ua", primaryPhone = "" }) {
+  const [form, setForm] = useState({ name: "", phone: "", appliance: "", message: "" });
+  const [sending, setSending] = useState(false);
+  const [feedback, setFeedback] = useState(null);
 
-  async function handleSubmit(e) {
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const submit = async (e) => {
     e.preventDefault();
-    setStatus("submitting");
-    setErrorMsg("");
-
+    setFeedback(null);
+    if (form.name.trim().length < 2 || form.phone.replace(/\D/g, "").length < 7) {
+      setFeedback({ type: "error", text: SITE_STRINGS.formRequired[lang] });
+      return;
+    }
+    setSending(true);
     try {
       const res = await fetch(`${API_BASE}/leads`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, phone, appliance, message }),
+        body: JSON.stringify(form),
       });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.detail || (isRu ? "Ошибка отправки" : "Помилка надсилання"));
-      }
-      setStatus("success");
-      setName("");
-      setPhone("");
-      setAppliance("");
-      setMessage("");
-    } catch (err) {
-      setStatus("error");
-      setErrorMsg(err.message || (isRu ? "Попробуйте ещё раз" : "Спробуйте ще раз"));
+      if (!res.ok) throw new Error("Failed");
+      setFeedback({ type: "success", text: SITE_STRINGS.formSuccess[lang] });
+      setForm({ name: "", phone: "", appliance: "", message: "" });
+    } catch {
+      setFeedback({ type: "error", text: SITE_STRINGS.formError[lang] });
+    } finally {
+      setSending(false);
     }
-  }
-
-  if (status === "success") {
-    return (
-      <div className="rounded-2xl border border-emerald-700/20 bg-emerald-50 p-6 text-emerald-950">
-        <div className="text-base font-semibold">
-          {isRu ? "Заявка принята!" : "Заявку прийнято!"}
-        </div>
-        <p className="mt-1 text-sm opacity-85">
-          {isRu
-            ? "Менеджер свяжется с вами в ближайшее время и уточнит детали."
-            : "Менеджер зв’яжеться з вами найближчим часом та уточнить деталі."}
-        </p>
-        <button
-          type="button"
-          onClick={() => setStatus("idle")}
-          className="mt-4 rounded-full bg-[#1C1D20] px-4 py-2 text-xs font-medium text-white"
-        >
-          {isRu ? "Отправить ещё одну" : "Надіслати ще одну"}
-        </button>
-      </div>
-    );
-  }
+  };
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
-      <div>
-        <label className="block text-xs font-medium text-[#5C5D60] mb-1">
-          {isRu ? "Ваше имя *" : "Ваше ім’я *"}
-        </label>
+    <form onSubmit={submit} id="zayavka" className="scroll-mt-28">
+      <div className="grid gap-4 sm:grid-cols-2">
         <input
-          type="text"
-          required
-          minLength={2}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={isRu ? "Например, Александр" : "Наприклад, Олександр"}
-          className="w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm outline-none focus:border-[#1C1D20]"
+          className={inputCls}
+          placeholder={SITE_STRINGS.formName[lang]}
+          value={form.name}
+          onChange={set("name")}
         />
-      </div>
-
-      <div>
-        <label className="block text-xs font-medium text-[#5C5D60] mb-1">
-          {isRu ? "Телефон *" : "Телефон *"}
-        </label>
         <input
+          className={inputCls}
+          placeholder={SITE_STRINGS.formPhone[lang]}
           type="tel"
-          required
-          minLength={7}
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="+380 (__) ___ __ __"
-          className="w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm outline-none focus:border-[#1C1D20]"
+          value={form.phone}
+          onChange={set("phone")}
+        />
+        <select
+          className={`${inputCls} sm:col-span-2 ${form.appliance ? "" : "text-[#5C5D60]/70"}`}
+          value={form.appliance}
+          onChange={set("appliance")}
+        >
+          <option value="">{SITE_STRINGS.formChoose[lang]}</option>
+          {SITE_STRINGS.appliances.map((a) => (
+            <option key={a.value} value={pickLang(a.label, lang)}>
+              {pickLang(a.label, lang)}
+            </option>
+          ))}
+        </select>
+        <textarea
+          className={`${inputCls} sm:col-span-2 min-h-[110px] resize-y`}
+          placeholder={SITE_STRINGS.formMessage[lang]}
+          value={form.message}
+          onChange={set("message")}
         />
       </div>
 
-      <div>
-        <label className="block text-xs font-medium text-[#5C5D60] mb-1">
-          {isRu ? "Техника" : "Техніка"}
-        </label>
-        <input
-          type="text"
-          value={appliance}
-          onChange={(e) => setAppliance(e.target.value)}
-          placeholder={isRu ? "Стиральная машина, холодильник..." : "Пральна машина, холодильник..."}
-          className="w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm outline-none focus:border-[#1C1D20]"
-        />
-      </div>
-
-      <div>
-        <label className="block text-xs font-medium text-[#5C5D60] mb-1">
-          {isRu ? "Описание поломки" : "Опис поломки"}
-        </label>
-        <input
-          type="text"
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          placeholder={isRu ? "Не греет воду, шумит..." : "Не гріє воду, шумить..."}
-          className="w-full rounded-xl border border-black/15 bg-white px-4 py-2.5 text-sm outline-none focus:border-[#1C1D20]"
-        />
-      </div>
-
-      {status === "error" ? (
-        <div className="sm:col-span-2 rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700">
-          {errorMsg}
+      {feedback ? (
+        <div
+          className={`mt-4 rounded-xl px-4 py-3 text-[14px] font-medium ${
+            feedback.type === "success"
+              ? "border border-emerald-200 bg-emerald-50 text-emerald-900"
+              : "border border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
+          {feedback.text}
         </div>
       ) : null}
 
-      <div className="sm:col-span-2">
+      <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center">
         <button
           type="submit"
-          disabled={status === "submitting"}
-          className="rounded-full bg-[#1C1D20] px-6 py-3 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50 transition"
+          disabled={sending}
+          className="group inline-flex items-center justify-center gap-2.5 rounded-full bg-[#0A44CA] px-8 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0836A3] disabled:opacity-60"
         >
-          {status === "submitting"
-            ? isRu
-              ? "Отправляем..."
-              : "Надсилаємо..."
-            : isRu
-            ? "Вызвать мастера"
-            : "Викликати майстра"}
+          {sending ? SITE_STRINGS.formSending[lang] : SITE_STRINGS.formSubmit[lang]}
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
         </button>
+
+        {primaryPhone ? (
+          <a
+            href={phoneToTel(primaryPhone)}
+            className="inline-flex items-center gap-2 text-[15px] font-semibold text-[#0A44CA] underline-offset-4 hover:underline"
+          >
+            <Phone className="h-4 w-4" />
+            {primaryPhone}
+          </a>
+        ) : null}
       </div>
     </form>
   );
 }
+
+export function FormContainer({ title, text, lang = "ua", primaryPhone = "" }) {
+  const perks = [SITE_STRINGS.freeVisit, SITE_STRINGS.noWeekends, SITE_STRINGS.warranty];
+  return (
+    <section className="py-16 md:py-24">
+      <div className="mx-auto max-w-[1200px] px-6 md:px-10">
+        <div className="overflow-hidden rounded-2xl bg-white shadow-[0_16px_48px_rgba(0,0,0,0.08)]">
+          <div className="grid md:grid-cols-[1fr_1.2fr]">
+            <div className="bg-[#0A44CA] p-8 md:p-12">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/70">
+                Elite Master
+              </p>
+              <h2 className="mt-4 font-serif text-3xl font-medium leading-tight text-white md:text-4xl text-balance">
+                {title}
+              </h2>
+              {text ? (
+                <p className="mt-4 text-[15px] leading-relaxed text-white/75">{text}</p>
+              ) : null}
+              <ul className="mt-8 space-y-3 text-[14px] text-white/85">
+                {perks.map((s, i) => (
+                  <li key={i} className="flex items-center gap-3">
+                    <Check className="h-4 w-4 shrink-0" />
+                    {s[lang]}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="p-8 md:p-12">
+              <LeadForm lang={lang} primaryPhone={primaryPhone} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default LeadForm;
