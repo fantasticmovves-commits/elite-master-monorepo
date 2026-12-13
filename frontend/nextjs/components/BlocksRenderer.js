@@ -12,6 +12,7 @@ import {
   Star,
 } from "lucide-react";
 import {
+  API_BASE,
   SITE_STRINGS,
   phoneToTel,
   pickLang,
@@ -83,6 +84,7 @@ function HeroBlock({ b, lang }) {
               ctaLink.startsWith("#") ? (
                 <a
                   href={ctaLink}
+                  data-testid="hero-cta-button"
                   className="group inline-flex items-center gap-2.5 rounded-full bg-[#0A44CA] px-8 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0836A3]"
                 >
                   {ctaLabel}
@@ -91,6 +93,7 @@ function HeroBlock({ b, lang }) {
               ) : (
                 <Link
                   href={withLangHref(ctaLink, lang)}
+                  data-testid="hero-cta-link"
                   className="group inline-flex items-center gap-2.5 rounded-full bg-[#0A44CA] px-8 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0836A3]"
                 >
                   {ctaLabel}

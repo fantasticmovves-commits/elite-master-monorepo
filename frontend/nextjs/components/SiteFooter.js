@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import Logo from "./Logo";
-import { DEFAULT_MENU, SITE_STRINGS, phoneToTel, pickLang, withLangHref } from "@/lib/site-api";
+import { MENU, SITE_STRINGS, phoneToTel, pickLang, withLangHref } from "@/lib/site-api";
 
 export default function SiteFooter({ settings = {}, lang = "ua" }) {
-  const districtItem = DEFAULT_MENU.find((m) => m.link === "/remont");
+  const districtItem = MENU.find((m) => m.link === "/remont");
   const serviceLinks = districtItem?.children || [];
   const phones = Array.isArray(settings?.phones) ? settings.phones : [];
 
   return (
-    <footer className="border-t border-black/10 bg-white">
+    <footer className="border-t border-black/10 bg-white" data-testid="site-footer">
       <div className="mx-auto max-w-[1200px] px-6 py-14 md:px-10 md:py-16">
         <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1.2fr]">
           <div>

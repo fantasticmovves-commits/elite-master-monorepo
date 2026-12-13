@@ -2,14 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowUpRight, ChevronDown, Menu, Phone, X } from "lucide-react";
 import Logo from "./Logo";
-import { DEFAULT_MENU, phoneToTel, pickLang, withLangHref } from "@/lib/site-api";
+import { MENU, SITE_STRINGS, phoneToTel, pickLang, withLangHref } from "@/lib/site-api";
 
 function SubLinkIcon({ link = "" }) {
   if (link.includes("condicioner")) {
     return (
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
+      <span className="em-mi flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
         <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <rect x="3" y="6" width="26" height="9" rx="2.5" />
           <path d="M7 11h18M9 19c1.5 1.5 1.5 3.5 0 5M16 19c1.5 1.5 1.5 3.5 0 5M23 19c1.5 1.5 1.5 3.5 0 5" />
@@ -19,7 +20,7 @@ function SubLinkIcon({ link = "" }) {
   }
   if (link.includes("refrigerator")) {
     return (
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
+      <span className="em-mi flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
         <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <rect x="8" y="3" width="16" height="26" rx="2.5" />
           <path d="M8 13h16M20 7v3M20 16v4" />
@@ -29,7 +30,7 @@ function SubLinkIcon({ link = "" }) {
   }
   if (link.includes("dishwashing")) {
     return (
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
+      <span className="em-mi flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
         <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <rect x="4" y="3" width="24" height="26" rx="3" />
           <path d="M4 9h24" />
@@ -40,7 +41,7 @@ function SubLinkIcon({ link = "" }) {
   }
   if (link.includes("washing")) {
     return (
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
+      <span className="em-mi flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
         <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <rect x="5" y="3" width="22" height="26" rx="3" />
           <path d="M5 9h22" />
@@ -50,7 +51,7 @@ function SubLinkIcon({ link = "" }) {
     );
   }
   return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
+    <span className="em-mi flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
       <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
         <path d="M16 26C16 26 8 18.5 8 12.5a8 8 0 0 1 16 0C24 18.5 16 26 16 26z" />
         <circle cx="16" cy="12.5" r="2.8" />
@@ -59,48 +60,8 @@ function SubLinkIcon({ link = "" }) {
   );
 }
 
-function buildMenuItems(settings, navPages) {
-  const customMenus = Array.isArray(settings?.custom_menus) ? settings.custom_menus : [];
-  const customHeader = customMenus.find((m) => m.enabled && (m.zone || "header") === "header");
-  if (customHeader && Array.isArray(customHeader.items) && customHeader.items.length > 0) {
-    return customHeader.items;
-  }
-
-  const visibleNav = (Array.isArray(navPages) ? navPages : [])
-    .filter((p) => p && p.inNav && p.slug !== "home")
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-
-  if (visibleNav.length > 0) {
-    const remontChildren = visibleNav
-      .filter((p) => p.slug.startsWith("remont"))
-      .map((p) => ({
-        link: `/${p.slug}`,
-        label: p.navLabel || p.title,
-      }));
-    const otherTop = visibleNav
-      .filter((p) => !p.slug.startsWith("remont"))
-      .map((p) => ({
-        link: `/${p.slug}`,
-        label: p.navLabel || p.title,
-      }));
-
-    if (remontChildren.length > 0) {
-      return [
-        {
-          link: "/remont",
-          label: { ua: "Ремонт техніки", ru: "Ремонт техники" },
-          children: remontChildren,
-        },
-        ...otherTop,
-        { link: "/blog", label: { ua: "Блог", ru: "Блог" } },
-      ];
-    }
-  }
-
-  return DEFAULT_MENU;
-}
-
-export default function SiteHeader({ settings = {}, navPages = [], lang = "ua" }) {
+export default function SiteHeader({ settings = {}, lang = "ua" }) {
+  const pathname = usePathname() || "/";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
   const [mobileExpanded, setMobileExpanded] = useState(null);
@@ -109,7 +70,6 @@ export default function SiteHeader({ settings = {}, navPages = [], lang = "ua" }
   const phones = Array.isArray(settings?.phones) ? settings.phones : [];
   const primaryPhone = phones[0] || "";
   const telHref = phoneToTel(primaryPhone);
-  const menuItems = buildMenuItems(settings, navPages);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -128,6 +88,7 @@ export default function SiteHeader({ settings = {}, navPages = [], lang = "ua" }
   return (
     <>
       <header
+        data-testid="site-header"
         className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${
           scrolled
             ? "border-black/10 bg-[#F9F8F6]/90 backdrop-blur-xl"
@@ -139,16 +100,25 @@ export default function SiteHeader({ settings = {}, navPages = [], lang = "ua" }
             <Logo />
           </Link>
 
-          <nav className="hidden items-center gap-5 lg:flex xl:gap-6">
-            {menuItems.map((item, idx) => {
+          <nav className="hidden items-center gap-5 lg:flex xl:gap-6" data-testid="header-nav">
+            {MENU.map((item, idx) => {
               const children = item.children || [];
               const hasChildren = children.length > 0;
+              const isActive =
+                item.link === "/"
+                  ? pathname === "/"
+                  : pathname === item.link || pathname.startsWith(`${item.link}/`);
+              const testSlug = item.link.replace(/\//g, "-").replace(/^-/, "") || "home";
+
               if (!hasChildren) {
                 return (
                   <Link
                     key={item.link || idx}
                     href={withLangHref(item.link || "/", lang)}
-                    className="whitespace-nowrap text-[14px] font-medium text-[#191B20]/80 transition-colors hover:text-[#0A44CA]"
+                    data-testid={`nav-link-${testSlug}`}
+                    className={`whitespace-nowrap text-[14px] font-medium transition-colors hover:text-[#0A44CA] ${
+                      isActive ? "text-[#0A44CA] font-semibold" : "text-[#191B20]/80"
+                    }`}
                   >
                     {pickLang(item.label, lang)}
                   </Link>
@@ -160,12 +130,16 @@ export default function SiteHeader({ settings = {}, navPages = [], lang = "ua" }
                 <div
                   key={item.link || idx}
                   className="relative"
+                  data-testid={`nav-group-${testSlug}`}
                   onMouseEnter={() => setOpenDropdown(idx)}
                   onMouseLeave={() => setOpenDropdown(null)}
                 >
                   <Link
                     href={withLangHref(item.link || "/remont", lang)}
-                    className="flex items-center gap-1.5 whitespace-nowrap text-[14px] font-medium text-[#191B20]/80 transition-colors hover:text-[#0A44CA]"
+                    data-testid={`nav-link-${testSlug}`}
+                    className={`flex items-center gap-1.5 whitespace-nowrap text-[14px] font-medium transition-colors hover:text-[#0A44CA] ${
+                      isActive ? "text-[#0A44CA] font-semibold" : "text-[#191B20]/80"
+                    }`}
                   >
                     {pickLang(item.label, lang)}
                     <ChevronDown
@@ -176,19 +150,26 @@ export default function SiteHeader({ settings = {}, navPages = [], lang = "ua" }
                   </Link>
 
                   {isOpen ? (
-                    <div className="absolute left-1/2 top-full z-50 -translate-x-1/2 pt-3">
-                      <div className="w-76 overflow-hidden rounded-2xl border border-black/10 bg-white p-2 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
-                        {children.map((c, ci) => (
-                          <Link
-                            key={c.link || ci}
-                            href={withLangHref(c.link || "/", lang)}
-                            className="group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14px] font-medium text-[#191B20]/85 transition-colors hover:bg-[#EEF3FF] hover:text-[#0A44CA]"
-                          >
-                            <SubLinkIcon link={c.link || ""} />
-                            <span className="flex-1">{pickLang(c.label, lang)}</span>
-                            <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
-                          </Link>
-                        ))}
+                    <div
+                      className="absolute left-1/2 top-full z-50 -translate-x-1/2 pt-3"
+                      data-testid={`nav-dropdown-${testSlug}`}
+                    >
+                      <div className="w-[340px] overflow-hidden rounded-2xl border border-black/10 bg-white p-2 shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
+                        {children.map((c, ci) => {
+                          const subSlug = c.link.replace(/\//g, "-").replace(/^-/, "");
+                          return (
+                            <Link
+                              key={c.link || ci}
+                              href={withLangHref(c.link || "/", lang)}
+                              data-testid={`nav-sublink-${subSlug}`}
+                              className="group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14px] font-medium text-[#191B20]/85 transition-colors hover:bg-[#EEF3FF] hover:text-[#0A44CA]"
+                            >
+                              <SubLinkIcon link={c.link || ""} />
+                              <span className="flex-1">{pickLang(c.label, lang)}</span>
+                              <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+                            </Link>
+                          );
+                        })}
                       </div>
                     </div>
                   ) : null}
@@ -198,14 +179,15 @@ export default function SiteHeader({ settings = {}, navPages = [], lang = "ua" }
           </nav>
 
           <div className="hidden items-center gap-3 lg:flex">
-            <div className="flex items-center rounded-full border border-black/10 bg-white p-1">
+            <div className="flex items-center rounded-full border border-black/10 bg-white p-1" data-testid="lang-switch">
               {[
-                { id: "ua", label: "UA" },
-                { id: "ru", label: "RU" },
+                { id: "ua", label: SITE_STRINGS.langLabel.ua },
+                { id: "ru", label: SITE_STRINGS.langLabel.ru },
               ].map((l) => (
                 <Link
                   key={l.id}
                   href={`?lang=${l.id}`}
+                  data-testid={`lang-option-${l.id}`}
                   className={`rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors ${
                     lang === l.id
                       ? "bg-[#0A44CA] text-white"
@@ -220,6 +202,7 @@ export default function SiteHeader({ settings = {}, navPages = [], lang = "ua" }
             {telHref ? (
               <a
                 href={telHref}
+                data-testid="header-phone-button"
                 className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#0A44CA] px-5 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#0836A3]"
               >
                 <Phone className="h-4 w-4" />
@@ -254,7 +237,7 @@ export default function SiteHeader({ settings = {}, navPages = [], lang = "ua" }
           </div>
 
           <nav className="mt-4 flex flex-col px-6 pb-44">
-            {menuItems.map((item, idx) => {
+            {MENU.map((item, idx) => {
               const children = item.children || [];
               const hasChildren = children.length > 0;
               if (!hasChildren) {
@@ -288,16 +271,20 @@ export default function SiteHeader({ settings = {}, navPages = [], lang = "ua" }
                   </button>
                   {expanded ? (
                     <div className="pb-4 pl-2 space-y-2">
-                      {children.map((c, ci) => (
-                        <Link
-                          key={c.link || ci}
-                          href={withLangHref(c.link || "/", lang)}
-                          onClick={() => setMobileOpen(false)}
-                          className="block py-1.5 text-[16px] text-[#191B20]/80 hover:text-[#0A44CA]"
-                        >
-                          {pickLang(c.label, lang)}
-                        </Link>
-                      ))}
+                      {children.map((c, ci) => {
+                        const subSlug = c.link.replace(/\//g, "-").replace(/^-/, "");
+                        return (
+                          <Link
+                            key={c.link || ci}
+                            href={withLangHref(c.link || "/", lang)}
+                            onClick={() => setMobileOpen(false)}
+                            data-testid={`mobile-nav-sublink-${subSlug}`}
+                            className="block py-1.5 text-[16px] text-[#191B20]/80 hover:text-[#0A44CA]"
+                          >
+                            {pickLang(c.label, lang)}
+                          </Link>
+                        );
+                      })}
                     </div>
                   ) : null}
                 </div>
@@ -318,8 +305,8 @@ export default function SiteHeader({ settings = {}, navPages = [], lang = "ua" }
             <div className="flex justify-center">
               <div className="flex items-center rounded-full border border-black/10 bg-white p-1">
                 {[
-                  { id: "ua", label: "UA" },
-                  { id: "ru", label: "RU" },
+                  { id: "ua", label: SITE_STRINGS.langLabel.ua },
+                  { id: "ru", label: SITE_STRINGS.langLabel.ru },
                 ].map((l) => (
                   <Link
                     key={l.id}

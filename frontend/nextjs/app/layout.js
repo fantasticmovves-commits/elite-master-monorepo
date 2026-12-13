@@ -1,5 +1,6 @@
 import "./globals.css";
 import { Manrope, Cormorant_Garamond } from "next/font/google";
+import CustomCodeClient from "@/components/CustomCodeClient";
 import { SITE_ORIGIN, getSiteSettings, pickLang } from "@/lib/site-api";
 
 const manrope = Manrope({
@@ -39,7 +40,8 @@ export async function generateMetadata() {
   };
 }
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const settings = await getSiteSettings();
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "HomeAndConstructionBusiness",
@@ -64,6 +66,7 @@ export default function RootLayout({ children }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        <CustomCodeClient settings={settings} />
         {children}
       </body>
     </html>

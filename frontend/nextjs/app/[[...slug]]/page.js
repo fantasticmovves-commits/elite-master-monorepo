@@ -3,7 +3,6 @@ import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import BlocksRenderer from "@/components/BlocksRenderer";
 import {
-  getNavPages,
   getPageBySlug,
   getSiteSettings,
   pickLang,
@@ -74,11 +73,7 @@ export default async function DynamicSitePage({ params, searchParams }) {
   const lang = resolvedSearch?.lang === "ru" ? "ru" : "ua";
   const slugParts = resolvedParams?.slug || [];
 
-  const [page, settings, navPages] = await Promise.all([
-    getPageBySlug(slugParts),
-    getSiteSettings(),
-    getNavPages(),
-  ]);
+  const [page, settings] = await Promise.all([getPageBySlug(slugParts), getSiteSettings()]);
 
   if (!page) {
     notFound();
@@ -88,7 +83,7 @@ export default async function DynamicSitePage({ params, searchParams }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F9F8F6] text-[#191B20]">
-      <SiteHeader settings={settings} navPages={navPages} lang={lang} />
+      <SiteHeader settings={settings} lang={lang} />
       <main className="flex-1" data-slug={page.slug} data-lang={lang}>
         <BlocksRenderer blocks={blocks} settings={settings} lang={lang} />
       </main>
