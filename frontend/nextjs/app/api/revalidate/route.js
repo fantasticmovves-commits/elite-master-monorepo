@@ -1,33 +1,33 @@
 import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 
-export async function POST(request) {
-  const secret = process.env.REVALIDATE_SECRET;
-  if (secret) {
-    const auth = request.headers.get("authorization") || "";
-    const token = auth.startsWith("Bearer ")
-      ? auth.slice(7).trim()
-      : request.headers.get("x-revalidate-secret") || "";
-    if (token !== secret) {
-      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-    }
+function isAuthorized(req) {
+  const secret = (process.env.REVALIDATE_SECRET || "").trim();
+  if (!secret) return true;
+
+  const authHeader = (req.headers.get("authorization") || "").trim();
+  const bearerToken = authHeader.toLowerCase().startsWith("bearer ")
+    ? authHeader.slice(7).trim()
+    : "";
+  const customHeader = (req.headers.get("x-revalidate-secret") || "").trim();
+
+  return bearerToken === secret || customHeader === secret;
+}
+
+export async function POST(req) {
+  if (!isAuthorized(req)) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
   let body = {};
   try {
-    body = await request.json();
+    body = await req.json();
   } catch {
     body = {};
   }
 
-  const paths = Array.isArray(body.paths) ? body.paths : body.path ? [body.path] : [];
-  const tags = Array.isArray(body.tags) ? body.tags : body.tag ? [body.tag] : ["pages", "blog", "settings"];
-
-  for (const tag of tags) {
-    if (typeof tag === "string" && tag.trim()) {
-      revalidateTag(tag.trim());
-    }
-  }
+  const paths = Array.isArray(body?.paths) ? body.paths : [];
+  const tags = Array.isArray(body?.tags) ? body.tags : [];
 
   for (const p of paths) {
     if (typeof p === "string" && p.startsWith("/")) {
@@ -35,9 +35,15 @@ export async function POST(request) {
     }
   }
 
-  return NextResponse.json({
-    ok: true,
-    revalidatedPaths: paths,
-    revalidatedTags: tags,
-  });
+  for (const t of tags) {
+    if (typeof t === "string" && t.trim()) {
+      revalidateTag(t.trim());
+    }
+  }
+
+  if (!paths.length && !tags.length) {
+    revalidatePath("/", "layout");
+  }
+
+  return NextResponse.json({ ok: true, revalidatedPaths: paths, revalidatedTags: tags });
 }

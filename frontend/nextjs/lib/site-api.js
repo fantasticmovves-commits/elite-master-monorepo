@@ -25,14 +25,18 @@ export function pickLang(val, lang = "ua") {
 }
 
 async function fetchJson(path, { revalidate = 3600, tags = [] } = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    next: { revalidate, tags },
-  });
-  if (res.status === 404) return null;
-  if (!res.ok) {
-    throw new Error(`API ${path} failed with status ${res.status}`);
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      next: { revalidate, tags },
+    });
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      return null;
+    }
+    return res.json();
+  } catch {
+    return null;
   }
-  return res.json();
 }
 
 export async function getSiteSettings() {
@@ -40,7 +44,8 @@ export async function getSiteSettings() {
 }
 
 export async function getNavPages() {
-  return (await fetchJson("/pages", { revalidate: 3600, tags: ["pages"] })) || [];
+  const data = await fetchJson("/pages", { revalidate: 3600, tags: ["pages"] });
+  return Array.isArray(data) ? data : [];
 }
 
 export async function getPageBySlug(slugParts = []) {
@@ -55,7 +60,8 @@ export async function getPageBySlug(slugParts = []) {
 }
 
 export async function getBlogPosts() {
-  return (await fetchJson("/blog", { revalidate: 3600, tags: ["blog"] })) || [];
+  const data = await fetchJson("/blog", { revalidate: 3600, tags: ["blog"] });
+  return Array.isArray(data) ? data : [];
 }
 
 export async function getBlogPostBySlug(slug) {
