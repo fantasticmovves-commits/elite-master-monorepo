@@ -7,59 +7,6 @@ import { ArrowUpRight, ChevronDown, Menu, Phone, X } from "lucide-react";
 import Logo from "./Logo";
 import { MENU, SITE_STRINGS, phoneToTel, pickLang, withLangHref } from "@/lib/site-api";
 
-function SubLinkIcon({ link = "" }) {
-  if (link.includes("condicioner")) {
-    return (
-      <span className="em-mi flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <rect x="3" y="6" width="26" height="9" rx="2.5" />
-          <path d="M7 11h18M9 19c1.5 1.5 1.5 3.5 0 5M16 19c1.5 1.5 1.5 3.5 0 5M23 19c1.5 1.5 1.5 3.5 0 5" />
-        </svg>
-      </span>
-    );
-  }
-  if (link.includes("refrigerator")) {
-    return (
-      <span className="em-mi flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <rect x="8" y="3" width="16" height="26" rx="2.5" />
-          <path d="M8 13h16M20 7v3M20 16v4" />
-        </svg>
-      </span>
-    );
-  }
-  if (link.includes("dishwashing")) {
-    return (
-      <span className="em-mi flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <rect x="4" y="3" width="24" height="26" rx="3" />
-          <path d="M4 9h24" />
-          <circle cx="16" cy="19" r="6" />
-        </svg>
-      </span>
-    );
-  }
-  if (link.includes("washing")) {
-    return (
-      <span className="em-mi flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <rect x="5" y="3" width="22" height="26" rx="3" />
-          <path d="M5 9h22" />
-          <circle cx="16" cy="19" r="6.5" />
-        </svg>
-      </span>
-    );
-  }
-  return (
-    <span className="em-mi flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA] transition-colors group-hover:bg-[#0A44CA] group-hover:text-white">
-      <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-        <path d="M16 26C16 26 8 18.5 8 12.5a8 8 0 0 1 16 0C24 18.5 16 26 16 26z" />
-        <circle cx="16" cy="12.5" r="2.8" />
-      </svg>
-    </span>
-  );
-}
-
 export default function SiteHeader({ settings = {}, lang = "ua" }) {
   const pathname = usePathname() || "/";
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -164,7 +111,6 @@ export default function SiteHeader({ settings = {}, lang = "ua" }) {
                               data-testid={`nav-sublink-${subSlug}`}
                               className="group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14px] font-medium text-[#191B20]/85 transition-colors hover:bg-[#EEF3FF] hover:text-[#0A44CA]"
                             >
-                              <SubLinkIcon link={c.link || ""} />
                               <span className="flex-1">{pickLang(c.label, lang)}</span>
                               <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
                             </Link>
