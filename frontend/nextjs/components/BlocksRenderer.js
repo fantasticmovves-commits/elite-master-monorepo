@@ -12,7 +12,6 @@ import {
   Star,
 } from "lucide-react";
 import {
-  API_BASE,
   SITE_STRINGS,
   phoneToTel,
   pickLang,
@@ -23,7 +22,7 @@ import { FormContainer } from "./LeadFormClient";
 import PriceBentoClient from "./PriceBentoClient";
 import DiscountGameClient from "./DiscountGameClient";
 
-const CONTAINER = "mx-auto max-w-[1200px] px-6 md:px-10";
+const CONTAINER = "mx-auto max-w-[1000px] px-6 md:px-10";
 const isHtml = (s) => typeof s === "string" && /<[a-z][\s\S]*>/i.test(s);
 
 function SectionHead({ eyebrow, title }) {
@@ -84,7 +83,6 @@ function HeroBlock({ b, lang }) {
               ctaLink.startsWith("#") ? (
                 <a
                   href={ctaLink}
-                  data-testid="hero-cta-button"
                   className="group inline-flex items-center gap-2.5 rounded-full bg-[#0A44CA] px-8 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0836A3]"
                 >
                   {ctaLabel}
@@ -93,7 +91,6 @@ function HeroBlock({ b, lang }) {
               ) : (
                 <Link
                   href={withLangHref(ctaLink, lang)}
-                  data-testid="hero-cta-link"
                   className="group inline-flex items-center gap-2.5 rounded-full bg-[#0A44CA] px-8 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0836A3]"
                 >
                   {ctaLabel}
@@ -269,9 +266,9 @@ function TextBlock({ b, lang, asH1 = false }) {
   const title = pickLang(b.title, lang);
   return (
     <section className="py-16 md:py-24">
-      <div className={`${CONTAINER} max-w-[880px]`}>
+      <div className={CONTAINER}>
         {asH1 ? (
-          <h1 className="pt-[90px] font-serif text-4xl font-medium tracking-tight sm:text-5xl">
+          <h1 className="pt-[68px] font-serif text-[32px] font-medium leading-[1.18] tracking-tight sm:text-[38px] text-[#191B20]">
             {title}
           </h1>
         ) : (
@@ -289,7 +286,7 @@ function TextBlock({ b, lang, asH1 = false }) {
                 .split("\n")
                 .filter(Boolean)
                 .map((p, i) => (
-                  <p key={i} className="text-[15.5px] leading-relaxed text-[#191B20]/80">
+                  <p key={i} className="text-[14.5px] leading-[1.68] text-[#191B20]/80">
                     {p}
                   </p>
                 ))}
@@ -338,7 +335,7 @@ function ImageTextBlock({ b, lang, asH1 = false }) {
                   .split("\n")
                   .filter(Boolean)
                   .map((p, i) => (
-                    <p key={i} className="text-[15.5px] leading-relaxed text-[#191B20]/80">
+                    <p key={i} className="text-[14.5px] leading-[1.68] text-[#191B20]/80">
                       {p}
                     </p>
                   ))}
@@ -402,7 +399,7 @@ function LinksBlock({ b, lang }) {
 function FaqBlock({ b, lang }) {
   return (
     <section className="py-16 md:py-24">
-      <div className={`${CONTAINER} max-w-[880px]`}>
+      <div className={CONTAINER}>
         <SectionHead title={pickLang(b.title, lang)} />
         <div className="mt-10 divide-y divide-black/10 rounded-2xl border border-black/10 bg-white px-6">
           {(b.items || []).map((item, i) => {

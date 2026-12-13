@@ -61,7 +61,7 @@ export default async function RootLayout({ children }) {
 
   return (
     <html lang="uk" className={`${manrope.variable} ${cormorant.variable}`}>
-      <body className="bg-[#F9F8F6] text-[#191B20] antialiased selection:bg-[#0A44CA] selection:text-white">
+      <body className="bg-[#F9F8F6] text-[#191B20] antialiased selection:bg-[#0A44CA] selection:text-white" style={{ zoom: 0.95 }}>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
