@@ -90,9 +90,7 @@ function getCardSpan(index, total, effectiveMode, tileSize, featured) {
   }
   if (featured) return "md:col-span-6 lg:col-span-6";
   if (total >= 5 && index === 0) return "md:col-span-6 lg:col-span-6";
-  if (total >= 6 && index === 3) return "md:col-span-6 lg:col-span-5";
-  if (total >= 6 && index === 4) return "md:col-span-6 lg:col-span-7";
-  return "md:col-span-6 lg:col-span-4";
+  return "md:col-span-6 lg:col-span-6";
 }
 
 function buildCustomShadow(item, mode, defaultRgb) {
@@ -263,7 +261,7 @@ function PriceCard({
         : undefined,
     borderRadius: `${rTL}px ${rTR}px ${rBR}px ${rBL}px`,
     boxShadow: buildCustomShadow(item, mode, rgb),
-    transform: `scale(${finalScaleX}, ${finalScaleY}) rotate(${tiltDeg}deg)`,
+    transform: tiltDeg ? `rotate(${tiltDeg}deg)` : undefined,
   };
 
   const bgUrl = item.bgImageUrl ? resolveMediaUrl(item.bgImageUrl) : "";
@@ -314,15 +312,24 @@ function PriceCard({
             }}
           />
         ) : (
-          <img
-            src={bgUrl}
-            alt=""
-            loading="lazy"
-            style={{ opacity: bgImgAlpha }}
-            className={`pointer-events-none absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-105 ${
-              bgFit === "contain" ? "object-contain p-4" : "object-cover"
-            }`}
-          />
+          <>
+            <img
+              src={bgUrl}
+              alt=""
+              loading="lazy"
+              style={{ opacity: Math.min(bgImgAlpha, 0.35) }}
+              className={`pointer-events-none absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-105 ${
+                bgFit === "contain" ? "object-contain p-4" : "object-cover"
+              }`}
+            />
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(120deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.72) 55%, rgba(255,255,255,0.35) 100%)",
+              }}
+            />
+          </>
         )
       ) : null}
 
@@ -454,13 +461,21 @@ export default function PriceBentoClient({ block = {}, lang = "ua" }) {
   const accentColor = block.accentColor || "#0A44CA";
   const rgb = hexToRgbTuple(accentColor);
 
+  const knownIds = new Set(REPAIR_CATEGORIES.map((c) => c.id));
   const presentCats = new Set(items.map((it) => it.category).filter(Boolean));
+  const extraCats = Array.from(presentCats)
+    .filter((id) => !knownIds.has(id))
+    .map((id) => ({
+      id,
+      label: id === "diagnostics" ? (lang === "ru" ? "Диагностика" : "Діагностика") : id,
+    }));
   const filterOptions = [
     { id: "all", label: lang === "ru" ? "Все услуги" : "Усі послуги" },
     ...REPAIR_CATEGORIES.filter((c) => presentCats.has(c.id)).map((c) => ({
       id: c.id,
       label: lang === "ru" ? c.ru : c.ua,
     })),
+    ...extraCats,
   ];
 
   const filteredItems =
@@ -496,7 +511,7 @@ export default function PriceBentoClient({ block = {}, lang = "ua" }) {
         />
       ) : null}
 
-      <div className="relative mx-auto max-w-[1200px] px-6 md:px-10">
+      <div className="relative mx-auto max-w-[1000px] px-6 md:px-10">
         {block.title ? (
           <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl lg:text-5xl text-balance">
             {pickLang(block.title, lang)}
