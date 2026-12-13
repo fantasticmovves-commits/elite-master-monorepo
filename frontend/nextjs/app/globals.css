@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@keyframes emMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.em-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: emMarquee 28s linear infinite;
+}
+
+.em-marquee-track:hover {
+  animation-play-state: paused;
+}

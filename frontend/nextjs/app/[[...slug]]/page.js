@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
+import BlocksRenderer from "@/components/BlocksRenderer";
 import {
   getNavPages,
   getPageBySlug,
@@ -89,42 +92,15 @@ export default async function DynamicSitePage({ params, searchParams }) {
     notFound();
   }
 
-  const { title, description } = extractSeo(page, settings, lang);
   const blocks = Array.isArray(page.blocks) ? page.blocks : [];
 
   return (
-    <main data-slug={page.slug} data-lang={lang} className="min-h-screen">
-      <section className="mx-auto max-w-5xl px-6 py-12">
-        <p className="text-xs uppercase tracking-wider opacity-60">
-          {pickLang(settings?.brand, lang) || "Elite Master"} · {page.slug}
-        </p>
-        <h1 className="mt-2 text-3xl font-bold">
-          {pickLang(page.title, lang) || title}
-        </h1>
-        {description ? <p className="mt-3 opacity-80">{description}</p> : null}
-        <div className="mt-8 space-y-4">
-          {blocks.map((block, idx) => (
-            <div key={block.id || idx} className="rounded-xl border p-4">
-              <div className="text-xs font-mono opacity-60">
-                block: {block.type} #{idx + 1}
-              </div>
-              {block.title ? (
-                <h2 className="mt-1 text-lg font-semibold">
-                  {pickLang(block.title, lang)}
-                </h2>
-              ) : null}
-              {block.text || block.body || block.subtitle ? (
-                <p className="mt-1 whitespace-pre-line text-sm opacity-85">
-                  {pickLang(block.text || block.body || block.subtitle, lang)}
-                </p>
-              ) : null}
-            </div>
-          ))}
-        </div>
-        <div className="mt-10 text-xs opacity-60">
-          Навігаційних сторінок у базі: {navPages.length}
-        </div>
-      </section>
-    </main>
+    <div className="min-h-screen flex flex-col bg-[#F9F8F6] text-[#1C1D20]">
+      <SiteHeader settings={settings} navPages={navPages} lang={lang} />
+      <main className="flex-1" data-slug={page.slug} data-lang={lang}>
+        <BlocksRenderer blocks={blocks} settings={settings} lang={lang} />
+      </main>
+      <SiteFooter settings={settings} navPages={navPages} lang={lang} />
+    </div>
   );
 }
