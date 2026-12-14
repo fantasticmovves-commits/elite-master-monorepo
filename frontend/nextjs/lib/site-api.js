@@ -33,173 +33,51 @@ export function phoneToTel(phone) {
 
 export function withLangHref(href = "/", lang = "ua") {
   if (!href) return "/";
-  if (
-    href.startsWith("#") ||
-    /^https?:\/\//i.test(href) ||
-    href.startsWith("tel:") ||
-    href.startsWith("mailto:")
-  ) {
-    return href;
+  if (/^(https?:|mailto:|tel:|#)/i.test(href)) return href;
+  const clean = href.startsWith("/") ? href : `/${href}`;
+  if (lang === "ru") {
+    if (clean === "/ru" || clean.startsWith("/ru/")) return clean;
+    return clean === "/" ? "/ru" : `/ru${clean}`;
   }
-  if (lang === "ru" && !href.includes("?")) {
-    return `${href}?lang=ru`;
-  }
-  return href;
+  if (clean === "/ru") return "/";
+  if (clean.startsWith("/ru/")) return clean.slice(3) || "/";
+  return clean;
 }
 
-export const REPAIR_CATEGORIES = [
-  { id: "fridge", ua: "Холодильники", ru: "Холодильники" },
-  { id: "washing", ua: "Пральні машини", ru: "Стиральные машины" },
-  { id: "ac", ua: "Кондиціонери", ru: "Кондиционеры" },
-  { id: "dish", ua: "Посудомийні машини", ru: "Посудомоечные машины" },
-  { id: "other", ua: "Інші послуги", ru: "Другие услуги" },
-];
-
 export const SITE_STRINGS = {
-  warranty: { ua: "Гарантія до 12 місяців", ru: "Гарантия до 12 месяцев" },
-  noWeekends: { ua: "Без вихідних, 9:00–20:00", ru: "Без выходных, 9:00–20:00" },
   freeVisit: { ua: "Виїзд по Києву за 2 години", ru: "Выезд по Киеву за 2 часа" },
-  more: { ua: "Детальніше", ru: "Подробнее" },
-  ourServices: { ua: "Наші послуги", ru: "Наши услуги" },
-  contacts: { ua: "Контакти", ru: "Контакты" },
-  blog: { ua: "Поради", ru: "Советы" },
-  address: { ua: "Адреса", ru: "Адрес" },
-  workingHours: { ua: "Графік роботи", ru: "График работы" },
-  email: { ua: "Email", ru: "Email" },
-  messengers: { ua: "Viber / Telegram", ru: "Viber / Telegram" },
-  formName: { ua: "Ваше ім'я", ru: "Ваше имя" },
-  formPhone: { ua: "Телефон", ru: "Телефон" },
-  formChoose: { ua: "Оберіть техніку", ru: "Выберите технику" },
-  formMessage: { ua: "Коротко про проблему", ru: "Коротко о проблеме" },
-  formSubmit: { ua: "Надіслати заявку", ru: "Отправить заявку" },
-  formSending: { ua: "Надсилаємо…", ru: "Отправляем…" },
-  formSuccess: {
-    ua: "Дякуємо! Заявку прийнято — зателефонуємо найближчим часом.",
-    ru: "Спасибо! Заявка принята — позвоним в ближайшее время.",
-  },
-  formError: {
-    ua: "Не вдалося надіслати. Зателефонуйте нам, будь ласка.",
-    ru: "Не удалось отправить. Позвоните нам, пожалуйста.",
-  },
-  formRequired: { ua: "Заповніть ім'я та телефон", ru: "Заполните имя и телефон" },
-  langLabel: { ua: "Укр", ru: "Рус" },
-  reviewName: { ua: "Ваше ім'я", ru: "Ваше имя" },
-  reviewText: { ua: "Ваш відгук", ru: "Ваш отзыв" },
-  reviewRating: { ua: "Оцінка (необов'язково)", ru: "Оценка (необязательно)" },
-  reviewNoRating: { ua: "Без оцінки", ru: "Без оценки" },
-  reviewSubmit: { ua: "Надіслати відгук", ru: "Отправить отзыв" },
-  reviewSending: { ua: "Надсилаємо…", ru: "Отправляем…" },
-  reviewSuccess: {
-    ua: "Дякуємо за відгук! Він з'явиться на сайті після перевірки.",
-    ru: "Спасибо за отзыв! Он появится на сайте после проверки.",
-  },
-  reviewError: {
-    ua: "Не вдалося надіслати відгук. Спробуйте пізніше.",
-    ru: "Не удалось отправить отзыв. Попробуйте позже.",
-  },
-  reviewRequired: {
-    ua: "Заповніть ім'я та відгук (від 10 символів)",
-    ru: "Заполните имя и отзыв (от 10 символов)",
-  },
-  appliances: [
-    { value: "washing", label: { ua: "Пральна машина", ru: "Стиральная машина" } },
-    { value: "fridge", label: { ua: "Холодильник", ru: "Холодильник" } },
-    { value: "ac", label: { ua: "Кондиціонер", ru: "Кондиционер" } },
-    { value: "dishwasher", label: { ua: "Посудомийна машина", ru: "Посудомоечная машина" } },
-    { value: "other", label: { ua: "Інше", ru: "Другое" } },
-  ],
+  noWeekends: { ua: "Без вихідних, 9:00–20:00", ru: "Без выходных, 9:00–20:00" },
+  warranty: { ua: "Гарантія до 12 місяців", ru: "Гарантия до 12 месяцев" },
 };
 
-export const MENU = [
-  { label: { ua: "Про нас", ru: "О нас" }, link: "/" },
-  {
-    label: { ua: "Ремонт у районах", ru: "Ремонт в районах" },
-    link: "/remont",
-    children: [
-      {
-        label: { ua: "Ремонт кондиціонерів", ru: "Ремонт кондиционеров" },
-        link: "/remont/remont-condicioners-kiev",
-      },
-      {
-        label: { ua: "Ремонт холодильників", ru: "Ремонт холодильников" },
-        link: "/remont/refrigerator-kiev",
-      },
-      {
-        label: { ua: "Ремонт посудомийних машин", ru: "Ремонт посудомоечных машин" },
-        link: "/remont/dishwashing-machine-kiev",
-      },
-      { label: { ua: "Лівий берег", ru: "Левый берег" }, link: "/remont/levij" },
-      { label: { ua: "Правий берег", ru: "Правый берег" }, link: "/remont/pravij" },
-    ],
-  },
-  { label: { ua: "Ціни", ru: "Цены" }, link: "/cena-na-remont-washing-machine-kiev" },
-  { label: { ua: "Контакти", ru: "Контакты" }, link: "/contacts" },
-  { label: { ua: "Відгуки", ru: "Отзывы" }, link: "/reviews" },
-  {
-    label: { ua: "Марка", ru: "Марка" },
-    link: "/remont-washing-mashin",
-    children: [
-      { label: { ua: "Ремонт Bosch", ru: "Ремонт Bosch" }, link: "/remont-washing-mashin/bosch-kiev" },
-      {
-        label: { ua: "Ремонт Samsung", ru: "Ремонт Samsung" },
-        link: "/remont-washing-mashin/samsung-kiev",
-      },
-      { label: { ua: "Ремонт LG", ru: "Ремонт LG" }, link: "/remont-washing-mashin/lg-kiev" },
-      {
-        label: { ua: "Ремонт Siemens", ru: "Ремонт Siemens" },
-        link: "/remont-washing-mashin/siemens-kiev",
-      },
-      {
-        label: { ua: "Ремонт Miele", ru: "Ремонт Miele" },
-        link: "/remont-washing-mashin/miele-kiev",
-      },
-    ],
-  },
-];
-
-async function fetchJson(path, { revalidate = 3600, tags = [] } = {}) {
+async function fetchJson(path, fallback = null, tags = ["site-data"]) {
   try {
     const res = await fetch(`${API_BASE}${path}`, {
-      next: { revalidate, tags },
+      next: { revalidate: 30, tags },
     });
-    if (res.status === 404) return null;
-    if (!res.ok) return null;
-    return res.json();
+    if (!res.ok) return fallback;
+    return await res.json();
   } catch {
-    return null;
+    return fallback;
   }
 }
 
 export async function getSiteSettings() {
-  return (await fetchJson("/settings", { revalidate: 3600, tags: ["settings"] })) || {};
+  return (await fetchJson("/site/settings", {}, ["site-data", "settings"])) || {};
 }
 
-export async function getNavPages() {
-  const data = await fetchJson("/pages", { revalidate: 3600, tags: ["pages"] });
-  return Array.isArray(data) ? data : [];
+export async function getPageBySlug(slug = "home") {
+  const clean = String(slug || "home").replace(/^\/+|\/+$/g, "") || "home";
+  const encoded = encodeURIComponent(clean);
+  return await fetchJson(`/site/pages/${encoded}`, null, ["site-data", "pages", `page:${clean}`]);
 }
 
-export async function getPageBySlug(slugParts = []) {
-  const normalized =
-    !slugParts || slugParts.length === 0
-      ? "home"
-      : slugParts.map((s) => decodeURIComponent(s)).join("/").replace(/^\/+|\/+$/g, "");
-  return fetchJson(`/pages/by-slug/${encodeURIComponent(normalized).replace(/%2F/g, "/")}`, {
-    revalidate: 3600,
-    tags: ["pages", `page:${normalized}`],
-  });
+export async function getAllPages() {
+  const data = await fetchJson("/site/pages", [], ["site-data", "pages"]);
+  return Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
 }
 
-export async function getBlogPosts() {
-  const data = await fetchJson("/blog", { revalidate: 3600, tags: ["blog"] });
-  return Array.isArray(data) ? data : [];
-}
-
-export async function getBlogPostBySlug(slug) {
-  const clean = String(slug || "").replace(/^\/+|\/+$/g, "");
-  if (!clean) return null;
-  return fetchJson(`/blog/${encodeURIComponent(clean)}`, {
-    revalidate: 3600,
-    tags: ["blog", `post:${clean}`],
-  });
+export async function getReviews() {
+  const data = await fetchJson("/reviews", [], ["site-data", "reviews"]);
+  return Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
 }

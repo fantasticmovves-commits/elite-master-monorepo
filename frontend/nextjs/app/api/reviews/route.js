@@ -1,3 +1,4 @@
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { API_BASE } from "@/lib/site-api";
 
@@ -20,6 +21,16 @@ export async function POST(request) {
       data = text ? JSON.parse(text) : {};
     } catch {
       data = { detail: text || "Upstream error" };
+    }
+
+    if (res.ok) {
+      try {
+        revalidateTag("reviews");
+        revalidatePath("/reviews");
+        revalidatePath("/ru/reviews");
+      } catch {
+        // ignore cache errors
+      }
     }
 
     return NextResponse.json(data, { status: res.status });
