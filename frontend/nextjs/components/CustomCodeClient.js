@@ -62,9 +62,6 @@ a.em-item[data-testid^="nav-sublink-"] > svg {
 }
 
 
-body {
-  zoom: 0.95;
-}
 :root{--em-accent:#3b82f6;--em-accent2:#06b6d4}
 header{backdrop-filter:saturate(180%) blur(14px);-webkit-backdrop-filter:saturate(180%) blur(14px);box-shadow:0 6px 24px rgba(15,23,42,.08);transition:box-shadow .25s ease,background-color .25s ease}
 header nav a{position:relative;transition:color .2s ease,opacity .2s ease;letter-spacing:.01em}
