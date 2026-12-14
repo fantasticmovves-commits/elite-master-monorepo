@@ -1,10 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import api from "@/lib/api";
-import { Blocks } from "@/components/site/Blocks";
 import SiteChrome from "@/components/SiteChrome";
-import { useLang } from "@/context/LangContext";
+
+const Blocks = dynamic(
+    () => import("@/components/site/Blocks").then((m) => m.Blocks),
+    {
+        ssr: false,
+        loading: () => (
+            <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
+                Завантаження контенту…
+            </div>
+        ),
+    }
+);
 
 function PageLoader() {
     return (
@@ -15,7 +26,6 @@ function PageLoader() {
 }
 
 export default function CmsPage({ slug }) {
-    const { pick } = useLang();
     const [page, setPage] = useState(undefined);
     const [err, setErr] = useState("");
 
@@ -24,14 +34,18 @@ export default function CmsPage({ slug }) {
         setPage(undefined);
         setErr("");
         api
-            .get(`/pages/by-slug/${slug}`)
+            .get(`/pages/by-slug/${encodeURIComponent(slug)}`)
             .then((r) => {
                 if (alive) setPage(r.data);
             })
             .catch((e) => {
                 if (!alive) return;
                 setPage(null);
-                setErr(e?.message || "Помилка завантаження");
+                const msg =
+                    e?.response?.status === 404
+                        ? "Сторінка відсутня в CMS"
+                        : e?.message || "Помилка завантаження API";
+                setErr(msg);
             });
         return () => {
             alive = false;
@@ -39,19 +53,14 @@ export default function CmsPage({ slug }) {
     }, [slug]);
 
     if (page === undefined) return <PageLoader />;
+
     if (page === null) {
         return (
             <SiteChrome>
                 <div className="mx-auto max-w-xl px-6 py-32 text-center">
                     <h1 className="font-serif text-4xl">Сторінку не знайдено</h1>
-                    <p className="mt-4 text-muted-foreground">
-                        Не вдалося завантажити «{slug}» з API.
-                    </p>
+                    <p className="mt-4 text-muted-foreground">slug: {slug}</p>
                     {err ? <p className="mt-2 text-sm text-red-500">{err}</p> : null}
-                    <p className="mt-4 text-sm text-muted-foreground">
-                        Перевірте NEXT_PUBLIC_BACKEND_URL і CORS_ORIGINS на бекенді
-                        (має бути origin цього Next.js сайту).
-                    </p>
                 </div>
             </SiteChrome>
         );
