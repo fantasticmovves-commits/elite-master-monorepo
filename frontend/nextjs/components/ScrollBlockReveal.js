@@ -77,7 +77,6 @@ export default function ScrollBlockReveal({ children, immediate = false, index =
     >
       <div className="em-wow-inner">
         {children}
-        <div className="em-wow-glimmer" aria-hidden="true" />
       </div>
     </div>
   );
