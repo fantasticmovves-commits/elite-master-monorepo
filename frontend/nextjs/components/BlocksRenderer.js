@@ -23,6 +23,7 @@ import { FormContainer } from "./LeadFormClient";
 import PriceBentoClient from "./PriceBentoClient";
 import DiscountGameClient from "./DiscountGameClient";
 import ReviewFormClient from "./ReviewFormClient";
+import ScrollBlockReveal from "./ScrollBlockReveal";
 
 const CONTAINER = "mx-auto max-w-[1200px] px-6 md:px-10";
 const isHtml = (s) => typeof s === "string" && /<[a-z][\s\S]*>/i.test(s);
@@ -563,51 +564,75 @@ export default function BlocksRenderer({ blocks = [], settings = {}, lang = "ua"
         if (!b || typeof b !== "object") return null;
         const key = b.id || `${b.type}-${i}`;
         const asH1 = i === firstH1Idx;
+        const immediate = i === 0 || b.type === "hero";
 
+        let node = null;
         switch (b.type) {
           case "hero":
-            return <HeroBlock key={key} b={b} lang={lang} />;
+            node = <HeroBlock b={b} lang={lang} />;
+            break;
           case "marquee":
-            return <MarqueeBlock key={key} b={b} lang={lang} />;
+            node = <MarqueeBlock b={b} lang={lang} />;
+            break;
           case "services":
-            return <ServicesBlock key={key} b={b} lang={lang} />;
+            node = <ServicesBlock b={b} lang={lang} />;
+            break;
           case "priceBento":
-            return <PriceBentoClient key={key} block={b} lang={lang} />;
+            node = <PriceBentoClient block={b} lang={lang} />;
+            break;
           case "stats":
-            return <StatsBlock key={key} b={b} lang={lang} />;
+            node = <StatsBlock b={b} lang={lang} />;
+            break;
           case "steps":
-            return <StepsBlock key={key} b={b} lang={lang} />;
+            node = <StepsBlock b={b} lang={lang} />;
+            break;
           case "text":
-            return <TextBlock key={key} b={b} lang={lang} asH1={asH1} />;
+            node = <TextBlock b={b} lang={lang} asH1={asH1} />;
+            break;
           case "imageText":
-            return <ImageTextBlock key={key} b={b} lang={lang} asH1={asH1} />;
+            node = <ImageTextBlock b={b} lang={lang} asH1={asH1} />;
+            break;
           case "list":
-            return <ListBlock key={key} b={b} lang={lang} />;
+            node = <ListBlock b={b} lang={lang} />;
+            break;
           case "links":
-            return <LinksBlock key={key} b={b} lang={lang} />;
+            node = <LinksBlock b={b} lang={lang} />;
+            break;
           case "faq":
-            return <FaqBlock key={key} b={b} lang={lang} />;
+            node = <FaqBlock b={b} lang={lang} />;
+            break;
           case "reviews":
-            return <ReviewsBlock key={key} b={b} lang={lang} />;
+            node = <ReviewsBlock b={b} lang={lang} />;
+            break;
           case "contacts":
-            return <ContactsBlock key={key} b={b} settings={settings} lang={lang} />;
+            node = <ContactsBlock b={b} settings={settings} lang={lang} />;
+            break;
           case "discount":
-            return <DiscountGameClient key={key} lang={lang} />;
+            node = <DiscountGameClient lang={lang} />;
+            break;
           case "reviewForm":
-            return <ReviewFormClient key={key} block={b} lang={lang} />;
+            node = <ReviewFormClient block={b} lang={lang} />;
+            break;
           case "form":
-            return (
+            node = (
               <FormContainer
-                key={key}
                 title={pickLang(b.title, lang)}
                 text={pickLang(b.text, lang)}
                 lang={lang}
                 primaryPhone={primaryPhone}
               />
             );
+            break;
           default:
-            return null;
+            node = null;
         }
+
+        if (!node) return null;
+        return (
+          <ScrollBlockReveal key={key} immediate={immediate} index={i}>
+            {node}
+          </ScrollBlockReveal>
+        );
       })}
     </div>
   );

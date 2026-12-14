@@ -4,6 +4,31 @@ import { useEffect } from "react";
 
 const BUILTIN_STYLES = `
 
+.em-scroll-block {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0) scale(0.992);
+  transition:
+    opacity 0.68s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.em-scroll-block.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .em-scroll-block {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+
+
 [data-testid="hero-section"] .em-hero-media {
   max-width: 476px !important;
   width: 100% !important;
