@@ -1,7 +1,7 @@
 "use client";
 
 import NextLink from "next/link";
-import { usePathname, useRouter, useSearchParams as useNextSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { forwardRef } from "react";
 
 export const Link = forwardRef(function Link({ to, href, children, className, ...rest }, ref) {
@@ -27,9 +27,7 @@ export function useNavigate() {
 
 export function useLocation() {
     const pathname = usePathname() || "/";
-    const searchParams = useNextSearchParams();
-    const search = searchParams?.toString() ? `?${searchParams.toString()}` : "";
-    return { pathname, search, hash: "", state: null, key: "next" };
+    return { pathname, search: "", hash: "", state: null, key: "next" };
 }
 
 export function useParams() {
@@ -37,7 +35,7 @@ export function useParams() {
 }
 
 export function useSearchParams() {
-    return useNextSearchParams();
+    return new URLSearchParams();
 }
 
 export function Navigate({ to, replace }) {

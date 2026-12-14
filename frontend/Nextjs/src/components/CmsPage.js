@@ -15,16 +15,24 @@ function PageLoader() {
 }
 
 export default function CmsPage({ slug }) {
-    const { lang, pick } = useLang();
+    const { pick } = useLang();
     const [page, setPage] = useState(undefined);
+    const [err, setErr] = useState("");
 
     useEffect(() => {
         let alive = true;
         setPage(undefined);
+        setErr("");
         api
             .get(`/pages/by-slug/${slug}`)
-            .then((r) => alive && setPage(r.data))
-            .catch(() => alive && setPage(null));
+            .then((r) => {
+                if (alive) setPage(r.data);
+            })
+            .catch((e) => {
+                if (!alive) return;
+                setPage(null);
+                setErr(e?.message || "Помилка завантаження");
+            });
         return () => {
             alive = false;
         };
@@ -36,7 +44,14 @@ export default function CmsPage({ slug }) {
             <SiteChrome>
                 <div className="mx-auto max-w-xl px-6 py-32 text-center">
                     <h1 className="font-serif text-4xl">Сторінку не знайдено</h1>
-                    <p className="mt-4 text-muted-foreground">Перевірте адресу або поверніться на головну.</p>
+                    <p className="mt-4 text-muted-foreground">
+                        Не вдалося завантажити «{slug}» з API.
+                    </p>
+                    {err ? <p className="mt-2 text-sm text-red-500">{err}</p> : null}
+                    <p className="mt-4 text-sm text-muted-foreground">
+                        Перевірте NEXT_PUBLIC_BACKEND_URL і CORS_ORIGINS на бекенді
+                        (має бути origin цього Next.js сайту).
+                    </p>
                 </div>
             </SiteChrome>
         );
@@ -45,7 +60,7 @@ export default function CmsPage({ slug }) {
     return (
         <SiteChrome>
             <div data-testid="site-page" data-page-slug={page.slug}>
-                <Blocks blocks={page.blocks} />
+                <Blocks blocks={page.blocks || []} />
             </div>
         </SiteChrome>
     );

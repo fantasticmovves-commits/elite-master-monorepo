@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import "./globals.css";
+import { Suspense } from "react";
 import Providers from "@/components/Providers";
 
 export const metadata = {
@@ -23,7 +24,11 @@ export default function RootLayout({ children }) {
                 />
             </head>
             <body className="min-h-screen bg-background font-sans antialiased">
-                <Providers>{children}</Providers>
+                <Providers>
+                    <Suspense fallback={<div className="flex min-h-screen items-center justify-center">Завантаження…</div>}>
+                        {children}
+                    </Suspense>
+                </Providers>
             </body>
         </html>
     );
