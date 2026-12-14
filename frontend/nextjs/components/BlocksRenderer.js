@@ -403,26 +403,52 @@ function LinksBlock({ b, lang }) {
 
 function FaqBlock({ b, lang }) {
   return (
-    <section className="py-16 md:py-24">
-      <div className={`${CONTAINER} max-w-[880px]`}>
-        <SectionHead title={pickLang(b.title, lang)} />
-        <div className="mt-10 divide-y divide-black/10 rounded-2xl border border-black/10 bg-white px-6">
+    <section data-testid="faq-block" className="em-faq-section relative py-14 md:py-20">
+      <div className="mx-auto max-w-[920px] px-6 md:px-10">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <SectionHead title={pickLang(b.title, lang)} />
+          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#0A44CA]/15 bg-[#EEF3FF] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0A44CA]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#0A44CA]" />
+            {lang === "ru" ? "Ответы мастеров" : "Відповіді майстрів"}
+          </span>
+        </div>
+
+        <div className="mt-8 space-y-3.5">
           {(b.items || []).map((item, i) => {
             const ans = pickLang(item.a, lang);
+            const num = String(i + 1).padStart(2, "0");
             return (
-              <details key={i} className="group py-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-[16px] font-semibold">
-                  <span>{pickLang(item.q, lang)}</span>
-                  <span className="text-xl leading-none text-[#0A44CA] transition-transform group-open:rotate-45">
-                    +
+              <details
+                key={i}
+                className="em-faq-item group relative overflow-hidden rounded-[22px] border border-black/8 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.04)] transition-all duration-300 hover:border-[#0A44CA]/30 hover:shadow-[0_18px_42px_rgba(10,68,202,0.10)] open:border-[#0A44CA]/45 open:shadow-[0_20px_48px_rgba(10,68,202,0.12)]"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4.5 text-left transition-colors sm:px-6 sm:py-5">
+                  <div className="flex items-center gap-4">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/8 font-mono text-[12px] font-bold text-[#0A44CA] transition-all duration-300 group-hover:bg-[#0A44CA]/15 group-open:bg-[#0A44CA] group-open:text-white group-open:shadow-[0_8px_20px_rgba(10,68,202,0.28)]">
+                      {num}
+                    </span>
+                    <span className="text-[15.5px] font-semibold leading-snug text-[#191B20] transition-colors group-hover:text-[#0A44CA] sm:text-[16.5px]">
+                      {pickLang(item.q, lang)}
+                    </span>
+                  </div>
+
+                  <span
+                    aria-hidden="true"
+                    className="em-faq-plus relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#0A44CA]/15 bg-[#F9F8F6] text-[#0A44CA] transition-all duration-300 group-hover:border-[#0A44CA]/40 group-hover:bg-[#EEF3FF] group-open:rotate-45 group-open:border-transparent group-open:bg-[#0A44CA] group-open:text-white"
+                  >
+                    <span className="h-[1.8px] w-3.5 rounded-full bg-current" />
+                    <span className="absolute h-3.5 w-[1.8px] rounded-full bg-current" />
                   </span>
                 </summary>
-                <div className="mt-3 text-[15px] leading-relaxed text-[#5C5D60]">
-                  {isHtml(ans) ? (
-                    <div className="rich-text" dangerouslySetInnerHTML={{ __html: ans }} />
-                  ) : (
-                    ans
-                  )}
+
+                <div className="em-faq-panel px-5 pb-5 pl-[4.75rem] pr-6 sm:px-6 sm:pb-6 sm:pl-[5.25rem]">
+                  <div className="border-t border-black/7 pt-3.5 text-[14.5px] leading-[1.68] text-[#5C5D60]">
+                    {isHtml(ans) ? (
+                      <div className="rich-text" dangerouslySetInnerHTML={{ __html: ans }} />
+                    ) : (
+                      ans
+                    )}
+                  </div>
                 </div>
               </details>
             );

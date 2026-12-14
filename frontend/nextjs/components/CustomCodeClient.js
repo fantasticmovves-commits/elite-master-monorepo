@@ -4,22 +4,31 @@ import { useEffect } from "react";
 
 const BUILTIN_STYLES = `
 
-@keyframes emDiscountFloat {
-  0%, 100% {
-    transform: translateY(0px);
+@keyframes emFaqReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
   }
-  50% {
-    transform: translateY(-4px);
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-.em-discount-card {
-  animation: emDiscountFloat 6s ease-in-out infinite;
+.em-faq-item[open] .em-faq-panel {
+  animation: emFaqReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.em-faq-item summary::-webkit-details-marker {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .em-discount-card {
+  .em-faq-item,
+  .em-faq-item .em-faq-panel,
+  .em-faq-plus {
     animation: none !important;
+    transition: none !important;
   }
 }
 
