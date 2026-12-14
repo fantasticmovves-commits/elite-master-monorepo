@@ -14,7 +14,12 @@ function SubMenuSvgIcon({ link = "" }) {
     svg = (
       <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="6" width="26" height="9" rx="2.5" fill="#0A44CA" fillOpacity="0.1" />
-        <path d="M7 11h18M9 19c1.5 1.5 1.5 3.5 0 5M16 19c1.5 1.5 1.5 3.5 0 5M23 19c1.5 1.5 1.5 3.5 0 5" />
+        <path d="M7 11h18" />
+        <g className="em-anim-wave">
+          <path d="M9 19c1.5 1.5 1.5 3.5 0 5" />
+          <path d="M16 19c1.5 1.5 1.5 3.5 0 5" />
+          <path d="M23 19c1.5 1.5 1.5 3.5 0 5" />
+        </g>
       </svg>
     );
   } else if (lower.includes("refrigerator")) {
@@ -22,6 +27,9 @@ function SubMenuSvgIcon({ link = "" }) {
       <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <rect x="8" y="3" width="16" height="26" rx="2.5" fill="#0A44CA" fillOpacity="0.1" />
         <path d="M8 13h16M20 7v3M20 16v4" />
+        <g className="em-anim-cold">
+          <path d="M13 8h2M14 7v2" />
+        </g>
       </svg>
     );
   } else if (lower.includes("dishwashing")) {
@@ -32,14 +40,18 @@ function SubMenuSvgIcon({ link = "" }) {
         <circle cx="9" cy="6" r="1" fill="#0A44CA" />
         <circle cx="13" cy="6" r="1" fill="#0A44CA" />
         <circle cx="16" cy="19" r="6" />
-        <path d="M13 19h6M16 16v6" />
+        <g className="em-anim-spin">
+          <path d="M13.5 19h5M16 16.5v5" />
+        </g>
       </svg>
     );
   } else if (lower.includes("levij") || lower.includes("pravij")) {
     svg = (
       <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M16 26C16 26 8 18.5 8 12.5a8 8 0 0 1 16 0C24 18.5 16 26 16 26z" fill="#0A44CA" fillOpacity="0.12" />
-        <circle cx="16" cy="12.5" r="2.8" fill="#0A44CA" />
+        <g className="em-anim-pin">
+          <path d="M16 26C16 26 8 18.5 8 12.5a8 8 0 0 1 16 0C24 18.5 16 26 16 26z" fill="#0A44CA" fillOpacity="0.12" />
+          <circle cx="16" cy="12.5" r="2.8" fill="#0A44CA" />
+        </g>
       </svg>
     );
   } else {
@@ -50,7 +62,10 @@ function SubMenuSvgIcon({ link = "" }) {
         <circle cx="9" cy="6" r="1" fill="#0A44CA" />
         <circle cx="13" cy="6" r="1" fill="#0A44CA" />
         <circle cx="16" cy="19" r="6.5" />
-        <path d="M12.5 19c1.5-1.5 5.5-1.5 7 0" />
+        <g className="em-anim-swirl">
+          <path d="M12.2 19c1.6-2 6-2 7.6 0" />
+          <path d="M13 21.2c1.4 1.4 4.6 1.4 6 0" />
+        </g>
       </svg>
     );
   }
