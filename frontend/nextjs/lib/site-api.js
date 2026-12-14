@@ -45,18 +45,40 @@ export function withLangHref(href = "/", lang = "ua") {
   return clean;
 }
 
-export const SITE_STRINGS = {
+const RAW_SITE_STRINGS = {
   freeVisit: { ua: "Виїзд по Києву за 2 години", ru: "Выезд по Киеву за 2 часа" },
   noWeekends: { ua: "Без вихідних, 9:00–20:00", ru: "Без выходных, 9:00–20:00" },
   warranty: { ua: "Гарантія до 12 місяців", ru: "Гарантия до 12 месяцев" },
   callMaster: { ua: "Викликати майстра", ru: "Вызвать мастера" },
   leaveRequest: { ua: "Залишити заявку", ru: "Оставить заявку" },
   sendRequest: { ua: "Надіслати заявку", ru: "Отправить заявку" },
+  more: { ua: "Детальніше", ru: "Подробнее" },
   readMore: { ua: "Детальніше", ru: "Подробнее" },
   allArticles: { ua: "Усі статті", ru: "Все статьи" },
   blogTitle: { ua: "Поради майстрів", ru: "Советы мастеров" },
   reviewsTitle: { ua: "Відгуки клієнтів", ru: "Отзывы клиентов" },
+  address: { ua: "Адреса", ru: "Адрес" },
+  workingHours: { ua: "Графік роботи", ru: "График работы" },
+  hours: { ua: "Графік роботи", ru: "График работы" },
+  email: { ua: "Email", ru: "Email" },
+  messengers: { ua: "Месенджери", ru: "Мессенджеры" },
+  phone: { ua: "Телефон", ru: "Телефон" },
+  phones: { ua: "Телефони", ru: "Телефоны" },
+  home: { ua: "Головна", ru: "Главная" },
+  backHome: { ua: "На головну", ru: "На главную" },
 };
+
+export const SITE_STRINGS = new Proxy(RAW_SITE_STRINGS, {
+  get(target, prop) {
+    if (typeof prop === "string" && prop in target) {
+      return target[prop];
+    }
+    if (typeof prop === "symbol") {
+      return target[prop];
+    }
+    return { ua: "", ru: "" };
+  },
+});
 
 export const MENU = [
   {
