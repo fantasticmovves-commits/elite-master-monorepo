@@ -7,49 +7,49 @@ body { zoom: 0.95; }
 
 :root { --em-accent: #3b82f6; --em-accent2: #06b6d4; }
 
-header [data-testid^="nav-dropdown-"] > div { width: 350px !important; }
-a.em-item[data-ico][data-testid^="nav-sublink-"] {
+header [data-testid^="nav-dropdown-"] > div { width: 356px !important; }
+a.em-item[data-testid^="nav-sublink-"] {
   display: grid !important;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  column-gap: 12px;
-  align-items: center;
-  padding: 10px 14px;
+  grid-template-columns: 36px minmax(0, 1fr) auto !important;
+  column-gap: 12px !important;
+  row-gap: 2px !important;
+  align-items: center !important;
+  padding: 10px 14px !important;
 }
-a.em-item[data-ico][data-testid^="nav-sublink-"]::before {
-  content: attr(data-ico);
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  font-size: 18px;
-  line-height: 1;
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.18), rgba(6, 182, 212, 0.18));
-  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.22);
-  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), background 0.3s ease;
+a.em-item[data-testid^="nav-sublink-"]::before {
+  content: none !important;
+  display: none !important;
 }
-a.em-item[data-testid^="nav-sublink-"]:hover::before {
-  transform: scale(1.12) rotate(-6deg);
-  background: linear-gradient(135deg, var(--em-accent), var(--em-accent2));
-  box-shadow: 0 6px 14px rgba(59, 130, 246, 0.35);
+a.em-item[data-testid^="nav-sublink-"] .em-mi {
+  grid-column: 1 !important;
+  grid-row: 1 / span 2 !important;
+  align-self: center !important;
+}
+a.em-item[data-testid^="nav-sublink-"] > strong,
+a.em-item[data-testid^="nav-sublink-"] > span:not(.em-mi):not(.em-desc) {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  display: block !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
 }
 a.em-item[data-testid^="nav-sublink-"] .em-desc {
-  grid-column: 2 / span 2;
-  grid-row: 2;
-  max-width: none;
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 1.35;
-  opacity: 0.72;
-  white-space: normal;
+  grid-column: 2 / span 2 !important;
+  grid-row: 2 !important;
+  display: block !important;
+  max-width: none !important;
+  margin-top: 1px !important;
+  font-size: 12px !important;
+  line-height: 1.35 !important;
+  font-weight: 400 !important;
+  color: #5C5D60 !important;
+  white-space: normal !important;
 }
 a.em-item[data-testid^="nav-sublink-"] > svg {
-  grid-column: 3;
-  grid-row: 1;
-  justify-self: end;
+  grid-column: 3 !important;
+  grid-row: 1 !important;
+  justify-self: end !important;
 }
 
 .em-call,
@@ -231,6 +231,43 @@ header a[data-testid="header-phone-button"]:hover > svg {
 }
 `;
 
+const BRANDS = { bosch: "Bosch", samsung: "Samsung", lg: "LG", siemens: "Siemens", miele: "Miele" };
+
+function getSublinkInfo(href) {
+  const lower = (href || "").toLowerCase();
+  if (lower.includes("condicioner")) {
+    return { ico: "❄️", ua: "Спліт-системи: діагностика та ремонт", ru: "Сплит-системы: диагностика и ремонт" };
+  }
+  if (lower.includes("refrigerator")) {
+    return { ico: "🧊", ua: "Не морозить, протікає, шумить", ru: "Не морозит, течёт, шумит" };
+  }
+  if (lower.includes("dishwashing")) {
+    return { ico: "🍽️", ua: "Не миє, не зливає воду, видає помилку", ru: "Не моет, не сливает воду, выдаёт ошибку" };
+  }
+  if (/\/remont\/levij\/?$/.test(lower)) {
+    return { ico: "📍", ua: "Виїзд майстра по лівому березі Києва", ru: "Выезд мастера по левому берегу Киева" };
+  }
+  if (/\/remont\/pravij\/?$/.test(lower)) {
+    return { ico: "📍", ua: "Виїзд майстра по правому березі Києва", ru: "Выезд мастера по правому берегу Киева" };
+  }
+  if (lower.includes("/remont-washing-mashin")) {
+    let br = "";
+    for (const k in BRANDS) {
+      if (lower.includes(k)) {
+        br = BRANDS[k];
+        break;
+      }
+    }
+    const s = br ? ` ${br}` : "";
+    return {
+      ico: "🧺",
+      ua: `Пральні машини${s}: діагностика та ремонт`,
+      ru: `Стиральные машины${s}: диагностика и ремонт`,
+    };
+  }
+  return null;
+}
+
 export default function CustomCodeClient({ settings = {} }) {
   const css = settings?.custom_code?.css || "";
   const js = settings?.custom_code?.js || "";
@@ -256,12 +293,48 @@ export default function CustomCodeClient({ settings = {} }) {
   }, [css]);
 
   useEffect(() => {
-    if (!js) return;
-    try {
-      new Function(js)();
-    } catch (err) {
-      console.error("Custom script failed:", err);
+    const decorateLinks = () => {
+      const isRu = /^ru/i.test(document.documentElement.lang || "");
+      const links = document.querySelectorAll(
+        'a[data-testid^="nav-sublink-"], a[data-testid^="mobile-nav-sublink-"]'
+      );
+      links.forEach((a, i) => {
+        const info = getSublinkInfo(a.getAttribute("href"));
+        if (!info) return;
+        a.classList.add("em-item");
+        a.setAttribute("data-ico", info.ico);
+        a.style.setProperty("--i", String(i % 8));
+        let descEl = a.querySelector(":scope > .em-desc");
+        const txt = isRu ? info.ru : info.ua;
+        if (!descEl) {
+          descEl = document.createElement("span");
+          descEl.className = "em-desc";
+          descEl.textContent = txt;
+          a.appendChild(descEl);
+        } else if (descEl.textContent !== txt) {
+          descEl.textContent = txt;
+        }
+      });
+    };
+
+    decorateLinks();
+    const observer = new MutationObserver(decorateLinks);
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    let customCleanup = null;
+    if (js) {
+      try {
+        const result = new Function(js)();
+        if (typeof result === "function") customCleanup = result;
+      } catch (err) {
+        console.error("Custom script failed:", err);
+      }
     }
+
+    return () => {
+      observer.disconnect();
+      if (typeof customCleanup === "function") customCleanup();
+    };
   }, [js]);
 
   return null;

@@ -7,6 +7,61 @@ import { ArrowUpRight, ChevronDown, Menu, Phone, X } from "lucide-react";
 import Logo from "./Logo";
 import { MENU, SITE_STRINGS, phoneToTel, pickLang, withLangHref } from "@/lib/site-api";
 
+function SubMenuSvgIcon({ link = "" }) {
+  const lower = link.toLowerCase();
+  let svg = null;
+  if (lower.includes("condicioner")) {
+    svg = (
+      <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="6" width="26" height="9" rx="2.5" fill="#0A44CA" fillOpacity="0.1" />
+        <path d="M7 11h18M9 19c1.5 1.5 1.5 3.5 0 5M16 19c1.5 1.5 1.5 3.5 0 5M23 19c1.5 1.5 1.5 3.5 0 5" />
+      </svg>
+    );
+  } else if (lower.includes("refrigerator")) {
+    svg = (
+      <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="8" y="3" width="16" height="26" rx="2.5" fill="#0A44CA" fillOpacity="0.1" />
+        <path d="M8 13h16M20 7v3M20 16v4" />
+      </svg>
+    );
+  } else if (lower.includes("dishwashing")) {
+    svg = (
+      <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="4" y="3" width="24" height="26" rx="3" fill="#0A44CA" fillOpacity="0.1" />
+        <path d="M4 9h24" />
+        <circle cx="9" cy="6" r="1" fill="#0A44CA" />
+        <circle cx="13" cy="6" r="1" fill="#0A44CA" />
+        <circle cx="16" cy="19" r="6" />
+        <path d="M13 19h6M16 16v6" />
+      </svg>
+    );
+  } else if (lower.includes("levij") || lower.includes("pravij")) {
+    svg = (
+      <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M16 26C16 26 8 18.5 8 12.5a8 8 0 0 1 16 0C24 18.5 16 26 16 26z" fill="#0A44CA" fillOpacity="0.12" />
+        <circle cx="16" cy="12.5" r="2.8" fill="#0A44CA" />
+      </svg>
+    );
+  } else {
+    svg = (
+      <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="5" y="3" width="22" height="26" rx="3" fill="#0A44CA" fillOpacity="0.1" />
+        <path d="M5 9h22" />
+        <circle cx="9" cy="6" r="1" fill="#0A44CA" />
+        <circle cx="13" cy="6" r="1" fill="#0A44CA" />
+        <circle cx="16" cy="19" r="6.5" />
+        <path d="M12.5 19c1.5-1.5 5.5-1.5 7 0" />
+      </svg>
+    );
+  }
+
+  return (
+    <span className="em-mi flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 transition-transform duration-300 group-hover:scale-110">
+      {svg}
+    </span>
+  );
+}
+
 export default function SiteHeader({ settings = {}, lang = "ua" }) {
   const pathname = usePathname() || "/";
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -111,8 +166,11 @@ export default function SiteHeader({ settings = {}, lang = "ua" }) {
                               data-testid={`nav-sublink-${subSlug}`}
                               className="group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14px] font-medium text-[#191B20]/85 transition-colors hover:bg-[#EEF3FF] hover:text-[#0A44CA]"
                             >
-                              <span className="flex-1">{pickLang(c.label, lang)}</span>
-                              <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+                              <SubMenuSvgIcon link={c.link || ""} />
+                              <strong className="flex-1 font-semibold leading-snug text-[#191B20] group-hover:text-[#0A44CA]">
+                                {pickLang(c.label, lang)}
+                              </strong>
+                              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
                             </Link>
                           );
                         })}
