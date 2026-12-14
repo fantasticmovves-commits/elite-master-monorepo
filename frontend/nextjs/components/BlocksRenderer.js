@@ -120,16 +120,16 @@ function HeroBlock({ b, lang }) {
         </div>
 
         {imgUrl ? (
-          <div className="em-hero-media relative pb-5">
-            <div className="relative overflow-hidden rounded-[18px] shadow-[0_22px_54px_rgba(15,23,42,0.12)]">
+          <div className="em-hero-media relative mx-auto w-full max-w-[540px] pb-4 lg:ml-auto lg:mr-0">
+            <div className="relative overflow-hidden rounded-[16px] shadow-[0_18px_46px_rgba(15,23,42,0.10)]">
               <img
                 src={imgUrl}
                 alt={title.replace(/\n/g, " ")}
-                className="aspect-[4/3] w-full object-cover"
+                className="h-[360px] w-full object-cover sm:h-[410px] lg:h-[430px]"
               />
             </div>
 
-            <div className="em-hero-badge absolute bottom-0 -left-3 flex items-center gap-3 rounded-xl border border-black/6 bg-white/96 px-4 py-2.5 shadow-[0_12px_30px_rgba(15,23,42,0.12)] backdrop-blur-md md:-left-6">
+            <div className="em-hero-badge absolute bottom-0 -left-3 flex items-center gap-3 rounded-xl border border-black/6 bg-white px-4 py-2.5 shadow-[0_12px_28px_rgba(15,23,42,0.12)] md:-left-6">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0A44CA] text-white">
                 <ShieldCheck className="h-4 w-4" />
               </span>
