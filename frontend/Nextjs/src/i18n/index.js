@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 const LangContext = createContext(null);
 
 export function LangProvider({ children }) {
-    const [lang, setLangState] = useState(() => localStorage.getItem("lang") || "ua");
+    const [lang, setLangState] = useState("ua");
 
     const setLang = (l) => {
         localStorage.setItem("lang", l);

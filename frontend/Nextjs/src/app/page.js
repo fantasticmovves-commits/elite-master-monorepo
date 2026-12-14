@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import CmsPage from "@/components/CmsPage";
 import { buildMetadata } from "@/lib/seo";
 

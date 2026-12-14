@@ -4,16 +4,35 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 const LangContext = createContext(null);
 
+function readLang() {
+    if (typeof window === "undefined") return "ua";
+    try {
+        return localStorage.getItem("lang") || "ua";
+    } catch {
+        return "ua";
+    }
+}
+
 export function LangProvider({ children }) {
-    const [lang, setLangState] = useState(() => localStorage.getItem("lang") || "ua");
+    const [lang, setLangState] = useState("ua");
+
+    useEffect(() => {
+        setLangState(readLang());
+    }, []);
 
     const setLang = (l) => {
-        localStorage.setItem("lang", l);
+        try {
+            if (typeof window !== "undefined") localStorage.setItem("lang", l);
+        } catch {
+            /* ignore */
+        }
         setLangState(l);
     };
 
     useEffect(() => {
-        document.documentElement.lang = lang === "ua" ? "uk" : "ru";
+        if (typeof document !== "undefined") {
+            document.documentElement.lang = lang === "ua" ? "uk" : "ru";
+        }
     }, [lang]);
 
     const pick = (obj) => {

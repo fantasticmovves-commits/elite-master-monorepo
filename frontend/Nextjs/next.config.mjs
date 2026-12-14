@@ -1,3 +1,9 @@
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -7,9 +13,13 @@ const nextConfig = {
       { protocol: "http", hostname: "**" },
     ],
   },
-  // Admin stays on CRA — optional rewrite if you host both on one domain later
-  async rewrites() {
-    return [];
+  webpack: (config) => {
+    config.resolve.alias = {
+      ...(config.resolve.alias || {}),
+      "@": path.resolve(__dirname, "src"),
+      "react-router-dom": path.resolve(__dirname, "src/lib/react-router-dom.js"),
+    };
+    return config;
   },
 };
 

@@ -54,7 +54,7 @@ function tierOf(v) {
 
 function loadWon() {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
         if (!raw) return null;
         const v = Number(raw);
         return v >= 4 && v <= 10 ? v : null;
@@ -195,7 +195,7 @@ export default function DiscountGame() {
         const value = discount ?? rollDiscount();
         setDiscount(value);
         try {
-            localStorage.setItem(STORAGE_KEY, String(value));
+            if (typeof window !== "undefined") localStorage.setItem(STORAGE_KEY, String(value));
         } catch {}
         setPhase("crack");
         timers.current = [
