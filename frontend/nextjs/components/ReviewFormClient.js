@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { API_BASE, SITE_STRINGS, pickLang } from "@/lib/site-api";
+import { SITE_STRINGS, pickLang } from "@/lib/site-api";
 
 export default function ReviewFormClient({ block = {}, lang = "ua" }) {
   const [form, setForm] = useState({ name: "", rating: "", text: "" });
@@ -25,7 +25,7 @@ export default function ReviewFormClient({ block = {}, lang = "ua" }) {
         text: form.text.trim(),
         ...(form.rating ? { rating: Number(form.rating) } : {}),
       };
-      const res = await fetch(`${API_BASE}/reviews`, {
+      const res = await fetch("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
