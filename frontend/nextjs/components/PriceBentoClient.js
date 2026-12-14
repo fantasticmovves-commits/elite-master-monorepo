@@ -77,19 +77,15 @@ function getCardSpan(index, total, effectiveMode, tileSize, featured) {
   if (tileSize === "compact") return "md:col-span-6 lg:col-span-4";
   if (tileSize === "expanded")
     return featured ? "md:col-span-12 lg:col-span-6" : "md:col-span-6 lg:col-span-6";
-  if (tileSize === "balanced") return "md:col-span-6 lg:col-span-4";
+  if (tileSize === "balanced") return "md:col-span-6 lg:col-span-6";
 
   if (effectiveMode === "nordic") {
-    return featured ? "md:col-span-6 lg:col-span-6" : "md:col-span-6 lg:col-span-4";
+    return "md:col-span-6 lg:col-span-6";
   }
   if (effectiveMode === "glass") {
-    if (featured) return "md:col-span-6 lg:col-span-6";
-    if (total >= 4 && index % 3 === 0) return "md:col-span-6 lg:col-span-7";
-    if (total >= 4 && index % 3 === 1) return "md:col-span-6 lg:col-span-5";
-    return "md:col-span-6 lg:col-span-4";
+    return "md:col-span-6 lg:col-span-6";
   }
   if (featured) return "md:col-span-6 lg:col-span-6";
-  if (total >= 5 && index === 0) return "md:col-span-6 lg:col-span-6";
   return "md:col-span-6 lg:col-span-6";
 }
 
@@ -261,7 +257,7 @@ function PriceCard({
         : undefined,
     borderRadius: `${rTL}px ${rTR}px ${rBR}px ${rBL}px`,
     boxShadow: buildCustomShadow(item, mode, rgb),
-    transform: tiltDeg ? `rotate(${tiltDeg}deg)` : undefined,
+    transform: undefined,
   };
 
   const bgUrl = item.bgImageUrl ? resolveMediaUrl(item.bgImageUrl) : "";
@@ -292,7 +288,7 @@ function PriceCard({
       onMouseMove={handleMove}
       onMouseLeave={() => setGlow((g) => ({ ...g, active: false }))}
       style={surfaceStyle}
-      className={`group relative flex flex-col justify-between overflow-hidden border transition-all duration-300 hover:-translate-y-1 ${padCls} ${getCardSpan(
+      className={`group relative flex flex-col justify-between overflow-hidden border transition-all duration-300 ${padCls} ${getCardSpan(
         index,
         total,
         mode,
@@ -463,12 +459,24 @@ export default function PriceBentoClient({ block = {}, lang = "ua" }) {
 
   const knownIds = new Set(REPAIR_CATEGORIES.map((c) => c.id));
   const presentCats = new Set(items.map((it) => it.category).filter(Boolean));
+  const EXTRA_CAT_LABELS = {
+    diagnostic: { ua: "Діагностика", ru: "Диагностика" },
+    diagnostics: { ua: "Діагностика", ru: "Диагностика" },
+    washer: { ua: "Пральні машини", ru: "Стиральные машины" },
+    washing_machine: { ua: "Пральні машини", ru: "Стиральные машины" },
+    refrigerator: { ua: "Холодильники", ru: "Холодильники" },
+    condicioner: { ua: "Кондиціонери", ru: "Кондиционеры" },
+    dishwasher: { ua: "Посудомийні машини", ru: "Посудомоечные машины" },
+  };
   const extraCats = Array.from(presentCats)
     .filter((id) => !knownIds.has(id))
-    .map((id) => ({
-      id,
-      label: id === "diagnostics" ? (lang === "ru" ? "Диагностика" : "Діагностика") : id,
-    }));
+    .map((id) => {
+      const mapped = EXTRA_CAT_LABELS[id.toLowerCase()];
+      return {
+        id,
+        label: mapped ? (lang === "ru" ? mapped.ru : mapped.ua) : id,
+      };
+    });
   const filterOptions = [
     { id: "all", label: lang === "ru" ? "Все услуги" : "Усі послуги" },
     ...REPAIR_CATEGORIES.filter((c) => presentCats.has(c.id)).map((c) => ({
@@ -511,7 +519,7 @@ export default function PriceBentoClient({ block = {}, lang = "ua" }) {
         />
       ) : null}
 
-      <div className="relative mx-auto max-w-[1000px] px-6 md:px-10">
+      <div className="relative mx-auto max-w-[1140px] px-6 md:px-10">
         {block.title ? (
           <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl lg:text-5xl text-balance">
             {pickLang(block.title, lang)}
