@@ -3,6 +3,65 @@
 import { useEffect } from "react";
 
 const BUILTIN_STYLES = `
+
+header [data-testid^="nav-dropdown-"] > div {
+  width: 356px !important;
+  animation: emDrop .2s ease both !important;
+}
+a.em-item[data-testid^="nav-sublink-"] {
+  display: grid !important;
+  grid-template-columns: 34px minmax(0, 1fr) auto !important;
+  column-gap: 12px !important;
+  row-gap: 2px !important;
+  align-items: center !important;
+  padding: 10px 14px !important;
+  animation: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+a.em-item[data-testid^="nav-sublink-"] .em-mi {
+  grid-column: 1 !important;
+  grid-row: 1 / span 2 !important;
+  margin-right: 0 !important;
+  align-self: center !important;
+}
+a.em-item[data-testid^="nav-sublink-"] > strong {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  display: block !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+}
+a.em-item[data-testid^="nav-sublink-"] .em-desc {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  display: block !important;
+  max-width: none !important;
+  margin-top: 2px !important;
+  font-size: 12px !important;
+  line-height: 1.35 !important;
+  font-weight: 400 !important;
+  color: #5C5D60 !important;
+  opacity: 0.78 !important;
+  white-space: normal !important;
+  transform: none !important;
+}
+a.em-item[data-testid^="nav-sublink-"]:hover .em-desc {
+  opacity: 1 !important;
+  transform: none !important;
+}
+a.em-item[data-testid^="nav-sublink-"] > svg {
+  grid-column: 3 !important;
+  grid-row: 1 / span 2 !important;
+  justify-self: end !important;
+  align-self: center !important;
+}
+
+
 body {
   zoom: 0.95;
 }
