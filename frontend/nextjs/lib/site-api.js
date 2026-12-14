@@ -300,6 +300,15 @@ export async function getPageBySlug(slug = "home") {
     }
   }
 
+  if (isHome) {
+    return {
+      slug: "home",
+      title: { ua: "Elite Master — Ремонт побутової техніки у Києві", ru: "Elite Master — Ремонт бытовой техники в Киеве" },
+      blocks: [],
+      seo: {},
+    };
+  }
+
   return null;
 }
 
