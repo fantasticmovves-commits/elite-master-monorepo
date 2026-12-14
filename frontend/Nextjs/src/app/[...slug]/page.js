@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
-import CmsPage from "@/components/CmsPage";
 import { buildMetadata } from "@/lib/seo";
+import SlugClient from "./SlugClient";
 
 export async function generateMetadata({ params }) {
     const slug = (params.slug || []).join("/");
@@ -23,5 +23,5 @@ export async function generateMetadata({ params }) {
 
 export default function DynamicPage({ params }) {
     const slug = (params.slug || []).join("/") || "home";
-    return <CmsPage slug={slug} />;
+    return <SlugClient slug={slug} />;
 }
