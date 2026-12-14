@@ -159,7 +159,7 @@ export const REPAIR_CATEGORIES = [
     slug: "remont/dishwashing-kiev",
     href: "/remont/dishwashing-kiev",
     label: { ua: "Посудомийні машини", ru: "Посудомоечные машины" },
-    title: { ua: "Ремонт посудомийних машин", ru: "Ремонт посудомоечных машин" },
+    title: { ua: "Ремонт посудомийних машин", ru: "Ремонт посудомийних машин" },
   },
 ];
 
@@ -184,19 +184,70 @@ function unwrapList(data) {
   return [];
 }
 
+function normalizeSlug(s) {
+  return String(s || "").trim().replace(/^\/+|\/+$/g, "");
+}
+
 export async function getSiteSettings() {
   return (await fetchJson("/site/settings", {}, ["site-data", "settings"])) || {};
 }
 
-export async function getPageBySlug(slug = "home") {
-  const clean = String(slug || "home").replace(/^\/+|\/+$/g, "") || "home";
-  const encoded = encodeURIComponent(clean);
-  return await fetchJson(`/site/pages/${encoded}`, null, ["site-data", "pages", `page:${clean}`]);
-}
-
 export async function getAllPages() {
   const data = await fetchJson("/site/pages", [], ["site-data", "pages"]);
-  return unwrapList(data);
+  const list = unwrapList(data);
+  if (list.length > 0) return list;
+  const alt = await fetchJson("/pages", [], ["site-data", "pages"]);
+  return unwrapList(alt);
+}
+
+export async function getPageBySlug(slug = "home") {
+  const raw = String(slug ?? "").trim();
+  const clean = normalizeSlug(raw) || "home";
+  const tags = ["site-data", "pages", `page:${clean}`];
+
+  const isHome = ["", "/", "home", "index", "main"].includes(clean.toLowerCase());
+  const candidates = isHome
+    ? ["home", "index", "main"]
+    : [clean];
+
+  for (const cand of candidates) {
+    // 1. Direct path without encoding slashes (works with FastAPI `{slug:path}`)
+    const pathUnencoded = cand.split("/").map(encodeURIComponent).join("/");
+    const direct = await fetchJson(`/site/pages/${pathUnencoded}`, null, tags);
+    if (direct && (direct.blocks || direct.title || direct.slug !== undefined)) {
+      return direct;
+    }
+
+    // 2. Query parameter variant (`/site/page?slug=...` or `/site/pages/by-slug?slug=...`)
+    const byQuery = await fetchJson(`/site/page?slug=${encodeURIComponent(cand)}`, null, tags);
+    if (byQuery && (byQuery.blocks || byQuery.title || byQuery.slug !== undefined)) {
+      return byQuery;
+    }
+  }
+
+  // 3. Fallback: find inside all pages list
+  const all = await getAllPages();
+  if (all.length > 0) {
+    const found = all.find((p) => {
+      if (!p) return false;
+      const pSlug = normalizeSlug(p.slug);
+      if (isHome) {
+        return p.isHome === true || ["", "home", "index", "main"].includes(pSlug.toLowerCase());
+      }
+      return pSlug === clean;
+    });
+    if (found) {
+      // If list item doesn't include blocks, fetch by its exact id/slug
+      if (!found.blocks && found.slug) {
+        const exactPath = normalizeSlug(found.slug).split("/").map(encodeURIComponent).join("/");
+        const full = await fetchJson(`/site/pages/${exactPath}`, null, tags);
+        if (full) return full;
+      }
+      return found;
+    }
+  }
+
+  return null;
 }
 
 export async function getNavPages() {
@@ -214,14 +265,14 @@ export async function getBlogPosts() {
 
 export async function getBlogPostBySlug(slug) {
   if (!slug) return null;
-  const clean = String(slug).replace(/^\/+|\/+$/g, "");
-  const encoded = encodeURIComponent(clean);
-  const direct = await fetchJson(`/blog/${encoded}`, null, ["site-data", "blog", `blog:${clean}`]);
+  const clean = normalizeSlug(slug);
+  const pathUnencoded = clean.split("/").map(encodeURIComponent).join("/");
+  const direct = await fetchJson(`/blog/${pathUnencoded}`, null, ["site-data", "blog", `blog:${clean}`]);
   if (direct && (direct.slug || direct.title)) return direct;
-  const alt = await fetchJson(`/site/blog/${encoded}`, null, ["site-data", "blog", `blog:${clean}`]);
+  const alt = await fetchJson(`/site/blog/${pathUnencoded}`, null, ["site-data", "blog", `blog:${clean}`]);
   if (alt && (alt.slug || alt.title)) return alt;
   const posts = await getBlogPosts();
-  return posts.find((p) => String(p?.slug || "").replace(/^\/+|\/+$/g, "") === clean) || null;
+  return posts.find((p) => normalizeSlug(p?.slug) === clean) || null;
 }
 
 export async function getReviews() {
