@@ -4,6 +4,73 @@ import { useEffect } from "react";
 
 const BUILTIN_STYLES = `
 
+@keyframes emHeroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes emHeroMediaIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.em-hero-eyebrow {
+  animation: emHeroFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.em-hero-title {
+  animation: emHeroFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+}
+
+.em-hero-subtitle {
+  animation: emHeroFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.em-hero-actions {
+  animation: emHeroFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+.em-hero-media {
+  animation: emHeroMediaIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.em-hero-badge {
+  animation: emHeroFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both;
+}
+
+.em-hero-actions .em-phones {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  margin-left: 0 !important;
+  margin-top: 12px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .em-hero-eyebrow,
+  .em-hero-title,
+  .em-hero-subtitle,
+  .em-hero-actions,
+  .em-hero-media,
+  .em-hero-badge {
+    animation: none !important;
+  }
+}
+
+
+
 header [data-testid^="nav-dropdown-"] > div {
   width: 356px !important;
   animation: emDrop .2s ease both !important;

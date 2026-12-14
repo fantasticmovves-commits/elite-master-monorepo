@@ -54,63 +54,65 @@ function HeroBlock({ b, lang }) {
   const trustItems = [SITE_STRINGS.freeVisit, SITE_STRINGS.noWeekends, SITE_STRINGS.warranty];
 
   return (
-    <section className="relative overflow-hidden pb-14 md:pb-20">
+    <section data-testid="hero-section" className="em-hero relative overflow-x-clip pb-16 md:pb-24">
       <div className="noise-overlay" aria-hidden="true" />
       <div
-        className={`${CONTAINER} grid items-center gap-12 pt-[120px] md:pt-[150px] lg:grid-cols-[1.12fr_1fr] lg:gap-16`}
+        className="em-hero-inner mx-auto grid max-w-[1160px] items-center gap-10 px-6 pt-[112px] md:px-10 md:pt-[138px] lg:grid-cols-[1.05fr_0.95fr] lg:gap-14"
       >
-        <div>
+        <div className="em-hero-content">
           {b.eyebrow ? (
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#0A44CA]">
+            <p className="em-hero-eyebrow text-[11px] font-semibold uppercase tracking-[0.22em] text-[#0A44CA]">
               {pickLang(b.eyebrow, lang)}
             </p>
           ) : null}
 
-          <h1 className="mt-6 font-serif text-[44px] font-medium leading-[0.95] tracking-tight sm:text-6xl lg:text-[76px]">
+          <h1 className="em-hero-title mt-5 font-serif text-[44px] font-medium leading-[1.02] tracking-[-0.02em] text-[#191B20] sm:text-[58px] lg:text-[66px]">
             {lines.map((line, i) => (
-              <span key={i} className="block pb-1">
+              <span key={i} className="block pb-0.5">
                 {line}
               </span>
             ))}
           </h1>
 
           {b.subtitle ? (
-            <p className="mt-6 max-w-lg text-[16px] leading-relaxed text-[#5C5D60]">
+            <p className="em-hero-subtitle mt-5 max-w-[500px] text-[15px] leading-[1.65] text-[#5C5D60]">
               {pickLang(b.subtitle, lang)}
             </p>
           ) : null}
 
-          <div className="mt-9 flex flex-wrap items-center gap-4">
-            {ctaLabel ? (
-              ctaLink.startsWith("#") ? (
-                <a
-                  href={ctaLink}
-                  data-testid="hero-cta-button"
-                  className="group inline-flex items-center gap-2.5 rounded-full bg-[#0A44CA] px-8 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0836A3]"
-                >
-                  {ctaLabel}
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </a>
-              ) : (
-                <Link
-                  href={withLangHref(ctaLink, lang)}
-                  data-testid="hero-cta-link"
-                  className="group inline-flex items-center gap-2.5 rounded-full bg-[#0A44CA] px-8 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0836A3]"
-                >
-                  {ctaLabel}
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Link>
-              )
-            ) : null}
+          <div className="em-hero-actions mt-8">
+            <div className="flex flex-wrap items-center gap-3">
+              {ctaLabel ? (
+                ctaLink.startsWith("#") ? (
+                  <a
+                    href={ctaLink}
+                    data-testid="hero-cta-button"
+                    className="em-call group inline-flex items-center gap-2.5 rounded-full bg-[#0A44CA] px-7 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0836A3]"
+                  >
+                    {ctaLabel}
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </a>
+                ) : (
+                  <Link
+                    href={withLangHref(ctaLink, lang)}
+                    data-testid="hero-cta-link"
+                    className="em-call group inline-flex items-center gap-2.5 rounded-full bg-[#0A44CA] px-7 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0836A3]"
+                  >
+                    {ctaLabel}
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </Link>
+                )
+              ) : null}
+            </div>
 
-            <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <ul className="em-hero-trust mt-6 grid max-w-[520px] grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
               {trustItems.map((s, i) => (
                 <li
                   key={i}
                   className="flex items-center gap-2 text-[13px] font-medium text-[#5C5D60]"
                 >
-                  <Check className="h-3.5 w-3.5 text-[#0A44CA]" />
-                  {s[lang]}
+                  <Check className="h-3.5 w-3.5 shrink-0 text-[#0A44CA]" />
+                  <span>{s[lang]}</span>
                 </li>
               ))}
             </ul>
@@ -118,23 +120,23 @@ function HeroBlock({ b, lang }) {
         </div>
 
         {imgUrl ? (
-          <div className="relative">
-            <div className="relative overflow-hidden rounded-2xl shadow-[0_32px_80px_rgba(10,68,202,0.16)]">
+          <div className="em-hero-media relative pb-6">
+            <div className="relative overflow-hidden rounded-[22px] shadow-[0_28px_70px_rgba(10,68,202,0.14)]">
               <img
                 src={imgUrl}
                 alt={title.replace(/\n/g, " ")}
-                className="aspect-[4/5] w-full object-cover"
+                className="aspect-[16/11] w-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-tr from-[#0A44CA]/25 via-transparent to-transparent" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#0A44CA]/15 via-transparent to-transparent" />
             </div>
 
-            <div className="absolute -bottom-6 left-6 flex items-center gap-3 rounded-2xl bg-white/95 p-4 pr-6 shadow-[0_16px_48px_rgba(0,0,0,0.10)] backdrop-blur-xl md:left-10">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0A44CA] text-white">
-                <ShieldCheck className="h-5 w-5" />
+            <div className="em-hero-badge absolute bottom-0 left-5 flex items-center gap-3 rounded-2xl border border-black/5 bg-white/95 px-4 py-3 shadow-[0_14px_36px_rgba(15,23,42,0.12)] backdrop-blur-xl md:left-7">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A44CA] text-white">
+                <ShieldCheck className="h-4 w-4" />
               </span>
-              <span className="text-[13.5px] font-semibold leading-tight">
+              <span className="text-[13px] font-semibold leading-snug text-[#191B20]">
                 {SITE_STRINGS.warranty[lang]}
-                <span className="block font-normal text-[#5C5D60]">
+                <span className="block text-[12px] font-normal text-[#5C5D60]">
                   {SITE_STRINGS.noWeekends[lang]}
                 </span>
               </span>
