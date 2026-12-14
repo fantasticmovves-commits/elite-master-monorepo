@@ -2,9 +2,10 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
-      "react-router-dom": ["src/lib/react-router-dom.js"]
+      "@/*": ["./src/*"],
+      "react-router-dom": ["./src/lib/react-router-dom.js"]
     }
   },
-  "include": ["src"]
+  "include": ["next-env.d.js", "**/*.js", "**/*.jsx", "src/**/*"],
+  "exclude": ["node_modules"]
 }

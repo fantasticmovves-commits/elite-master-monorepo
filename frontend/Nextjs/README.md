@@ -29,3 +29,13 @@ Env: `NEXT_PUBLIC_BACKEND_URL=https://your-backend.up.railway.app`
 - www → Next.js
 - /admin лишається на CRA frontend
 - Додайте origin Next у CORS_ORIGINS бекенду
+
+
+## Railway
+
+У сервісі вистав:
+
+- **Root Directory:** `Nextjs` (або `frontend/Nextjs`, якщо так лежить у репо)
+- **Build:** `npm install && npm run build`
+- **Start:** `npm run start`
+- **Env:** `NEXT_PUBLIC_BACKEND_URL=https://elite-master-backend-production.up.railway.app`
