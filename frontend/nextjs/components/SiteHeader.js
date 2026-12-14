@@ -7,72 +7,86 @@ import { ArrowUpRight, ChevronDown, Menu, Phone, X } from "lucide-react";
 import Logo from "./Logo";
 import { MENU, SITE_STRINGS, phoneToTel, pickLang, withLangHref } from "@/lib/site-api";
 
-function SubMenuSvgIcon({ link = "" }) {
-  const lower = link.toLowerCase();
-  let svg = null;
-  if (lower.includes("condicioner")) {
-    svg = (
-      <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="6" width="26" height="9" rx="2.5" fill="#0A44CA" fillOpacity="0.1" />
-        <path d="M7 11h18" />
-        <g className="em-anim-wave">
-          <path d="M9 19c1.5 1.5 1.5 3.5 0 5" />
-          <path d="M16 19c1.5 1.5 1.5 3.5 0 5" />
-          <path d="M23 19c1.5 1.5 1.5 3.5 0 5" />
-        </g>
-      </svg>
-    );
-  } else if (lower.includes("refrigerator")) {
-    svg = (
-      <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="8" y="3" width="16" height="26" rx="2.5" fill="#0A44CA" fillOpacity="0.1" />
-        <path d="M8 13h16M20 7v3M20 16v4" />
-        <g className="em-anim-cold">
-          <path d="M13 8h2M14 7v2" />
-        </g>
-      </svg>
-    );
-  } else if (lower.includes("dishwashing")) {
-    svg = (
-      <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="4" y="3" width="24" height="26" rx="3" fill="#0A44CA" fillOpacity="0.1" />
-        <path d="M4 9h24" />
-        <circle cx="9" cy="6" r="1" fill="#0A44CA" />
-        <circle cx="13" cy="6" r="1" fill="#0A44CA" />
-        <circle cx="16" cy="19" r="6" />
-        <g className="em-anim-spin">
-          <path d="M13.5 19h5M16 16.5v5" />
-        </g>
-      </svg>
-    );
-  } else if (lower.includes("levij") || lower.includes("pravij")) {
-    svg = (
-      <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <g className="em-anim-pin">
-          <path d="M16 26C16 26 8 18.5 8 12.5a8 8 0 0 1 16 0C24 18.5 16 26 16 26z" fill="#0A44CA" fillOpacity="0.12" />
-          <circle cx="16" cy="12.5" r="2.8" fill="#0A44CA" />
-        </g>
-      </svg>
-    );
-  } else {
-    svg = (
-      <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="#0A44CA" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="5" y="3" width="22" height="26" rx="3" fill="#0A44CA" fillOpacity="0.1" />
-        <path d="M5 9h22" />
-        <circle cx="9" cy="6" r="1" fill="#0A44CA" />
-        <circle cx="13" cy="6" r="1" fill="#0A44CA" />
-        <circle cx="16" cy="19" r="6.5" />
-        <g className="em-anim-swirl">
-          <path d="M12.2 19c1.6-2 6-2 7.6 0" />
-          <path d="M13 21.2c1.4 1.4 4.6 1.4 6 0" />
-        </g>
-      </svg>
-    );
-  }
+function kindOf(link) {
+  if (!link) return null;
+  if (link.includes("condicioner")) return "ac";
+  if (link.includes("refrigerator")) return "fridge";
+  if (link.includes("dishwashing")) return "dish";
+  if (link === "/remont/levij" || link === "/remont/pravij") return "pin";
+  if (link.startsWith("/remont-washing-mashin")) return "washer";
+  return null;
+}
 
+const MENU_ICONS = {
+  fridge: (
+    <>
+      <rect x="8" y="3" width="14" height="26" rx="2.5" />
+      <path d="M8 13h14" />
+      <path d="M19.5 7v3M19.5 16v4" />
+      <g className="em-snow"><path d="M13.5 6.5v4M11.5 8.5h4" /></g>
+      <g className="em-wr">
+        <path d="M19 28l7-7" />
+        <circle cx="27.5" cy="19.5" r="2.6" />
+      </g>
+    </>
+  ),
+  ac: (
+    <>
+      <rect x="3" y="5" width="26" height="9" rx="2.5" />
+      <path d="M7 11h18" />
+      <g className="em-air a1"><path d="M9 18c1.5 1.5 1.5 3.5 0 5" /></g>
+      <g className="em-air a2"><path d="M16 18c1.5 1.5 1.5 3.5 0 5" /></g>
+      <g className="em-air a3"><path d="M23 18c1.5 1.5 1.5 3.5 0 5" /></g>
+    </>
+  ),
+  dish: (
+    <>
+      <rect x="4" y="3" width="24" height="26" rx="3" />
+      <path d="M4 9h24" />
+      <circle cx="8" cy="6" r="0.6" />
+      <circle cx="11.5" cy="6" r="0.6" />
+      <circle cx="16" cy="19" r="6.5" />
+      <g className="em-spin"><path d="M11 19h10M16 14v10" /></g>
+      <circle className="em-bub b1" cx="7" cy="25" r="1" />
+      <circle className="em-bub b2" cx="25" cy="24" r="1" />
+    </>
+  ),
+  washer: (
+    <>
+      <rect x="5" y="3" width="22" height="26" rx="3" />
+      <path d="M5 9h22" />
+      <circle cx="9" cy="6" r="0.6" />
+      <circle cx="12.5" cy="6" r="0.6" />
+      <circle cx="16" cy="19" r="7" />
+      <circle className="em-spin" cx="16" cy="19" r="3.6" strokeDasharray="5 4" />
+    </>
+  ),
+  pin: (
+    <>
+      <ellipse className="em-rip" cx="16" cy="28" rx="7" ry="2" />
+      <g className="em-bounce">
+        <path d="M16 25C16 25 8 18 8 12.5a8 8 0 0 1 16 0C24 18 16 25 16 25z" />
+        <circle cx="16" cy="12.5" r="3" />
+      </g>
+    </>
+  ),
+};
+
+function SubMenuSvgIcon({ link = "" }) {
+  const kind = kindOf(link);
+  if (!kind) return null;
   return (
-    <span className="em-mi flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0A44CA]/10 transition-transform duration-300 group-hover:scale-110">
-      {svg}
+    <span className="em-mi" aria-hidden="true">
+      <svg
+        viewBox="0 0 32 32"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {MENU_ICONS[kind]}
+      </svg>
     </span>
   );
 }
