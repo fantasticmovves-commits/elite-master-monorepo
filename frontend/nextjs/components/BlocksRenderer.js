@@ -22,6 +22,7 @@ import {
 import { FormContainer } from "./LeadFormClient";
 import PriceBentoClient from "./PriceBentoClient";
 import DiscountGameClient from "./DiscountGameClient";
+import SectionReveal from "./SectionReveal";
 import ReviewFormClient from "./ReviewFormClient";
 
 const CONTAINER = "mx-auto max-w-[1200px] px-6 md:px-10";
@@ -537,50 +538,58 @@ export default function BlocksRenderer({ blocks = [], settings = {}, lang = "ua"
         const key = b.id || `${b.type}-${i}`;
         const asH1 = i === firstH1Idx;
 
-        switch (b.type) {
-          case "hero":
-            return <HeroBlock key={key} b={b} lang={lang} />;
-          case "marquee":
-            return <MarqueeBlock key={key} b={b} lang={lang} />;
-          case "services":
-            return <ServicesBlock key={key} b={b} lang={lang} />;
-          case "priceBento":
-            return <PriceBentoClient key={key} block={b} lang={lang} />;
-          case "stats":
-            return <StatsBlock key={key} b={b} lang={lang} />;
-          case "steps":
-            return <StepsBlock key={key} b={b} lang={lang} />;
-          case "text":
-            return <TextBlock key={key} b={b} lang={lang} asH1={asH1} />;
-          case "imageText":
-            return <ImageTextBlock key={key} b={b} lang={lang} asH1={asH1} />;
-          case "list":
-            return <ListBlock key={key} b={b} lang={lang} />;
-          case "links":
-            return <LinksBlock key={key} b={b} lang={lang} />;
-          case "faq":
-            return <FaqBlock key={key} b={b} lang={lang} />;
-          case "reviews":
-            return <ReviewsBlock key={key} b={b} lang={lang} />;
-          case "contacts":
-            return <ContactsBlock key={key} b={b} settings={settings} lang={lang} />;
-          case "discount":
-            return <DiscountGameClient key={key} lang={lang} />;
-          case "reviewForm":
-            return <ReviewFormClient key={key} block={b} lang={lang} />;
-          case "form":
-            return (
-              <FormContainer
-                key={key}
-                title={pickLang(b.title, lang)}
-                text={pickLang(b.text, lang)}
-                lang={lang}
-                primaryPhone={primaryPhone}
-              />
-            );
-          default:
-            return null;
-        }
+        const inner = (() => {
+          switch (b.type) {
+            case "hero":
+              return <HeroBlock b={b} lang={lang} />;
+            case "marquee":
+              return <MarqueeBlock b={b} lang={lang} />;
+            case "services":
+              return <ServicesBlock b={b} lang={lang} />;
+            case "priceBento":
+              return <PriceBentoClient block={b} lang={lang} />;
+            case "stats":
+              return <StatsBlock b={b} lang={lang} />;
+            case "steps":
+              return <StepsBlock b={b} lang={lang} />;
+            case "text":
+              return <TextBlock b={b} lang={lang} asH1={asH1} />;
+            case "imageText":
+              return <ImageTextBlock b={b} lang={lang} asH1={asH1} />;
+            case "list":
+              return <ListBlock b={b} lang={lang} />;
+            case "links":
+              return <LinksBlock b={b} lang={lang} />;
+            case "faq":
+              return <FaqBlock b={b} lang={lang} />;
+            case "reviews":
+              return <ReviewsBlock b={b} lang={lang} />;
+            case "contacts":
+              return <ContactsBlock b={b} settings={settings} lang={lang} />;
+            case "discount":
+              return <DiscountGameClient lang={lang} />;
+            case "reviewForm":
+              return <ReviewFormClient block={b} lang={lang} />;
+            case "form":
+              return (
+                <FormContainer
+                  title={pickLang(b.title, lang)}
+                  text={pickLang(b.text, lang)}
+                  lang={lang}
+                  primaryPhone={primaryPhone}
+                />
+              );
+            default:
+              return null;
+          }
+        })();
+
+        if (!inner) return null;
+        return (
+          <SectionReveal key={key} immediate={i === 0} delay={i === 0 ? 0 : Math.min((i % 4) * 55, 165)}>
+            {inner}
+          </SectionReveal>
+        );
       })}
     </div>
   );
