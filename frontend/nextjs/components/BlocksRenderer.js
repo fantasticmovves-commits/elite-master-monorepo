@@ -12,7 +12,6 @@ import {
   Star,
 } from "lucide-react";
 import {
-  API_BASE,
   SITE_STRINGS,
   phoneToTel,
   pickLang,
@@ -22,10 +21,8 @@ import {
 import { FormContainer } from "./LeadFormClient";
 import PriceBentoClient from "./PriceBentoClient";
 import DiscountGameClient from "./DiscountGameClient";
-import SectionReveal from "./SectionReveal";
-import ReviewFormClient from "./ReviewFormClient";
 
-const CONTAINER = "mx-auto max-w-[1200px] px-6 md:px-10";
+const CONTAINER = "mx-auto max-w-[820px] px-6 md:px-10";
 const isHtml = (s) => typeof s === "string" && /<[a-z][\s\S]*>/i.test(s);
 
 function SectionHead({ eyebrow, title }) {
@@ -86,7 +83,6 @@ function HeroBlock({ b, lang }) {
               ctaLink.startsWith("#") ? (
                 <a
                   href={ctaLink}
-                  data-testid="hero-cta-button"
                   className="group inline-flex items-center gap-2.5 rounded-full bg-[#0A44CA] px-8 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0836A3]"
                 >
                   {ctaLabel}
@@ -95,7 +91,6 @@ function HeroBlock({ b, lang }) {
               ) : (
                 <Link
                   href={withLangHref(ctaLink, lang)}
-                  data-testid="hero-cta-link"
                   className="group inline-flex items-center gap-2.5 rounded-full bg-[#0A44CA] px-8 py-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0836A3]"
                 >
                   {ctaLabel}
@@ -271,9 +266,9 @@ function TextBlock({ b, lang, asH1 = false }) {
   const title = pickLang(b.title, lang);
   return (
     <section className="py-16 md:py-24">
-      <div className={`${CONTAINER} max-w-[880px]`}>
+      <div className={CONTAINER}>
         {asH1 ? (
-          <h1 className="pt-[90px] font-serif text-4xl font-medium tracking-tight sm:text-5xl">
+          <h1 className="pt-[68px] font-serif text-[32px] font-medium leading-[1.18] tracking-tight sm:text-[38px] text-[#191B20]">
             {title}
           </h1>
         ) : (
@@ -291,7 +286,7 @@ function TextBlock({ b, lang, asH1 = false }) {
                 .split("\n")
                 .filter(Boolean)
                 .map((p, i) => (
-                  <p key={i} className="text-[15.5px] leading-relaxed text-[#191B20]/80">
+                  <p key={i} className="max-w-[820px] text-[14.5px] leading-[1.68] text-[#191B20]/80">
                     {p}
                   </p>
                 ))}
@@ -340,7 +335,7 @@ function ImageTextBlock({ b, lang, asH1 = false }) {
                   .split("\n")
                   .filter(Boolean)
                   .map((p, i) => (
-                    <p key={i} className="text-[15.5px] leading-relaxed text-[#191B20]/80">
+                    <p key={i} className="max-w-[820px] text-[14.5px] leading-[1.68] text-[#191B20]/80">
                       {p}
                     </p>
                   ))}
@@ -404,7 +399,7 @@ function LinksBlock({ b, lang }) {
 function FaqBlock({ b, lang }) {
   return (
     <section className="py-16 md:py-24">
-      <div className={`${CONTAINER} max-w-[880px]`}>
+      <div className={CONTAINER}>
         <SectionHead title={pickLang(b.title, lang)} />
         <div className="mt-10 divide-y divide-black/10 rounded-2xl border border-black/10 bg-white px-6">
           {(b.items || []).map((item, i) => {
@@ -538,58 +533,48 @@ export default function BlocksRenderer({ blocks = [], settings = {}, lang = "ua"
         const key = b.id || `${b.type}-${i}`;
         const asH1 = i === firstH1Idx;
 
-        const inner = (() => {
-          switch (b.type) {
-            case "hero":
-              return <HeroBlock b={b} lang={lang} />;
-            case "marquee":
-              return <MarqueeBlock b={b} lang={lang} />;
-            case "services":
-              return <ServicesBlock b={b} lang={lang} />;
-            case "priceBento":
-              return <PriceBentoClient block={b} lang={lang} />;
-            case "stats":
-              return <StatsBlock b={b} lang={lang} />;
-            case "steps":
-              return <StepsBlock b={b} lang={lang} />;
-            case "text":
-              return <TextBlock b={b} lang={lang} asH1={asH1} />;
-            case "imageText":
-              return <ImageTextBlock b={b} lang={lang} asH1={asH1} />;
-            case "list":
-              return <ListBlock b={b} lang={lang} />;
-            case "links":
-              return <LinksBlock b={b} lang={lang} />;
-            case "faq":
-              return <FaqBlock b={b} lang={lang} />;
-            case "reviews":
-              return <ReviewsBlock b={b} lang={lang} />;
-            case "contacts":
-              return <ContactsBlock b={b} settings={settings} lang={lang} />;
-            case "discount":
-              return <DiscountGameClient lang={lang} />;
-            case "reviewForm":
-              return <ReviewFormClient block={b} lang={lang} />;
-            case "form":
-              return (
-                <FormContainer
-                  title={pickLang(b.title, lang)}
-                  text={pickLang(b.text, lang)}
-                  lang={lang}
-                  primaryPhone={primaryPhone}
-                />
-              );
-            default:
-              return null;
-          }
-        })();
-
-        if (!inner) return null;
-        return (
-          <SectionReveal key={key} immediate={i === 0} delay={i === 0 ? 0 : Math.min((i % 4) * 55, 165)}>
-            {inner}
-          </SectionReveal>
-        );
+        switch (b.type) {
+          case "hero":
+            return <HeroBlock key={key} b={b} lang={lang} />;
+          case "marquee":
+            return <MarqueeBlock key={key} b={b} lang={lang} />;
+          case "services":
+            return <ServicesBlock key={key} b={b} lang={lang} />;
+          case "priceBento":
+            return <PriceBentoClient key={key} block={b} lang={lang} />;
+          case "stats":
+            return <StatsBlock key={key} b={b} lang={lang} />;
+          case "steps":
+            return <StepsBlock key={key} b={b} lang={lang} />;
+          case "text":
+            return <TextBlock key={key} b={b} lang={lang} asH1={asH1} />;
+          case "imageText":
+            return <ImageTextBlock key={key} b={b} lang={lang} asH1={asH1} />;
+          case "list":
+            return <ListBlock key={key} b={b} lang={lang} />;
+          case "links":
+            return <LinksBlock key={key} b={b} lang={lang} />;
+          case "faq":
+            return <FaqBlock key={key} b={b} lang={lang} />;
+          case "reviews":
+            return <ReviewsBlock key={key} b={b} lang={lang} />;
+          case "contacts":
+            return <ContactsBlock key={key} b={b} settings={settings} lang={lang} />;
+          case "discount":
+            return <DiscountGameClient key={key} lang={lang} />;
+          case "form":
+            return (
+              <FormContainer
+                key={key}
+                title={pickLang(b.title, lang)}
+                text={pickLang(b.text, lang)}
+                lang={lang}
+                primaryPhone={primaryPhone}
+              />
+            );
+          default:
+            return null;
+        }
       })}
     </div>
   );
