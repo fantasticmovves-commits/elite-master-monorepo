@@ -444,3 +444,22 @@ a.em-item[data-testid^="nav-sublink-"] > svg {
     animation: none !important;
   }
 }
+
+@keyframes emDiscountFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.em-discount-card {
+  animation: emDiscountFloat 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .em-discount-card {
+    animation: none !important;
+  }
+}

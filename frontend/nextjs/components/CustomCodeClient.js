@@ -4,6 +4,27 @@ import { useEffect } from "react";
 
 const BUILTIN_STYLES = `
 
+@keyframes emDiscountFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.em-discount-card {
+  animation: emDiscountFloat 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .em-discount-card {
+    animation: none !important;
+  }
+}
+
+
+
 @keyframes emHeroFadeUp {
   from {
     opacity: 0;
