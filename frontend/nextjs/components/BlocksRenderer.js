@@ -120,12 +120,12 @@ function HeroBlock({ b, lang }) {
         </div>
 
         {imgUrl ? (
-          <div className="em-hero-media relative mx-auto w-full max-w-[540px] pb-4 lg:ml-auto lg:mr-0">
-            <div className="relative overflow-hidden rounded-[16px] shadow-[0_18px_46px_rgba(15,23,42,0.10)]">
+          <div className="em-hero-media relative mx-auto w-full max-w-[520px] pb-5 lg:ml-auto lg:mr-0">
+            <div className="relative overflow-hidden rounded-[18px] shadow-[0_20px_48px_rgba(15,23,42,0.12)]">
               <img
                 src={imgUrl}
                 alt={title.replace(/\n/g, " ")}
-                className="h-[360px] w-full object-cover sm:h-[410px] lg:h-[430px]"
+                className="h-[390px] w-full object-cover sm:h-[450px] lg:h-[485px]"
               />
             </div>
 
