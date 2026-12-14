@@ -48,7 +48,120 @@ export const SITE_STRINGS = {
   freeVisit: { ua: "Виїзд по Києву за 2 години", ru: "Выезд по Киеву за 2 часа" },
   noWeekends: { ua: "Без вихідних, 9:00–20:00", ru: "Без выходных, 9:00–20:00" },
   warranty: { ua: "Гарантія до 12 місяців", ru: "Гарантия до 12 месяцев" },
+  callMaster: { ua: "Викликати майстра", ru: "Вызвать мастера" },
+  leaveRequest: { ua: "Залишити заявку", ru: "Оставить заявку" },
+  sendRequest: { ua: "Надіслати заявку", ru: "Отправить заявку" },
+  readMore: { ua: "Детальніше", ru: "Подробнее" },
+  allArticles: { ua: "Усі статті", ru: "Все статьи" },
+  blogTitle: { ua: "Поради майстрів", ru: "Советы мастеров" },
+  reviewsTitle: { ua: "Відгуки клієнтів", ru: "Отзывы клиентов" },
 };
+
+export const MENU = [
+  {
+    label: { ua: "Про нас", ru: "О нас" },
+    link: "/about",
+  },
+  {
+    label: { ua: "Ремонт у районах", ru: "Ремонт в районах" },
+    link: "/remont-washing-mashin",
+    children: [
+      {
+        label: { ua: "Ремонт кондиціонерів", ru: "Ремонт кондиционеров" },
+        link: "/remont/condicioner-kiev",
+      },
+      {
+        label: { ua: "Ремонт холодильників", ru: "Ремонт холодильников" },
+        link: "/remont/refrigerator-kiev",
+      },
+      {
+        label: { ua: "Ремонт посудомийних машин", ru: "Ремонт посудомоечных машин" },
+        link: "/remont/dishwashing-kiev",
+      },
+      {
+        label: { ua: "Лівий берег", ru: "Левый берег" },
+        link: "/remont/levij",
+      },
+      {
+        label: { ua: "Правий берег", ru: "Правый берег" },
+        link: "/remont/pravij",
+      },
+    ],
+  },
+  {
+    label: { ua: "Ціни", ru: "Цены" },
+    link: "/prices",
+  },
+  {
+    label: { ua: "Контакти", ru: "Контакты" },
+    link: "/contacts",
+  },
+  {
+    label: { ua: "Відгуки", ru: "Отзывы" },
+    link: "/reviews",
+  },
+  {
+    label: { ua: "Марка", ru: "Марка" },
+    link: "/remont-washing-mashin",
+    children: [
+      {
+        label: { ua: "Ремонт пральних машин Bosch", ru: "Ремонт стиральных машин Bosch" },
+        link: "/remont-washing-mashin-bosch",
+      },
+      {
+        label: { ua: "Ремонт пральних машин Samsung", ru: "Ремонт стиральных машин Samsung" },
+        link: "/remont-washing-mashin-samsung",
+      },
+      {
+        label: { ua: "Ремонт пральних машин LG", ru: "Ремонт стиральных машин LG" },
+        link: "/remont-washing-mashin-lg",
+      },
+      {
+        label: { ua: "Ремонт пральних машин Siemens", ru: "Ремонт стиральных машин Siemens" },
+        link: "/remont-washing-mashin-siemens",
+      },
+      {
+        label: { ua: "Ремонт пральних машин Miele", ru: "Ремонт стиральных машин Miele" },
+        link: "/remont-washing-mashin-miele",
+      },
+    ],
+  },
+];
+
+export const REPAIR_CATEGORIES = [
+  {
+    id: "washing",
+    key: "washing",
+    slug: "remont-washing-mashin",
+    href: "/remont-washing-mashin",
+    label: { ua: "Пральні машини", ru: "Стиральные машины" },
+    title: { ua: "Ремонт пральних машин", ru: "Ремонт стиральных машин" },
+  },
+  {
+    id: "refrigerator",
+    key: "refrigerator",
+    slug: "remont/refrigerator-kiev",
+    href: "/remont/refrigerator-kiev",
+    label: { ua: "Холодильники", ru: "Холодильники" },
+    title: { ua: "Ремонт холодильників", ru: "Ремонт холодильников" },
+  },
+  {
+    id: "conditioner",
+    key: "conditioner",
+    slug: "remont/condicioner-kiev",
+    href: "/remont/condicioner-kiev",
+    label: { ua: "Кондиціонери", ru: "Кондиционеры" },
+    title: { ua: "Ремонт кондиціонерів", ru: "Ремонт кондиционеров" },
+  },
+  {
+    id: "dishwasher",
+    key: "dishwasher",
+    slug: "remont/dishwashing-kiev",
+    href: "/remont/dishwashing-kiev",
+    label: { ua: "Посудомийні машини", ru: "Посудомоечные машины" },
+    title: { ua: "Ремонт посудомийних машин", ru: "Ремонт посудомоечных машин" },
+  },
+];
 
 async function fetchJson(path, fallback = null, tags = ["site-data"]) {
   try {
@@ -60,6 +173,15 @@ async function fetchJson(path, fallback = null, tags = ["site-data"]) {
   } catch {
     return fallback;
   }
+}
+
+function unwrapList(data) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.items)) return data.items;
+  if (Array.isArray(data?.pages)) return data.pages;
+  if (Array.isArray(data?.posts)) return data.posts;
+  if (Array.isArray(data?.reviews)) return data.reviews;
+  return [];
 }
 
 export async function getSiteSettings() {
@@ -74,10 +196,35 @@ export async function getPageBySlug(slug = "home") {
 
 export async function getAllPages() {
   const data = await fetchJson("/site/pages", [], ["site-data", "pages"]);
-  return Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+  return unwrapList(data);
+}
+
+export async function getNavPages() {
+  const pages = await getAllPages();
+  return pages.filter((p) => p && p.published !== false && p.showInNav !== false);
+}
+
+export async function getBlogPosts() {
+  const data = await fetchJson("/blog", null, ["site-data", "blog"]);
+  const list = unwrapList(data);
+  if (list.length > 0) return list;
+  const alt = await fetchJson("/site/blog", [], ["site-data", "blog"]);
+  return unwrapList(alt);
+}
+
+export async function getBlogPostBySlug(slug) {
+  if (!slug) return null;
+  const clean = String(slug).replace(/^\/+|\/+$/g, "");
+  const encoded = encodeURIComponent(clean);
+  const direct = await fetchJson(`/blog/${encoded}`, null, ["site-data", "blog", `blog:${clean}`]);
+  if (direct && (direct.slug || direct.title)) return direct;
+  const alt = await fetchJson(`/site/blog/${encoded}`, null, ["site-data", "blog", `blog:${clean}`]);
+  if (alt && (alt.slug || alt.title)) return alt;
+  const posts = await getBlogPosts();
+  return posts.find((p) => String(p?.slug || "").replace(/^\/+|\/+$/g, "") === clean) || null;
 }
 
 export async function getReviews() {
   const data = await fetchJson("/reviews", [], ["site-data", "reviews"]);
-  return Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+  return unwrapList(data);
 }

@@ -18,6 +18,7 @@ function purgeAll(paths = []) {
     revalidateTag("site-data");
     revalidateTag("reviews");
     revalidateTag("pages");
+    revalidateTag("blog");
   } catch {
     // ignore tag errors if any
   }
