@@ -4,25 +4,143 @@ import { useEffect } from "react";
 
 const BUILTIN_STYLES = `
 
-.em-scroll-block {
-  opacity: 0;
-  transform: translate3d(0, 28px, 0) scale(0.992);
-  transition:
-    opacity 0.68s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+.em-wow-reveal {
+  perspective: 1200px;
+  backface-visibility: hidden;
   will-change: opacity, transform;
 }
 
-.em-scroll-block.is-revealed {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+.em-wow-inner {
+  position: relative;
+  opacity: 0;
+  transform: translate3d(0, 56px, -45px) rotateX(6deg) scale(0.95);
+  filter: blur(4px);
+  transition:
+    opacity 0.95s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.95s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: center top;
+}
+
+.em-wow-glimmer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    transparent 20%,
+    rgba(10, 68, 202, 0.04) 40%,
+    rgba(6, 182, 212, 0.05) 50%,
+    transparent 70%
+  );
+  background-size: 200% 200%;
+  background-position: 120% 120%;
+  opacity: 0;
+  mix-blend-mode: color-dodge;
+  transition:
+    opacity 1s ease-out,
+    background-position 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 40;
+}
+
+.em-wow-reveal.is-revealed {
   will-change: auto;
 }
 
+.em-wow-reveal.is-revealed .em-wow-inner {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotateX(0deg) scale(1);
+  filter: blur(0);
+}
+
+.em-wow-reveal.is-revealed .em-wow-glimmer {
+  opacity: 1;
+  background-position: -20% -20%;
+}
+
+.em-wow-reveal.is-revealed h2,
+.em-wow-reveal.is-revealed .em-hero-title {
+  animation: emWowTextSlide 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.em-wow-reveal.is-revealed p,
+.em-wow-reveal.is-revealed .em-hero-subtitle {
+  animation: emWowTextSlide 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.em-wow-reveal.is-revealed .grid > div,
+.em-wow-reveal.is-revealed .grid > a,
+.em-wow-reveal.is-revealed .em-faq-item,
+.em-wow-reveal.is-revealed .em-discount-card {
+  animation: emWowItemPop 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.em-wow-reveal.is-revealed .grid > *:nth-child(1),
+.em-wow-reveal.is-revealed .em-faq-item:nth-child(1) {
+  animation-delay: 0.12s;
+}
+
+.em-wow-reveal.is-revealed .grid > *:nth-child(2),
+.em-wow-reveal.is-revealed .em-faq-item:nth-child(2) {
+  animation-delay: 0.22s;
+}
+
+.em-wow-reveal.is-revealed .grid > *:nth-child(3),
+.em-wow-reveal.is-revealed .em-faq-item:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.em-wow-reveal.is-revealed .grid > *:nth-child(4),
+.em-wow-reveal.is-revealed .em-faq-item:nth-child(4) {
+  animation-delay: 0.42s;
+}
+
+.em-wow-reveal.is-revealed .grid > *:nth-child(5),
+.em-wow-reveal.is-revealed .em-faq-item:nth-child(5) {
+  animation-delay: 0.52s;
+}
+
+.em-wow-reveal.is-revealed .grid > *:nth-child(6),
+.em-wow-reveal.is-revealed .em-faq-item:nth-child(6) {
+  animation-delay: 0.62s;
+}
+
+@keyframes emWowTextSlide {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes emWowItemPop {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .em-scroll-block {
+  .em-wow-reveal,
+  .em-wow-inner,
+  .em-wow-glimmer,
+  .em-wow-reveal.is-revealed h2,
+  .em-wow-reveal.is-revealed p,
+  .em-wow-reveal.is-revealed .grid > *,
+  .em-wow-reveal.is-revealed .em-faq-item,
+  .em-wow-reveal.is-revealed .em-discount-card {
     opacity: 1 !important;
     transform: none !important;
+    filter: none !important;
+    animation: none !important;
     transition: none !important;
   }
 }
