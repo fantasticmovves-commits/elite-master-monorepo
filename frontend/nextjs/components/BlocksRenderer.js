@@ -66,7 +66,7 @@ function HeroBlock({ b, lang }) {
             </p>
           ) : null}
 
-          <h1 className="em-hero-title mt-5 font-serif text-[44px] font-medium leading-[1.02] tracking-[-0.02em] text-[#191B20] sm:text-[58px] lg:text-[66px]">
+          <h1 className="em-hero-title mt-4 font-serif text-[42px] font-medium leading-[1.04] tracking-[-0.02em] text-[#191B20] sm:text-[52px] lg:text-[58px]">
             {lines.map((line, i) => (
               <span key={i} className="block pb-0.5">
                 {line}
@@ -75,12 +75,12 @@ function HeroBlock({ b, lang }) {
           </h1>
 
           {b.subtitle ? (
-            <p className="em-hero-subtitle mt-5 max-w-[500px] text-[15px] leading-[1.65] text-[#5C5D60]">
+            <p className="em-hero-subtitle mt-4 max-w-[460px] text-[14px] leading-[1.58] text-[#5C5D60]">
               {pickLang(b.subtitle, lang)}
             </p>
           ) : null}
 
-          <div className="em-hero-actions mt-8">
+          <div className="em-hero-actions mt-6">
             <div className="flex flex-wrap items-center gap-3">
               {ctaLabel ? (
                 ctaLink.startsWith("#") ? (
@@ -105,7 +105,7 @@ function HeroBlock({ b, lang }) {
               ) : null}
             </div>
 
-            <ul className="em-hero-trust mt-6 grid max-w-[520px] grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
+            <ul className="em-hero-trust mt-5 grid max-w-[460px] grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
               {trustItems.map((s, i) => (
                 <li
                   key={i}
@@ -120,23 +120,22 @@ function HeroBlock({ b, lang }) {
         </div>
 
         {imgUrl ? (
-          <div className="em-hero-media relative pb-6">
-            <div className="relative overflow-hidden rounded-[22px] shadow-[0_28px_70px_rgba(10,68,202,0.14)]">
+          <div className="em-hero-media relative pb-5">
+            <div className="relative overflow-hidden rounded-[18px] shadow-[0_22px_54px_rgba(15,23,42,0.12)]">
               <img
                 src={imgUrl}
                 alt={title.replace(/\n/g, " ")}
-                className="aspect-[16/11] w-full object-cover"
+                className="aspect-[4/3] w-full object-cover"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#0A44CA]/15 via-transparent to-transparent" />
             </div>
 
-            <div className="em-hero-badge absolute bottom-0 left-5 flex items-center gap-3 rounded-2xl border border-black/5 bg-white/95 px-4 py-3 shadow-[0_14px_36px_rgba(15,23,42,0.12)] backdrop-blur-xl md:left-7">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A44CA] text-white">
+            <div className="em-hero-badge absolute bottom-0 -left-3 flex items-center gap-3 rounded-xl border border-black/6 bg-white/96 px-4 py-2.5 shadow-[0_12px_30px_rgba(15,23,42,0.12)] backdrop-blur-md md:-left-6">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0A44CA] text-white">
                 <ShieldCheck className="h-4 w-4" />
               </span>
-              <span className="text-[13px] font-semibold leading-snug text-[#191B20]">
+              <span className="text-[12.5px] font-semibold leading-snug text-[#191B20]">
                 {SITE_STRINGS.warranty[lang]}
-                <span className="block text-[12px] font-normal text-[#5C5D60]">
+                <span className="block text-[11.5px] font-normal text-[#5C5D60]">
                   {SITE_STRINGS.noWeekends[lang]}
                 </span>
               </span>
