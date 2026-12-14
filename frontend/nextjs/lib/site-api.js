@@ -22,6 +22,7 @@ export function resolveMediaUrl(url) {
 export function pickLang(val, lang = "ua") {
   if (!val) return "";
   if (typeof val === "string") return val;
+  if (typeof val !== "object") return String(val);
   return val[lang] || val.ua || val.ru || Object.values(val)[0] || "";
 }
 
@@ -181,15 +182,62 @@ function unwrapList(data) {
   if (Array.isArray(data?.pages)) return data.pages;
   if (Array.isArray(data?.posts)) return data.posts;
   if (Array.isArray(data?.reviews)) return data.reviews;
+  if (Array.isArray(data?.data)) return data.data;
   return [];
+}
+
+function unwrapEntity(data, keys = ["page", "item", "data", "result"]) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  for (const k of keys) {
+    if (data[k] && typeof data[k] === "object" && !Array.isArray(data[k])) {
+      return data[k];
+    }
+  }
+  return data;
 }
 
 function normalizeSlug(s) {
   return String(s || "").trim().replace(/^\/+|\/+$/g, "");
 }
 
+function normalizeBlocks(rawBlocks) {
+  if (Array.isArray(rawBlocks)) return rawBlocks.filter(Boolean);
+  if (typeof rawBlocks === "string") {
+    try {
+      const parsed = JSON.parse(rawBlocks);
+      return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function normalizePage(raw) {
+  const obj = unwrapEntity(raw, ["page", "item", "data", "result"]);
+  if (!obj) return null;
+  if (
+    obj.blocks === undefined &&
+    obj.title === undefined &&
+    obj.slug === undefined &&
+    obj.content === undefined &&
+    obj.body === undefined
+  ) {
+    return null;
+  }
+  return {
+    ...obj,
+    slug: obj.slug ?? "",
+    title: obj.title ?? "",
+    blocks: normalizeBlocks(obj.blocks),
+    seo: obj.seo && typeof obj.seo === "object" ? obj.seo : {},
+  };
+}
+
 export async function getSiteSettings() {
-  return (await fetchJson("/site/settings", {}, ["site-data", "settings"])) || {};
+  const raw = await fetchJson("/site/settings", {}, ["site-data", "settings"]);
+  const unwrapped = unwrapEntity(raw, ["settings", "item", "data", "result"]);
+  return unwrapped && typeof unwrapped === "object" ? unwrapped : {};
 }
 
 export async function getAllPages() {
@@ -206,26 +254,27 @@ export async function getPageBySlug(slug = "home") {
   const tags = ["site-data", "pages", `page:${clean}`];
 
   const isHome = ["", "/", "home", "index", "main"].includes(clean.toLowerCase());
-  const candidates = isHome
-    ? ["home", "index", "main"]
-    : [clean];
+  const candidates = isHome ? ["home", "index", "main"] : [clean];
 
   for (const cand of candidates) {
-    // 1. Direct path without encoding slashes (works with FastAPI `{slug:path}`)
     const pathUnencoded = cand.split("/").map(encodeURIComponent).join("/");
-    const direct = await fetchJson(`/site/pages/${pathUnencoded}`, null, tags);
-    if (direct && (direct.blocks || direct.title || direct.slug !== undefined)) {
-      return direct;
+
+    // 1. /site/pages/{slug} (unwrapped if wrapped in { page: ... })
+    const directRaw = await fetchJson(`/site/pages/${pathUnencoded}`, null, tags);
+    const directPage = normalizePage(directRaw);
+    if (directPage && (directPage.blocks.length > 0 || directPage.title || directPage.slug !== "")) {
+      return directPage;
     }
 
-    // 2. Query parameter variant (`/site/page?slug=...` or `/site/pages/by-slug?slug=...`)
-    const byQuery = await fetchJson(`/site/page?slug=${encodeURIComponent(cand)}`, null, tags);
-    if (byQuery && (byQuery.blocks || byQuery.title || byQuery.slug !== undefined)) {
-      return byQuery;
+    // 2. /site/page?slug=...
+    const queryRaw = await fetchJson(`/site/page?slug=${encodeURIComponent(cand)}`, null, tags);
+    const queryPage = normalizePage(queryRaw);
+    if (queryPage && (queryPage.blocks.length > 0 || queryPage.title || queryPage.slug !== "")) {
+      return queryPage;
     }
   }
 
-  // 3. Fallback: find inside all pages list
+  // 3. Fallback: find in getAllPages() and hydrate full document if needed
   const all = await getAllPages();
   if (all.length > 0) {
     const found = all.find((p) => {
@@ -236,14 +285,18 @@ export async function getPageBySlug(slug = "home") {
       }
       return pSlug === clean;
     });
+
     if (found) {
-      // If list item doesn't include blocks, fetch by its exact id/slug
-      if (!found.blocks && found.slug) {
-        const exactPath = normalizeSlug(found.slug).split("/").map(encodeURIComponent).join("/");
-        const full = await fetchJson(`/site/pages/${exactPath}`, null, tags);
-        if (full) return full;
+      const normalizedSummary = normalizePage(found);
+      if (normalizedSummary && normalizedSummary.blocks.length > 0) {
+        return normalizedSummary;
       }
-      return found;
+      const lookupSlug = normalizeSlug(found.slug) || (isHome ? "home" : clean);
+      const exactPath = lookupSlug.split("/").map(encodeURIComponent).join("/");
+      const fullRaw = await fetchJson(`/site/pages/${exactPath}`, null, tags);
+      const fullPage = normalizePage(fullRaw);
+      if (fullPage) return fullPage;
+      if (normalizedSummary) return normalizedSummary;
     }
   }
 
@@ -267,10 +320,15 @@ export async function getBlogPostBySlug(slug) {
   if (!slug) return null;
   const clean = normalizeSlug(slug);
   const pathUnencoded = clean.split("/").map(encodeURIComponent).join("/");
-  const direct = await fetchJson(`/blog/${pathUnencoded}`, null, ["site-data", "blog", `blog:${clean}`]);
+
+  const directRaw = await fetchJson(`/blog/${pathUnencoded}`, null, ["site-data", "blog", `blog:${clean}`]);
+  const direct = unwrapEntity(directRaw, ["post", "article", "item", "data"]);
   if (direct && (direct.slug || direct.title)) return direct;
-  const alt = await fetchJson(`/site/blog/${pathUnencoded}`, null, ["site-data", "blog", `blog:${clean}`]);
+
+  const altRaw = await fetchJson(`/site/blog/${pathUnencoded}`, null, ["site-data", "blog", `blog:${clean}`]);
+  const alt = unwrapEntity(altRaw, ["post", "article", "item", "data"]);
   if (alt && (alt.slug || alt.title)) return alt;
+
   const posts = await getBlogPosts();
   return posts.find((p) => normalizeSlug(p?.slug) === clean) || null;
 }
