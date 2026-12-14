@@ -379,9 +379,3 @@ a.em-item[data-testid^="nav-sublink-"] > svg {
   justify-self: end !important;
   align-self: center !important;
 }
-
-.rich-text,
-.rich-text p,
-section p {
-  max-width: 820px;
-}

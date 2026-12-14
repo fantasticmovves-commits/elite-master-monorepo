@@ -4,14 +4,6 @@ import { useEffect } from "react";
 
 const BUILTIN_STYLES = `
 
-.rich-text,
-.rich-text p,
-section p {
-  max-width: 820px;
-}
-
-
-
 header [data-testid^="nav-dropdown-"] > div {
   width: 356px !important;
   animation: emDrop .2s ease both !important;
