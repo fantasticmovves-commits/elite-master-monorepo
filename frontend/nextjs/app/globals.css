@@ -474,24 +474,24 @@ a.em-item[data-testid^="nav-sublink-"] > svg {
 }
 
 [data-testid="hero-section"] .em-hero-media {
-  max-width: 520px !important;
+  max-width: 476px !important;
   width: 100% !important;
 }
 [data-testid="hero-section"] .em-hero-media img {
   width: 100% !important;
-  height: 485px !important;
-  max-height: 485px !important;
+  height: 592px !important;
+  max-height: 592px !important;
   object-fit: cover !important;
 }
 @media (max-width: 1023px) {
   [data-testid="hero-section"] .em-hero-media img {
-    height: 450px !important;
-    max-height: 450px !important;
+    height: 540px !important;
+    max-height: 540px !important;
   }
 }
 @media (max-width: 639px) {
   [data-testid="hero-section"] .em-hero-media img {
-    height: 390px !important;
-    max-height: 390px !important;
+    height: 460px !important;
+    max-height: 460px !important;
   }
 }
