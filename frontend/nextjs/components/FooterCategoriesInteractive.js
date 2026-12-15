@@ -78,6 +78,11 @@ export default function FooterCategoriesInteractive({
     setLiveSettings(settings || {});
   }, [settings]);
 
+  const effectiveSettings = useMemo(
+    () => ({ ...(settings || {}), ...(liveSettings || {}) }),
+    [settings, liveSettings]
+  );
+
   useEffect(() => {
     let cancelled = false;
     async function loadLiveData() {
@@ -140,7 +145,6 @@ export default function FooterCategoriesInteractive({
   }, [activeCatId]);
 
   const { groups, hasExplicitFooterCats } = useMemo(() => {
-    const effectiveSettings = { ...(settings || {}), ...(liveSettings || {}) };
     const settingsCats = normalizeCategories(effectiveSettings?.page_categories);
     const mergedCatsMap = new Map();
     for (const c of settingsCats) mergedCatsMap.set(c.id, c);
@@ -232,7 +236,7 @@ export default function FooterCategoriesInteractive({
     }));
 
     return { groups: fallbackGroups, hasExplicitFooterCats: false };
-  }, [settings, pages, localCats, localAssignments, lang]);
+  }, [effectiveSettings, pages, localCats, localAssignments, lang]);
 
   // Якщо категорії явно додані у футер (hasExplicitFooterCats) і користувач їх не згорнув вручну,
   // показуємо першу (або обрану) категорію одразу розгорнутою з матеріалами та описами.
@@ -282,7 +286,7 @@ export default function FooterCategoriesInteractive({
         url: it.href,
       })),
     };
-  }, [groups, settings?.footer_categories_title, lang]);
+  }, [groups, effectiveSettings?.footer_categories_title, lang]);
 
   if (!groups.length) return null;
 
