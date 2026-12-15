@@ -298,10 +298,21 @@ export default function PagesAdmin() {
         queryFn: async () => (await api.get("/admin/pages")).data,
     });
 
-    const categories = useMemo(
-        () => normalizePageCategories(settings?.page_categories),
-        [settings?.page_categories]
-    );
+    const [localCategories, setLocalCategories] = useState(null);
+
+    const { data: adminSettingsData } = useQuery({
+        queryKey: ["admin-settings"],
+        queryFn: async () => (await api.get("/admin/settings")).data,
+        staleTime: 30_000,
+        retry: false,
+    });
+
+    const categories = useMemo(() => {
+        if (Array.isArray(localCategories)) return localCategories;
+        const fromAdmin = normalizePageCategories(adminSettingsData?.page_categories);
+        if (fromAdmin.length) return fromAdmin;
+        return normalizePageCategories(settings?.page_categories);
+    }, [localCategories, adminSettingsData?.page_categories, settings?.page_categories]);
 
     const categoryMap = useMemo(() => {
         const m = new Map();
@@ -311,17 +322,25 @@ export default function PagesAdmin() {
 
     const saveCategories = useMutation({
         mutationFn: async (nextCategories) => {
-            const payload = { ...(settings || {}), page_categories: nextCategories };
+            setLocalCategories(nextCategories);
+            const base = { ...(settings || {}), ...(adminSettingsData || {}) };
+            const payload = { ...base, page_categories: nextCategories };
             const res = await api.put("/admin/settings", payload);
-            return { nextCategories, savedSettings: res?.data || payload };
+            const returnedCats = normalizePageCategories(res?.data?.page_categories);
+            const finalCats = returnedCats.length ? returnedCats : nextCategories;
+            return { nextCategories: finalCats, savedSettings: res?.data || payload };
         },
         onSuccess: ({ nextCategories, savedSettings }) => {
+            setLocalCategories(nextCategories);
             qc.setQueryData(["settings"], (prev) => ({ ...(prev || {}), ...savedSettings, page_categories: nextCategories }));
             qc.setQueryData(["admin-settings"], (prev) => ({ ...(prev || {}), ...savedSettings, page_categories: nextCategories }));
             qc.invalidateQueries({ queryKey: ["settings"] });
-            toast.success("Категорії сторінок оновлено");
+            qc.invalidateQueries({ queryKey: ["admin-settings"] });
+            toast.success("Категорії сторінок збережено");
         },
-        onError: (e) => toast.error(apiErrorText(e)),
+        onError: (e) => {
+            toast.error(apiErrorText(e));
+        },
     });
 
     const handleCreateCategory = async (name) => {
@@ -331,7 +350,13 @@ export default function PagesAdmin() {
         const existing = categories.find((c) => c.id === id || c.name.toLowerCase() === trimmed.toLowerCase());
         if (existing) return existing;
         const created = { id, name: trimmed };
-        await saveCategories.mutateAsync([...categories, created]);
+        const nextList = [...categories, created];
+        setLocalCategories(nextList);
+        try {
+            await saveCategories.mutateAsync(nextList);
+        } catch {
+            // помилку вже показано через toast.error у mutation
+        }
         return created;
     };
 
