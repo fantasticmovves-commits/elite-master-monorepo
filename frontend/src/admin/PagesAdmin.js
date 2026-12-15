@@ -293,10 +293,43 @@ export default function PagesAdmin() {
     const [catManagerOpen, setCatManagerOpen] = useState(false);
     const [newCategoryName, setNewCategoryName] = useState("");
 
-    const { data: pages = [], isLoading } = useQuery({
+    const PAGE_CAT_ASSIGNMENTS_KEY = "em_page_cat_assignments_v1";
+
+    const readPageCatMap = () => {
+        try {
+            const raw = window.localStorage.getItem(PAGE_CAT_ASSIGNMENTS_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch {
+            return {};
+        }
+    };
+
+    const writePageCatMap = (mapObj) => {
+        try {
+            window.localStorage.setItem(PAGE_CAT_ASSIGNMENTS_KEY, JSON.stringify(mapObj));
+        } catch {
+            // ignore storage errors
+        }
+    };
+
+    const [pageCatMap, setPageCatMap] = useState(() => readPageCatMap());
+
+    const { data: rawPages = [], isLoading } = useQuery({
         queryKey: ["admin-pages"],
         queryFn: async () => (await api.get("/admin/pages")).data,
     });
+
+    const pages = useMemo(() => {
+        if (!Array.isArray(rawPages)) return [];
+        return rawPages.map((p) => {
+            const key = p.id || p.slug;
+            const fallbackCat = key ? pageCatMap[key] : "";
+            return {
+                ...p,
+                category: p.category || fallbackCat || "",
+            };
+        });
+    }, [rawPages, pageCatMap]);
 
     const PAGE_CATS_STORAGE_KEY = "em_page_categories_v1";
 
@@ -420,9 +453,49 @@ export default function PagesAdmin() {
     }, [viewsByPath]);
 
     const save = useMutation({
-        mutationFn: (page) => api.put(`/admin/pages/${page.id}`, page),
-        onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-pages"] }),
-        onError: (e) => toast.error(apiErrorText(e)),
+        mutationFn: async (page) => {
+            const key = page.id || page.slug;
+            const nextCat = page.category || "";
+            if (key) {
+                const updatedMap = { ...pageCatMap };
+                if (nextCat) updatedMap[key] = nextCat;
+                else delete updatedMap[key];
+                setPageCatMap(updatedMap);
+                writePageCatMap(updatedMap);
+            }
+            const res = await api.put(`/admin/pages/${page.id}`, { ...page, category: nextCat });
+            return { updatedPage: { ...(res?.data || page), category: res?.data?.category || nextCat } };
+        },
+        onMutate: async (page) => {
+            await qc.cancelQueries({ queryKey: ["admin-pages"] });
+            const nextCat = page.category || "";
+            qc.setQueryData(["admin-pages"], (prev) =>
+                Array.isArray(prev)
+                    ? prev.map((item) =>
+                          item.id === page.id || item.slug === page.slug
+                              ? { ...item, ...page, category: nextCat }
+                              : item
+                      )
+                    : prev
+            );
+        },
+        onSuccess: ({ updatedPage }) => {
+            qc.setQueryData(["admin-pages"], (prev) =>
+                Array.isArray(prev)
+                    ? prev.map((item) =>
+                          item.id === updatedPage.id || item.slug === updatedPage.slug
+                              ? { ...item, ...updatedPage }
+                              : item
+                      )
+                    : prev
+            );
+            qc.invalidateQueries({ queryKey: ["admin-pages"] });
+            toast.success("Збережено");
+        },
+        onError: (e) => {
+            toast.error(apiErrorText(e));
+            qc.invalidateQueries({ queryKey: ["admin-pages"] });
+        },
     });
 
     const remove = useMutation({

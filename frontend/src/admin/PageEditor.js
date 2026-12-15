@@ -1227,14 +1227,59 @@ export default function PageEditor() {
         queryFn: async () => (await api.get(`/admin/pages/${id}`)).data,
     });
 
+    const { data: adminSettingsForCats } = useQuery({
+        queryKey: ["admin-settings"],
+        queryFn: async () => (await api.get("/admin/settings")).data,
+        staleTime: 30_000,
+        retry: false,
+    });
+
     useEffect(() => {
-        if (data && page === null) setPage(data);
-    }, [data, page]);
+        if (data && page === null) {
+            let fallbackCat = "";
+            try {
+                const raw = window.localStorage.getItem("em_page_cat_assignments_v1");
+                const map = raw ? JSON.parse(raw) : {};
+                fallbackCat = map[data.id] || map[data.slug] || map[id] || "";
+            } catch {
+                fallbackCat = "";
+            }
+            setPage({ ...data, category: data.category || fallbackCat || "" });
+        }
+    }, [data, page, id]);
 
     const save = useMutation({
-        mutationFn: () => api.put(`/admin/pages/${id}`, page),
-        onSuccess: () => {
+        mutationFn: async () => {
+            const nextCat = page?.category || "";
+            const payload = { ...page, category: nextCat };
+            try {
+                const raw = window.localStorage.getItem("em_page_cat_assignments_v1");
+                const map = raw ? JSON.parse(raw) : {};
+                const keys = [payload.id, payload.slug, id].filter(Boolean);
+                for (const k of keys) {
+                    if (nextCat) map[k] = nextCat;
+                    else delete map[k];
+                }
+                window.localStorage.setItem("em_page_cat_assignments_v1", JSON.stringify(map));
+            } catch {
+                // ignore storage errors
+            }
+            const res = await api.put(`/admin/pages/${id}`, payload);
+            return { ...(res?.data || payload), category: res?.data?.category || nextCat };
+        },
+        onSuccess: (savedPage) => {
+            setPage(savedPage);
             toast.success("Зміни збережено");
+            qc.setQueryData(["admin-page", id], savedPage);
+            qc.setQueryData(["admin-pages"], (prev) =>
+                Array.isArray(prev)
+                    ? prev.map((item) =>
+                          item.id === savedPage.id || item.slug === savedPage.slug || item.id === id
+                              ? { ...item, ...savedPage }
+                              : item
+                      )
+                    : prev
+            );
             qc.invalidateQueries({ queryKey: ["admin-page", id] });
             qc.invalidateQueries({ queryKey: ["admin-pages"] });
             qc.invalidateQueries({ queryKey: ["pages"] });
@@ -1252,7 +1297,18 @@ export default function PageEditor() {
     });
 
     const settings = useSettings();
-    const pageCategories = Array.isArray(settings?.page_categories) ? settings.page_categories : [];
+    const pageCategories = (() => {
+        const fromAdmin = adminSettingsForCats?.page_categories;
+        if (Array.isArray(fromAdmin) && fromAdmin.length) return fromAdmin;
+        if (Array.isArray(settings?.page_categories) && settings.page_categories.length) return settings.page_categories;
+        try {
+            const raw = window.localStorage.getItem("em_page_categories_v1");
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    })();
 
     if (!page) return <div className="p-8 text-muted-foreground">Завантаження…</div>;
 
