@@ -1,19 +1,47 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ExternalLink, FolderPlus, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
+import { useSettings } from "@/hooks/useSiteData";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useLang } from "@/context/LangContext";
 
-function CreatePageDialog() {
+function slugifyCategory(input) {
+    return String(input || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9а-яіїєґ]+/gi, "-")
+        .replace(/^-+|-+$/g, "") || `cat-${Date.now().toString(36)}`;
+}
+
+function normalizePageCategories(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw
+        .map((c) => {
+            if (!c) return null;
+            if (typeof c === "string") {
+                const name = c.trim();
+                if (!name) return null;
+                return { id: slugifyCategory(name), name };
+            }
+            const name = String(c.name || c.label || c.title || "").trim();
+            if (!name) return null;
+            return { id: String(c.id || c.slug || slugifyCategory(name)), name };
+        })
+        .filter(Boolean);
+}
+
+function CreatePageDialog({ categories = [], onCreateCategory }) {
     const qc = useQueryClient();
     const [open, setOpen] = useState(false);
-    const [form, setForm] = useState({ slug: "", titleUa: "", titleRu: "" });
+    const [form, setForm] = useState({ slug: "", titleUa: "", titleRu: "", category: "" });
+    const [newCatName, setNewCatName] = useState("");
+    const [addingCat, setAddingCat] = useState(false);
 
     const create = useMutation({
         mutationFn: () =>
@@ -21,16 +49,30 @@ function CreatePageDialog() {
                 slug: form.slug.trim().toLowerCase(),
                 title: { ua: form.titleUa, ru: form.titleRu },
                 navLabel: { ua: form.titleUa, ru: form.titleRu },
+                category: form.category || "",
                 published: false,
             }),
         onSuccess: () => {
             qc.invalidateQueries({ queryKey: ["admin-pages"] });
             setOpen(false);
-            setForm({ slug: "", titleUa: "", titleRu: "" });
+            setForm({ slug: "", titleUa: "", titleRu: "", category: "" });
+            setNewCatName("");
+            setAddingCat(false);
             toast.success("Сторінку створено");
         },
         onError: (e) => toast.error(apiErrorText(e)),
     });
+
+    const handleQuickAddCategory = async () => {
+        const trimmed = newCatName.trim();
+        if (!trimmed || !onCreateCategory) return;
+        const created = await onCreateCategory(trimmed);
+        if (created?.id) {
+            setForm((prev) => ({ ...prev, category: created.id }));
+        }
+        setNewCatName("");
+        setAddingCat(false);
+    };
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -71,6 +113,52 @@ function CreatePageDialog() {
                             onChange={(e) => setForm({ ...form, titleRu: e.target.value })}
                             data-testid="create-page-title-ru-input"
                         />
+                    </div>
+                    <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                            <Label>Категорія матеріалу</Label>
+                            <button
+                                type="button"
+                                onClick={() => setAddingCat((v) => !v)}
+                                className="inline-flex items-center gap-1 text-[12px] font-semibold text-accent hover:underline"
+                                data-testid="create-page-toggle-new-cat"
+                            >
+                                <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                {addingCat ? "Скасувати" : "Нова категорія"}
+                            </button>
+                        </div>
+                        <select
+                            value={form.category}
+                            onChange={(e) => setForm({ ...form, category: e.target.value })}
+                            className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-[14px]"
+                            data-testid="create-page-category-select"
+                        >
+                            <option value="">Без категорії</option>
+                            {categories.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                    {c.name}
+                                </option>
+                            ))}
+                        </select>
+                        {addingCat ? (
+                            <div className="flex gap-2 pt-1">
+                                <Input
+                                    value={newCatName}
+                                    onChange={(e) => setNewCatName(e.target.value)}
+                                    placeholder="Назва категорії, напр. Послуги"
+                                    data-testid="create-page-new-cat-input"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={handleQuickAddCategory}
+                                    disabled={!newCatName.trim()}
+                                    className="shrink-0 rounded-xl bg-slate-900 px-3.5 py-2 text-[13px] font-semibold text-white disabled:opacity-40"
+                                    data-testid="create-page-new-cat-submit"
+                                >
+                                    Додати
+                                </button>
+                            </div>
+                        ) : null}
                     </div>
                     <button
                         onClick={() => create.mutate()}
@@ -198,13 +286,67 @@ const CARD_ACCENTS = [
 export default function PagesAdmin() {
     const qc = useQueryClient();
     const { pick } = useLang();
+    const settings = useSettings();
     const [q, setQ] = useState("");
     const [filter, setFilter] = useState("all"); // all | published | draft | nav
+    const [catFilter, setCatFilter] = useState("all"); // all | uncategorized | <cat.id>
+    const [catManagerOpen, setCatManagerOpen] = useState(false);
+    const [newCategoryName, setNewCategoryName] = useState("");
 
     const { data: pages = [], isLoading } = useQuery({
         queryKey: ["admin-pages"],
         queryFn: async () => (await api.get("/admin/pages")).data,
     });
+
+    const categories = useMemo(
+        () => normalizePageCategories(settings?.page_categories),
+        [settings?.page_categories]
+    );
+
+    const categoryMap = useMemo(() => {
+        const m = new Map();
+        for (const c of categories) m.set(c.id, c.name);
+        return m;
+    }, [categories]);
+
+    const saveCategories = useMutation({
+        mutationFn: async (nextCategories) => {
+            const payload = { ...(settings || {}), page_categories: nextCategories };
+            const res = await api.put("/admin/settings", payload);
+            return { nextCategories, savedSettings: res?.data || payload };
+        },
+        onSuccess: ({ nextCategories, savedSettings }) => {
+            qc.setQueryData(["settings"], (prev) => ({ ...(prev || {}), ...savedSettings, page_categories: nextCategories }));
+            qc.setQueryData(["admin-settings"], (prev) => ({ ...(prev || {}), ...savedSettings, page_categories: nextCategories }));
+            qc.invalidateQueries({ queryKey: ["settings"] });
+            toast.success("Категорії сторінок оновлено");
+        },
+        onError: (e) => toast.error(apiErrorText(e)),
+    });
+
+    const handleCreateCategory = async (name) => {
+        const trimmed = String(name || "").trim();
+        if (!trimmed) return null;
+        const id = slugifyCategory(trimmed);
+        const existing = categories.find((c) => c.id === id || c.name.toLowerCase() === trimmed.toLowerCase());
+        if (existing) return existing;
+        const created = { id, name: trimmed };
+        await saveCategories.mutateAsync([...categories, created]);
+        return created;
+    };
+
+    const handleAddCategoryFromBar = async (e) => {
+        e.preventDefault();
+        if (!newCategoryName.trim()) return;
+        await handleCreateCategory(newCategoryName);
+        setNewCategoryName("");
+    };
+
+    const handleDeleteCategory = (catId) => {
+        const next = categories.filter((c) => c.id !== catId);
+        if (catFilter === catId) setCatFilter("all");
+        saveCategories.mutate(next);
+    };
 
     const { data: analytics } = useQuery({
         queryKey: ["analytics-overview"],
@@ -257,6 +399,11 @@ export default function PagesAdmin() {
         if (filter === "published") list = list.filter((p) => p.published);
         if (filter === "draft") list = list.filter((p) => !p.published);
         if (filter === "nav") list = list.filter((p) => p.inNav);
+        if (catFilter === "uncategorized") {
+            list = list.filter((p) => !p.category);
+        } else if (catFilter !== "all") {
+            list = list.filter((p) => p.category === catFilter);
+        }
         const query = q.trim().toLowerCase();
         if (query) {
             list = list.filter((p) => {
@@ -274,7 +421,7 @@ export default function PagesAdmin() {
             return (a.order ?? 0) - (b.order ?? 0) || String(pick(a.title)).localeCompare(String(pick(b.title)), "uk");
         });
         return list;
-    }, [pages, filter, q, pick, viewsByPath]);
+    }, [pages, filter, catFilter, q, pick, viewsByPath]);
 
     return (
         <div className="space-y-6" data-testid="admin-pages-page">
@@ -287,7 +434,18 @@ export default function PagesAdmin() {
                         Розмір карток залежить від відвідуваності (аналітика за ~30 днів)
                     </p>
                 </div>
-                <CreatePageDialog />
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setCatManagerOpen((o) => !o)}
+                        className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2.5 text-[13.5px] font-semibold text-foreground transition-colors hover:border-accent hover:text-accent"
+                        data-testid="manage-page-categories-button"
+                    >
+                        <Tag className="h-4 w-4" aria-hidden="true" />
+                        Категорії ({categories.length})
+                    </button>
+                    <CreatePageDialog categories={categories} onCreateCategory={handleCreateCategory} />
+                </div>
             </div>
 
             {/* Stats row */}
@@ -297,6 +455,68 @@ export default function PagesAdmin() {
                 <StatCard label="Чернетки" value={stats.draft} hint="ще не опубліковані" />
                 <StatCard label="У меню" value={stats.nav} hint="показуються в навігації" />
             </div>
+
+                        {catManagerOpen ? (
+                <section className="admin-card space-y-4 p-4 sm:p-5" data-testid="page-categories-manager">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 className="text-[15px] font-semibold">Категорії сторінок (матеріалів)</h2>
+                            <p className="text-[12.5px] text-muted-foreground">
+                                Створіть категорії та відносьте до них сторінки при створенні або прямо на картці матеріалу
+                            </p>
+                        </div>
+                    </div>
+                    <form onSubmit={handleAddCategoryFromBar} className="flex flex-wrap gap-2">
+                        <input
+                            value={newCategoryName}
+                            onChange={(e) => setNewCategoryName(e.target.value)}
+                            placeholder="Назва нової категорії (напр. Послуги, Райони, Бренди)…"
+                            className="min-w-[220px] flex-1 rounded-xl border border-input bg-background px-3.5 py-2 text-[13.5px] outline-none ring-accent focus:ring-2"
+                            data-testid="new-page-category-input"
+                        />
+                        <button
+                            type="submit"
+                            disabled={saveCategories.isPending || !newCategoryName.trim()}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
+                            data-testid="add-page-category-submit"
+                        >
+                            <Plus className="h-4 w-4" aria-hidden="true" />
+                            Створити категорію
+                        </button>
+                    </form>
+                    {categories.length ? (
+                        <div className="flex flex-wrap gap-2">
+                            {categories.map((c) => {
+                                const countInCat = pages.filter((p) => p.category === c.id).length;
+                                return (
+                                    <div
+                                        key={c.id}
+                                        className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3.5 py-1.5 text-[12.5px] font-medium shadow-2xs dark:bg-white/5"
+                                        data-testid={`page-category-chip-${c.id}`}
+                                    >
+                                        <span>{c.name}</span>
+                                        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                                            {countInCat}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleDeleteCategory(c.id)}
+                                            className="text-muted-foreground transition-colors hover:text-red-500"
+                                            title="Видалити категорію"
+                                            aria-label={`Видалити категорію ${c.name}`}
+                                            data-testid={`delete-page-category-${c.id}`}
+                                        >
+                                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <p className="text-[13px] text-muted-foreground">Категорій ще немає — додайте першу категорію вище.</p>
+                    )}
+                </section>
+            ) : null}
 
             {/* Filters */}
             <div className="flex flex-wrap items-center gap-2">
@@ -328,6 +548,29 @@ export default function PagesAdmin() {
                         data-testid={`pages-filter-${f.id}`}
                     >
                         {f.label}
+                    </button>
+                ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2" data-testid="pages-category-filters">
+                <span className="text-[12px] font-semibold text-muted-foreground">Категорія:</span>
+                {[
+                    { id: "all", label: "Усі категорії" },
+                    { id: "uncategorized", label: "Без категорії" },
+                    ...categories.map((c) => ({ id: c.id, label: c.name })),
+                ].map((cf) => (
+                    <button
+                        key={cf.id}
+                        type="button"
+                        onClick={() => setCatFilter(cf.id)}
+                        className={`rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                            catFilter === cf.id
+                                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                                : "border border-border bg-white/80 text-muted-foreground hover:border-accent/40 hover:text-foreground dark:bg-white/5"
+                        }`}
+                        data-testid={`pages-cat-filter-${cf.id}`}
+                    >
+                        {cf.label}
                     </button>
                 ))}
             </div>
@@ -380,6 +623,12 @@ export default function PagesAdmin() {
                                             </span>
                                         ) : null}
                                     </div>
+                                    <span
+                                        className="rounded-full bg-white/90 px-2.5 py-1 text-[10.5px] font-semibold text-slate-700 ring-1 ring-slate-200/80 dark:bg-white/10 dark:text-slate-200 dark:ring-white/10"
+                                        data-testid={`page-category-badge-${slugTest}`}
+                                    >
+                                        {categoryMap.get(page.category) || "Без категорії"}
+                                    </span>
                                 </div>
 
                                 <div className="relative mt-4 min-w-0 flex-1">
@@ -410,6 +659,20 @@ export default function PagesAdmin() {
                                             </p>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
+                                            <select
+                                                value={page.category || ""}
+                                                onChange={(e) => save.mutate({ ...page, category: e.target.value })}
+                                                aria-label="Категорія сторінки"
+                                                className="rounded-full border border-slate-200 bg-white/95 px-2.5 py-1 text-[11px] font-medium text-slate-700 outline-none focus:border-accent dark:border-white/15 dark:bg-white/10 dark:text-slate-200"
+                                                data-testid={`page-category-select-${slugTest}`}
+                                            >
+                                                <option value="">Без категорії</option>
+                                                {categories.map((c) => (
+                                                    <option key={c.id} value={c.id}>
+                                                        {c.name}
+                                                    </option>
+                                                ))}
+                                            </select>
                                             <label className="flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1 text-[11px] text-slate-500 ring-1 ring-slate-100 dark:bg-white/5 dark:ring-white/10">
                                                 <Switch checked={!!page.inNav} onCheckedChange={() => toggle(page, "inNav")} data-testid={`page-innav-switch-${slugTest}`} />
                                                 меню
@@ -452,7 +715,6 @@ export default function PagesAdmin() {
                                 </div>
                             </article>
                         );
-                    })}
                     })}
                 </div>
             )}

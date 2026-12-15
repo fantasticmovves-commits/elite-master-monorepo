@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, Layers, LayoutGrid, Plus, Save, Settings2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
+import { useSettings } from "@/hooks/useSiteData";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -1250,6 +1251,9 @@ export default function PageEditor() {
         onError: (e) => toast.error(apiErrorText(e)),
     });
 
+    const settings = useSettings();
+    const pageCategories = Array.isArray(settings?.page_categories) ? settings.page_categories : [];
+
     if (!page) return <div className="p-8 text-muted-foreground">Завантаження…</div>;
 
     const set = (patch) => setPage((p) => ({ ...p, ...patch }));
@@ -1386,10 +1390,30 @@ export default function PageEditor() {
 
                 {paramsOpen ? (
                     <section className="admin-card space-y-4 p-5">
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-4 sm:grid-cols-3">
                             <div className="space-y-1.5">
                                 <Label>URL (slug)</Label>
                                 <Input value={page.slug || ""} onChange={(e) => set({ slug: e.target.value })} data-testid="editor-slug-input" />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label>Категорія матеріалу</Label>
+                                <select
+                                    value={page.category || ""}
+                                    onChange={(e) => set({ category: e.target.value })}
+                                    className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-[14px]"
+                                    data-testid="editor-category-select"
+                                >
+                                    <option value="">Без категорії</option>
+                                    {pageCategories.map((c) => {
+                                        const cid = typeof c === "string" ? c : c.id || c.slug || c.name;
+                                        const cname = typeof c === "string" ? c : c.name || c.label || cid;
+                                        return (
+                                            <option key={cid} value={cid}>
+                                                {cname}
+                                            </option>
+                                        );
+                                    })}
+                                </select>
                             </div>
                             <div className="flex flex-wrap items-end gap-6 pb-1">
                                 <label className="flex items-center gap-2 text-[13px]">
