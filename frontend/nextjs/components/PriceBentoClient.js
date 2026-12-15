@@ -73,10 +73,17 @@ function resolveCardMode(blockStyle, itemCardStyle, index) {
   return blockStyle || "bento";
 }
 
-function getCardSpan(index, total, effectiveMode, tileSize, featured) {
+function getCardSpan(index, total, effectiveMode, tileSize, featured, stretchX = 100) {
+  const sx = Number(stretchX) || 100;
+
+  // Якщо користувач явно змінив повзунок "Розтяг по ширині (X)"
+  if (sx <= 65) return "md:col-span-6 lg:col-span-4";
+  if (sx >= 135) return "md:col-span-12 lg:col-span-12";
+  if (sx >= 112) return "md:col-span-12 lg:col-span-8";
+
   if (tileSize === "compact") return "md:col-span-6 lg:col-span-4";
   if (tileSize === "expanded")
-    return featured ? "md:col-span-12 lg:col-span-6" : "md:col-span-6 lg:col-span-6";
+    return featured ? "md:col-span-12 lg:col-span-8" : "md:col-span-6 lg:col-span-6";
   if (tileSize === "balanced") return "md:col-span-6 lg:col-span-6";
 
   if (effectiveMode === "nordic") {
@@ -238,8 +245,20 @@ function PriceCard({
     ? `rgba(${rgb}, ${0.05 + 0.05 * (1 - matteWhiteMix)})`
     : `rgba(255, 255, 255, ${Math.max(0.72, opacityAlpha * (0.65 + 0.35 * matteWhiteMix))})`;
 
+  const baseMinHeight = tileSize === "compact" ? 210 : tileSize === "expanded" ? 300 : 250;
+  const computedMinHeight = Math.round(baseMinHeight * Math.min(Math.max(sy, 0.75), 1.6));
+  const cardOnlyScale = Number(item.cardScale) || 100;
+  const transforms = [];
+  if (cardOnlyScale !== 100) {
+    transforms.push(`scale(${Number((cardOnlyScale / 100).toFixed(3))})`);
+  }
+  if (tiltDeg !== 0) {
+    transforms.push(`rotate(${tiltDeg}deg)`);
+  }
+
   const surfaceStyle = {
     backgroundColor: baseBg,
+    minHeight: `${computedMinHeight}px`,
     borderColor: isPromo
       ? accentColor
       : featured
@@ -257,7 +276,7 @@ function PriceCard({
         : undefined,
     borderRadius: `${rTL}px ${rTR}px ${rBR}px ${rBL}px`,
     boxShadow: buildCustomShadow(item, mode, rgb),
-    transform: undefined,
+    transform: transforms.length ? transforms.join(" ") : undefined,
   };
 
   const bgUrl = item.bgImageUrl ? resolveMediaUrl(item.bgImageUrl) : "";
@@ -293,7 +312,8 @@ function PriceCard({
         total,
         mode,
         tileSize,
-        featured
+        featured,
+        item.stretchX
       )}`}
     >
       {bgUrl ? (
