@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   ChevronDown,
+  FileText,
   FolderOpen,
   Layers,
   Search,
@@ -36,13 +37,14 @@ function normalizeCategories(raw) {
       if (!c) return null;
       if (typeof c === "string") {
         const name = c.trim();
-        return name ? { id: slugifyCat(name), name } : null;
+        return name ? { id: slugifyCat(name), name, description: "" } : null;
       }
       const name = String(c.name || c.label || c.title || "").trim();
       if (!name) return null;
       return {
         id: String(c.id || c.slug || slugifyCat(name)),
         name,
+        description: String(c.description || "").trim(),
       };
     })
     .filter(Boolean);
@@ -59,6 +61,7 @@ export default function FooterCategoriesInteractive({
   const [localCats, setLocalCats] = useState([]);
   const [localAssignments, setLocalAssignments] = useState({});
   const [activeCatId, setActiveCatId] = useState(null);
+  const [collapsedManually, setCollapsedManually] = useState(false);
   const [query, setQuery] = useState("");
   const containerRef = useRef(null);
   const drawerId = useId();
@@ -69,7 +72,6 @@ export default function FooterCategoriesInteractive({
     }
   }, [initialPages]);
 
-  // Підтягуємо всі опубліковані сторінки з API, якщо сервер не передав повний список
   useEffect(() => {
     let cancelled = false;
     async function loadPages() {
@@ -83,7 +85,7 @@ export default function FooterCategoriesInteractive({
           setPages(data.filter((p) => p && p.published !== false));
         }
       } catch {
-        // ігноруємо помилку мережі, залишаємо initialPages
+        // ignore network errors
       }
     }
     if (!initialPages || initialPages.length === 0) {
@@ -94,7 +96,6 @@ export default function FooterCategoriesInteractive({
     };
   }, [initialPages]);
 
-  // Синхронізація з локальними категоріями/прив'язками, якщо адміністратор тестує у тому ж браузері
   useEffect(() => {
     try {
       const rawCats = window.localStorage.getItem("em_page_categories_v1");
@@ -110,28 +111,32 @@ export default function FooterCategoriesInteractive({
         }
       }
     } catch {
-      // ignore storage access issues
+      // ignore storage errors
     }
   }, []);
 
-  // Закриття по Escape
   useEffect(() => {
     if (!activeCatId) return undefined;
     const onKeyDown = (e) => {
       if (e.key === "Escape") {
         setActiveCatId(null);
+        setCollapsedManually(true);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeCatId]);
 
-  const groups = useMemo(() => {
+  const { groups, hasExplicitFooterCats } = useMemo(() => {
     const settingsCats = normalizeCategories(settings?.page_categories);
     const mergedCatsMap = new Map();
     for (const c of settingsCats) mergedCatsMap.set(c.id, c);
     for (const c of localCats) {
-      if (!mergedCatsMap.has(c.id)) mergedCatsMap.set(c.id, c);
+      if (!mergedCatsMap.has(c.id)) {
+        mergedCatsMap.set(c.id, c);
+      } else if (c.description && !mergedCatsMap.get(c.id)?.description) {
+        mergedCatsMap.set(c.id, { ...mergedCatsMap.get(c.id), description: c.description });
+      }
     }
     const allCats = Array.from(mergedCatsMap.values());
 
@@ -139,70 +144,98 @@ export default function FooterCategoriesInteractive({
       ? settings.footer_category_ids.filter(Boolean)
       : [];
 
-    const visibleCats =
-      allowedIds.length > 0
-        ? allCats.filter((c) => allowedIds.includes(c.id))
-        : allCats;
+    const explicit = allowedIds.length > 0;
+    const visibleCats = explicit
+      ? allCats.filter((c) => allowedIds.includes(c.id))
+      : allCats;
 
     const normalizedPages = (Array.isArray(pages) ? pages : [])
       .filter((p) => p && p.published !== false && p.slug !== "home")
       .map((p) => {
         const key = p.id || p.slug;
         const catId = p.category || (key ? localAssignments[key] : "") || "";
-        const href = p.slug === "home" ? "/" : `/${String(p.slug || "").replace(/^\/+/, "")}`;
+        const href =
+          p.slug === "home"
+            ? "/"
+            : `/${String(p.slug || "").replace(/^\/+/, "")}`;
+        const summary =
+          extractPageSummary(p, lang, 145) ||
+          (lang === "ru"
+            ? `Подробная информация и стоимость по разделу «${
+                pickLang(p.title, "ru") || pickLang(p.navLabel, "ru") || p.slug
+              }» в сервисе Elite Master.`
+            : `Детальна інформація, умови та вартість за темою «${
+                pickLang(p.title, "ua") || pickLang(p.navLabel, "ua") || p.slug
+              }» у сервісі Elite Master.`);
         return {
           id: p.id || p.slug,
           slug: p.slug,
           href,
           title: pickLang(p.title, lang) || pickLang(p.navLabel, lang) || p.slug,
-          description: extractPageSummary(p, lang, 130),
+          description: summary,
           category: catId,
         };
       });
 
     if (visibleCats.length > 0) {
-      const grouped = visibleCats
-        .map((cat) => {
-          const items = normalizedPages.filter((p) => p.category === cat.id);
-          return {
-            id: cat.id,
-            name: cat.name,
-            items,
-          };
-        })
-        .filter((g) => g.items.length > 0);
+      const grouped = visibleCats.map((cat) => {
+        const items = normalizedPages.filter((p) => p.category === cat.id);
+        return {
+          id: cat.id,
+          name: cat.name,
+          description: cat.description || "",
+          items,
+        };
+      });
 
-      if (grouped.length > 0) return grouped;
+      const anyItems = grouped.some((g) => g.items.length > 0);
+      if (explicit || anyItems) {
+        return { groups: grouped, hasExplicitFooterCats: explicit };
+      }
     }
 
-    // Fallback: якщо категорії ще не створені в адмінці або порожні — беремо тематичні групи з MENU
-    return MENU.filter((m) => Array.isArray(m.children) && m.children.length > 0).map(
-      (m) => ({
-        id: slugifyCat(m.link || pickLang(m.label, "ua")),
-        name: pickLang(m.label, lang),
-        items: m.children.map((ch) => {
-          const cleanSlug = String(ch.link || "").replace(/^\/+/, "");
-          const matchedPage = normalizedPages.find((p) => p.slug === cleanSlug);
-          return {
-            id: ch.link,
-            slug: cleanSlug,
-            href: ch.link,
-            title: matchedPage?.title || pickLang(ch.label, lang),
-            description:
-              matchedPage?.description ||
-              (lang === "ru"
-                ? `Профессиональный ${pickLang(ch.label, "ru").toLowerCase()} в Киеве с выездом мастера на дом и гарантией до 12 месяцев.`
-                : `Професійний ${pickLang(ch.label, "ua").toLowerCase()} у Києві з виїздом майстра додому та гарантією до 12 місяців.`),
-            category: slugifyCat(m.link),
-          };
-        }),
-      })
-    );
+    const fallbackGroups = MENU.filter(
+      (m) => Array.isArray(m.children) && m.children.length > 0
+    ).map((m) => ({
+      id: slugifyCat(m.link || pickLang(m.label, "ua")),
+      name: pickLang(m.label, lang),
+      description: "",
+      items: m.children.map((ch) => {
+        const cleanSlug = String(ch.link || "").replace(/^\/+/, "");
+        const matchedPage = normalizedPages.find((p) => p.slug === cleanSlug);
+        return {
+          id: ch.link,
+          slug: cleanSlug,
+          href: ch.link,
+          title: matchedPage?.title || pickLang(ch.label, lang),
+          description:
+            matchedPage?.description ||
+            (lang === "ru"
+              ? `Профессиональный ${pickLang(ch.label, "ru").toLowerCase()} в Киеве с выездом мастера на дом и гарантией до 12 месяцев.`
+              : `Професійний ${pickLang(ch.label, "ua").toLowerCase()} у Києві з виїздом майстра додому та гарантією до 12 місяців.`),
+          category: slugifyCat(m.link),
+        };
+      }),
+    }));
+
+    return { groups: fallbackGroups, hasExplicitFooterCats: false };
   }, [settings, pages, localCats, localAssignments, lang]);
 
+  // Якщо категорії явно додані у футер (hasExplicitFooterCats) і користувач їх не згорнув вручну,
+  // показуємо першу (або обрану) категорію одразу розгорнутою з матеріалами та описами.
+  const effectiveActiveId = useMemo(() => {
+    if (activeCatId && groups.some((g) => g.id === activeCatId)) {
+      return activeCatId;
+    }
+    if (hasExplicitFooterCats && !collapsedManually && groups.length > 0) {
+      return groups[0].id;
+    }
+    return null;
+  }, [activeCatId, groups, hasExplicitFooterCats, collapsedManually]);
+
   const activeGroup = useMemo(
-    () => groups.find((g) => g.id === activeCatId) || null,
-    [groups, activeCatId]
+    () => groups.find((g) => g.id === effectiveActiveId) || null,
+    [groups, effectiveActiveId]
   );
 
   const filteredItems = useMemo(() => {
@@ -216,14 +249,8 @@ export default function FooterCategoriesInteractive({
     );
   }, [activeGroup, query]);
 
-  // SEO JSON-LD Schema.org ItemList для всіх категорій і сторінок футера
   const jsonLd = useMemo(() => {
-    const allItems = groups.flatMap((g) =>
-      g.items.map((it) => ({
-        categoryName: g.name,
-        ...it,
-      }))
-    );
+    const allItems = groups.flatMap((g) => g.items);
     if (!allItems.length) return null;
     return {
       "@context": "https://schema.org",
@@ -248,11 +275,19 @@ export default function FooterCategoriesInteractive({
 
   const sectionTitle =
     pickLang(settings?.footer_categories_title, lang) ||
-    (lang === "ru" ? "Категории материалов и услуг" : "Категорії матеріалів та послуг");
+    (lang === "ru"
+      ? "Категории материалов и услуг"
+      : "Категорії матеріалів та послуг");
 
   const handleToggleCategory = (catId) => {
     setQuery("");
-    setActiveCatId((prev) => (prev === catId ? null : catId));
+    if (effectiveActiveId === catId) {
+      setActiveCatId(null);
+      setCollapsedManually(true);
+    } else {
+      setActiveCatId(catId);
+      setCollapsedManually(false);
+    }
   };
 
   return (
@@ -280,20 +315,19 @@ export default function FooterCategoriesInteractive({
             </p>
             <p className="text-[12.5px] text-[#5C5D60]">
               {lang === "ru"
-                ? "Нажмите на категорию, чтобы открыть список страниц с кратким описанием"
-                : "Натисніть на категорію, щоб розгорнути список матеріалів із коротким описом"}
+                ? "Выберите категорию, чтобы посмотреть материалы и их краткое описание"
+                : "Оберіть категорію, щоб переглянути матеріали та їхній короткий опис"}
             </p>
           </div>
         </div>
 
-        {/* Інтерактивні вкладки-категорії */}
         <div
           className="flex flex-wrap items-center gap-2"
           role="tablist"
           aria-label={sectionTitle}
         >
           {groups.map((group) => {
-            const isActive = activeCatId === group.id;
+            const isActive = effectiveActiveId === group.id;
             return (
               <button
                 key={group.id}
@@ -306,7 +340,7 @@ export default function FooterCategoriesInteractive({
                 data-testid={`footer-category-btn-${group.id}`}
                 className={`group inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-semibold transition-all duration-300 ${
                   isActive
-                    ? "border-[#0A44CA] bg-[#0A44CA] text-white shadow-[0_10px_25px_rgba(10,68,202,0.28)] -translate-y-0.5"
+                    ? "-translate-y-0.5 border-[#0A44CA] bg-[#0A44CA] text-white shadow-[0_10px_25px_rgba(10,68,202,0.28)]"
                     : "border-black/10 bg-[#F8FAFC] text-[#191B20] hover:-translate-y-0.5 hover:border-[#0A44CA]/45 hover:bg-white hover:text-[#0A44CA] hover:shadow-sm"
                 }`}
               >
@@ -338,7 +372,7 @@ export default function FooterCategoriesInteractive({
         </div>
       </div>
 
-      {/* Вилітаюча (висувна) інтерактивна панель матеріалів вибраної категорії */}
+      {/* Висувна панель вмісту категорії з описом матеріалів */}
       <div
         id={drawerId}
         className={`grid transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -354,23 +388,29 @@ export default function FooterCategoriesInteractive({
               className="relative overflow-hidden rounded-[24px] border border-[#0A44CA]/15 bg-gradient-to-br from-[#F8FAFF] via-white to-[#F1F5FF] p-5 shadow-[0_18px_45px_rgba(15,23,42,0.07)] sm:p-6"
               data-testid="footer-category-flyout"
             >
-              {/* Декоративне м'яке підсвічування */}
               <div
                 className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#0A44CA]/10 blur-3xl"
                 aria-hidden="true"
               />
 
-              <div className="relative flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.07] pb-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0A44CA]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#0A44CA]">
-                    <Sparkles className="h-3 w-3" aria-hidden="true" />
-                    {activeGroup.name}
-                  </span>
-                  <span className="text-[12.5px] font-medium text-[#5C5D60]">
-                    {lang === "ru"
-                      ? `Материалов в разделе: ${activeGroup.items.length}`
-                      : `Матеріалів у розділі: ${activeGroup.items.length}`}
-                  </span>
+              <div className="relative flex flex-wrap items-start justify-between gap-3 border-b border-black/[0.07] pb-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0A44CA]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#0A44CA]">
+                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                      {activeGroup.name}
+                    </span>
+                    <span className="text-[12.5px] font-medium text-[#5C5D60]">
+                      {lang === "ru"
+                        ? `Материалов в разделе: ${activeGroup.items.length}`
+                        : `Матеріалів у розділі: ${activeGroup.items.length}`}
+                    </span>
+                  </div>
+                  {activeGroup.description ? (
+                    <p className="max-w-2xl text-[13px] leading-relaxed text-[#5C5D60]">
+                      {activeGroup.description}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -395,7 +435,10 @@ export default function FooterCategoriesInteractive({
 
                   <button
                     type="button"
-                    onClick={() => setActiveCatId(null)}
+                    onClick={() => {
+                      setActiveCatId(null);
+                      setCollapsedManually(true);
+                    }}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-[#5C5D60] transition-colors hover:border-[#0A44CA] hover:text-[#0A44CA]"
                     aria-label={lang === "ru" ? "Закрыть список" : "Закрити список"}
                     data-testid="footer-category-close"
@@ -406,11 +449,12 @@ export default function FooterCategoriesInteractive({
               </div>
 
               {filteredItems.length === 0 ? (
-                <p className="py-6 text-center text-[13.5px] text-[#5C5D60]">
+                <div className="mt-4 rounded-2xl border border-dashed border-black/15 bg-white/80 p-5 text-center text-[13.5px] text-[#5C5D60]">
+                  <FileText className="mx-auto mb-2 h-5 w-5 text-[#0A44CA]/70" aria-hidden="true" />
                   {lang === "ru"
-                    ? "По вашему запросу ничего не найдено"
-                    : "За вашим запитом нічого не знайдено"}
-                </p>
+                    ? "В этой категории пока нет привязанных материалов — выберите категорию для страниц в разделе «Сторінки» админки."
+                    : "У цій категорії ще немає прив’язаних матеріалів — оберіть цю категорію для сторінок у розділі «Сторінки» в адмінці."}
+                </div>
               ) : (
                 <ul className="relative mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {filteredItems.map((item) => (
@@ -434,7 +478,7 @@ export default function FooterCategoriesInteractive({
                             </span>
                           </div>
                           {item.description ? (
-                            <p className="mt-2 line-clamp-2 text-[12.5px] leading-relaxed text-[#5C5D60]">
+                            <p className="mt-2 text-[12.5px] leading-relaxed text-[#5C5D60]">
                               {item.description}
                             </p>
                           ) : null}
@@ -453,7 +497,7 @@ export default function FooterCategoriesInteractive({
         </div>
       </div>
 
-      {/* SEO-навігаційний індекс усіх категорій та матеріалів у DOM для пошукових систем (не ховається через display:none) */}
+      {/* Повний SEO-індекс категорій та матеріалів у DOM для пошукових систем */}
       <nav
         aria-label={
           lang === "ru"
