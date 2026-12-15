@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, Layers, LayoutGrid, Plus, Save, Settings2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Copy, Eye, Layers, LayoutGrid, Plus, Save, Settings2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import { useSettings } from "@/hooks/useSiteData";
@@ -1213,8 +1213,11 @@ function BlockBody({ block, update }) {
 
 export default function PageEditor() {
     const { id } = useParams();
+    const location = useLocation();
+    const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const qc = useQueryClient();
+    const originCategory = location.state?.fromCategory || searchParams.get("cat") || "";
     const [page, setPage] = useState(null);
     const [addType, setAddType] = useState("text");
     const [editorLang, setEditorLang] = useState("ua");
@@ -1249,7 +1252,7 @@ export default function PageEditor() {
     }, [data, page, id]);
 
     const save = useMutation({
-        mutationFn: async () => {
+        mutationFn: async (opts = {}) => {
             const nextCat = page?.category || "";
             const payload = { ...page, category: nextCat };
             try {
@@ -1265,9 +1268,19 @@ export default function PageEditor() {
                 // ignore storage errors
             }
             const res = await api.put(`/admin/pages/${id}`, payload);
-            return { ...(res?.data || payload), category: res?.data?.category || nextCat };
+            const serverPage =
+                res?.data && typeof res.data === "object" && (Array.isArray(res.data.blocks) || res.data.slug)
+                    ? res.data
+                    : {};
+            return {
+                ...payload,
+                ...serverPage,
+                id: serverPage.id || payload.id || id,
+                blocks: Array.isArray(serverPage.blocks) ? serverPage.blocks : Array.isArray(payload.blocks) ? payload.blocks : [],
+                category: serverPage.category || nextCat,
+            };
         },
-        onSuccess: (savedPage) => {
+        onSuccess: (savedPage, opts) => {
             setPage(savedPage);
             toast.success("Зміни збережено");
             qc.setQueryData(["admin-page", id], savedPage);
@@ -1283,6 +1296,14 @@ export default function PageEditor() {
             qc.invalidateQueries({ queryKey: ["admin-page", id] });
             qc.invalidateQueries({ queryKey: ["admin-pages"] });
             qc.invalidateQueries({ queryKey: ["pages"] });
+            if (opts?.closeAfter) {
+                const targetCat = originCategory || savedPage.category || "";
+                const backHref =
+                    targetCat && targetCat !== "all"
+                        ? `/admin/pages?cat=${encodeURIComponent(targetCat)}`
+                        : "/admin/pages";
+                navigate(backHref);
+            }
         },
         onError: (e) => toast.error(apiErrorText(e)),
     });
@@ -1341,12 +1362,18 @@ export default function PageEditor() {
                 <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                         <Link
-                            to="/admin/pages"
+                            to={
+                                originCategory && originCategory !== "all"
+                                    ? `/admin/pages?cat=${encodeURIComponent(originCategory)}`
+                                    : "/admin/pages"
+                            }
                             className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-muted-foreground transition-colors hover:text-accent"
                             data-testid="editor-back-link"
                         >
                             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                            Матеріали
+                            {originCategory && originCategory !== "all"
+                                ? `Назад до категорії${pageCategories.find((c) => c.id === originCategory)?.name ? ` «${pageCategories.find((c) => c.id === originCategory).name}»` : ""}`
+                                : "Матеріали"}
                         </Link>
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                             <h1 className="truncate font-serif text-2xl font-medium tracking-tight md:text-3xl">
@@ -1394,14 +1421,25 @@ export default function PageEditor() {
                             Перегляд
                         </a>
                         <button
-                            onClick={() => save.mutate()}
+                            type="button"
+                            onClick={() => save.mutate({ closeAfter: false })}
+                            disabled={save.isPending}
+                            className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white px-4 py-2.5 text-[13px] font-bold text-indigo-700 shadow-sm transition-all hover:border-indigo-400 hover:bg-indigo-50 disabled:opacity-60 dark:border-white/15 dark:bg-white/10 dark:text-indigo-300"
+                            data-testid="editor-save-button"
+                        >
+                            <Save className="h-4 w-4" aria-hidden="true" />
+                            <span>{save.isPending ? "Збереження…" : "Зберегти"}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => save.mutate({ closeAfter: true })}
                             disabled={save.isPending}
                             className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-[13.5px] font-bold text-white shadow-lg shadow-indigo-500/25 transition-transform hover:scale-[1.02] disabled:opacity-60"
                             style={{ background: "linear-gradient(135deg,#4f46e5,#7c3aed 50%,#db2777)" }}
-                            data-testid="editor-save-button"
+                            data-testid="editor-save-close-button"
                         >
-                            <Save className="relative h-4 w-4" aria-hidden="true" />
-                            <span className="relative">{save.isPending ? "Збереження…" : "Зберегти"}</span>
+                            <CheckCircle2 className="relative h-4 w-4" aria-hidden="true" />
+                            <span className="relative">{save.isPending ? "Збереження…" : "Зберегти та закрити"}</span>
                         </button>
                     </div>
                 </div>

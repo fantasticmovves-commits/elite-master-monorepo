@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, FolderPlus, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -175,7 +175,7 @@ function CreatePageDialog({ categories = [], onCreateCategory }) {
 }
 
 
-function MagneticEditButton({ to, testId }) {
+function MagneticEditButton({ to, state, testId }) {
     const ref = useRef(null);
     const [pos, setPos] = useState({ x: 0, y: 0 });
     const [hot, setHot] = useState(false);
@@ -209,6 +209,7 @@ function MagneticEditButton({ to, testId }) {
             <Link
                 ref={ref}
                 to={to}
+                state={state}
                 data-testid={testId}
                 className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-full px-4 py-2.5 text-[12.5px] font-bold tracking-wide text-white transition-shadow duration-300 sm:w-auto"
                 style={{
@@ -287,9 +288,28 @@ export default function PagesAdmin() {
     const qc = useQueryClient();
     const { pick } = useLang();
     const settings = useSettings();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const initialCatParam = searchParams.get("cat") || "all";
     const [q, setQ] = useState("");
     const [filter, setFilter] = useState("all"); // all | published | draft | nav
-    const [catFilter, setCatFilter] = useState("all"); // all | uncategorized | <cat.id>
+    const [catFilter, setCatFilterState] = useState(initialCatParam); // all | uncategorized | <cat.id>
+
+    useEffect(() => {
+        const paramCat = searchParams.get("cat") || "all";
+        setCatFilterState((prev) => (prev !== paramCat ? paramCat : prev));
+    }, [searchParams]);
+
+    const setCatFilter = (nextCat) => {
+        const normalized = nextCat || "all";
+        setCatFilterState(normalized);
+        const nextParams = new URLSearchParams(searchParams);
+        if (normalized === "all") {
+            nextParams.delete("cat");
+        } else {
+            nextParams.set("cat", normalized);
+        }
+        setSearchParams(nextParams, { replace: true });
+    };
     const [catManagerOpen, setCatManagerOpen] = useState(false);
     const [newCategoryName, setNewCategoryName] = useState("");
 
@@ -809,7 +829,15 @@ export default function PagesAdmin() {
                                 </div>
 
                                 <div className="relative mt-4 flex flex-wrap items-center gap-2">
-                                    <MagneticEditButton to={`/admin/pages/${page.id}`} testId={`page-edit-button-${slugTest}`} />
+                                    <MagneticEditButton
+                                        to={
+                                            catFilter && catFilter !== "all"
+                                                ? `/admin/pages/${page.id}?cat=${encodeURIComponent(catFilter)}`
+                                                : `/admin/pages/${page.id}`
+                                        }
+                                        state={{ fromCategory: catFilter }}
+                                        testId={`page-edit-button-${slugTest}`}
+                                    />
                                     <a
                                         href={path}
                                         target="_blank"
