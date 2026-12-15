@@ -157,7 +157,8 @@ async def admin_update_page(page_id: str, page: PageModel):
         raise HTTPException(status_code=400, detail="Сторінка з таким URL вже існує")
     doc = {**page.model_dump(), "slug": slug, "updated_at": _now()}
     await db.pages.update_one({"id": page_id}, {"$set": doc})
-    await _trigger_revalidate(slug=slug, paths=[f"/{existing.get(\"slug\", \"\")}".replace("//", "/")])
+    old_slug = (existing.get("slug") or "").strip("/")
+    await _trigger_revalidate(slug=slug, paths=[f"/{old_slug}" if old_slug else "/"])
     return {"ok": True}
 
 
@@ -396,7 +397,8 @@ async def admin_update_post(post_id: str, post: PostModel):
     if slug != existing["slug"] and await db.posts.find_one({"slug": slug}):
         raise HTTPException(status_code=400, detail="Стаття з таким URL вже існує")
     await db.posts.update_one({"id": post_id}, {"$set": {**post.model_dump(), "slug": slug, "updated_at": _now()}})
-    await _trigger_revalidate(paths=["/blog", "/ru/blog", f"/blog/{slug}", f"/ru/blog/{slug}", f"/blog/{existing.get(\"slug\", \"\")}", f"/ru/blog/{existing.get(\"slug\", \"\")}"])
+    old_post_slug = (existing.get("slug") or "").strip("/")
+    await _trigger_revalidate(paths=["/blog", "/ru/blog", f"/blog/{slug}", f"/ru/blog/{slug}", f"/blog/{old_post_slug}", f"/ru/blog/{old_post_slug}"])
     return {"ok": True}
 
 
