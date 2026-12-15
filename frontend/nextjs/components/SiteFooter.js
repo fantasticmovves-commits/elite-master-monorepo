@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import Logo from "./Logo";
+import FooterCategoriesInteractive from "./FooterCategoriesInteractive";
 import { MENU, SITE_STRINGS, phoneToTel, pickLang, withLangHref } from "@/lib/site-api";
 
-export default function SiteFooter({ settings = {}, lang = "ua" }) {
+export default function SiteFooter({ settings = {}, pages = [], lang = "ua" }) {
   const districtItem = MENU.find((m) => m.link === "/remont");
   const serviceLinks = districtItem?.children || [];
   const phones = Array.isArray(settings?.phones) ? settings.phones : [];
@@ -90,7 +91,14 @@ export default function SiteFooter({ settings = {}, lang = "ua" }) {
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col gap-2 border-t border-black/10 pt-6 text-[13px] text-[#5C5D60] sm:flex-row sm:items-center sm:justify-between">
+        {/* Інтерактивний SEO-блок категорій матеріалів з вилітаючим списком */}
+        <FooterCategoriesInteractive
+          settings={settings}
+          initialPages={pages}
+          lang={lang}
+        />
+
+        <div className="mt-10 flex flex-col gap-2 border-t border-black/10 pt-6 text-[13px] text-[#5C5D60] sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Elite Master — сервіс побутової техніки, Київ</p>
           <p>Ремонт пральних машин, холодильників, кондиціонерів, посудомийок</p>
         </div>

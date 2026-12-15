@@ -28,6 +28,9 @@ const EMPTY = {
     hours: {},
     viber: "",
     telegram: "",
+    page_categories: [],
+    footer_category_ids: [],
+    footer_categories_title: {},
     custom_code: { css: "", js: "" },
 };
 
@@ -121,6 +124,9 @@ export default function SettingsAdmin() {
                     js: data.custom_code?.js ?? EMPTY.custom_code?.js ?? "",
                 },
                 phones: Array.isArray(data.phones) ? data.phones : [],
+                page_categories: Array.isArray(data.page_categories) ? data.page_categories : [],
+                footer_category_ids: Array.isArray(data.footer_category_ids) ? data.footer_category_ids : [],
+                footer_categories_title: data.footer_categories_title || {},
             });
         }
     }, [data, dirty]);
@@ -458,6 +464,78 @@ export default function SettingsAdmin() {
                     </div>
                     <LangField label="Адреса" value={form.address} onChange={(v) => set({ address: v })} />
                     <LangField label="Години роботи" value={form.hours} onChange={(v) => set({ hours: v })} />
+                </div>
+
+                                <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur" data-testid="footer-categories-settings-card">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                            Футер сайту — категорії матеріалів
+                        </p>
+                        <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
+                            Інтерактивне меню + SEO
+                        </span>
+                    </div>
+                    <LangField
+                        label="Заголовок блоку категорій у футері"
+                        value={form.footer_categories_title}
+                        onChange={(v) => set({ footer_categories_title: v })}
+                    />
+                    {(() => {
+                        let cachedCats = [];
+                        try {
+                            const raw = window.localStorage.getItem("em_page_categories_v1");
+                            if (raw) cachedCats = JSON.parse(raw);
+                        } catch {
+                            cachedCats = [];
+                        }
+                        const cats =
+                            Array.isArray(form.page_categories) && form.page_categories.length > 0
+                                ? form.page_categories
+                                : Array.isArray(cachedCats)
+                                  ? cachedCats
+                                  : [];
+                        const selected = Array.isArray(form.footer_category_ids) ? form.footer_category_ids : [];
+                        if (!cats.length) {
+                            return (
+                                <p className="text-[12.5px] text-slate-500">
+                                    Категорії створюються у розділі «Сторінки» → кнопка «Категорії». Після створення вони автоматично з’являться у футері.
+                                </p>
+                            );
+                        }
+                        const toggleCat = (id) => {
+                            const next = selected.includes(id)
+                                ? selected.filter((x) => x !== id)
+                                : [...selected, id];
+                            set({ footer_category_ids: next });
+                        };
+                        return (
+                            <div className="space-y-2">
+                                <Label>Оберіть категорії для показу у футері (якщо жодна не обрана — показуються всі з матеріалами)</Label>
+                                <div className="flex flex-wrap gap-2 pt-1">
+                                    {cats.map((c) => {
+                                        const cid = typeof c === "string" ? c : c.id || c.slug || c.name;
+                                        const cname = typeof c === "string" ? c : c.name || c.label || cid;
+                                        const isOn = selected.includes(cid);
+                                        return (
+                                            <button
+                                                key={cid}
+                                                type="button"
+                                                onClick={() => toggleCat(cid)}
+                                                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-all ${
+                                                    isOn
+                                                        ? "border-accent bg-accent text-white shadow-xs"
+                                                        : "border-slate-200 bg-white text-slate-700 hover:border-accent/45"
+                                                }`}
+                                            >
+                                                {isOn ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                                                {cname}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        );
+                    })()}
                 </div>
 
                 <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur" data-testid="custom-code-card">

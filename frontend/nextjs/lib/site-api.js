@@ -203,3 +203,61 @@ export async function getBlogPostBySlug(slug) {
     tags: ["blog", `post:${clean}`],
   });
 }
+
+export function stripHtml(html = "") {
+  return String(html || "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function extractPageSummary(page, lang = "ua", maxLen = 135) {
+  if (!page) return "";
+  const seoDesc =
+    page?.seo?.[lang]?.description ||
+    page?.seo?.ua?.description ||
+    page?.seo?.ru?.description ||
+    "";
+  if (seoDesc && String(seoDesc).trim()) {
+    const clean = stripHtml(seoDesc);
+    return clean.length > maxLen ? `${clean.slice(0, maxLen - 1).trim()}…` : clean;
+  }
+
+  const directDesc = pickLang(page?.description || page?.excerpt || page?.subtitle, lang);
+  if (directDesc && String(directDesc).trim()) {
+    const clean = stripHtml(directDesc);
+    return clean.length > maxLen ? `${clean.slice(0, maxLen - 1).trim()}…` : clean;
+  }
+
+  const blocks = Array.isArray(page?.blocks) ? page.blocks : [];
+  for (const b of blocks) {
+    if (!b) continue;
+    const candidate =
+      pickLang(b.subtitle, lang) ||
+      pickLang(b.body, lang) ||
+      pickLang(b.text, lang);
+    const clean = stripHtml(candidate);
+    if (clean && clean.length >= 18) {
+      return clean.length > maxLen ? `${clean.slice(0, maxLen - 1).trim()}…` : clean;
+    }
+  }
+  return "";
+}
+
+export async function getAllPublishedPages() {
+  const allData = await fetchJson("/pages?include_all=1", {
+    revalidate: 1800,
+    tags: ["pages"],
+  });
+  if (Array.isArray(allData) && allData.length > 0) {
+    return allData.filter((p) => p && p.published !== false);
+  }
+  const navData = await fetchJson("/pages", {
+    revalidate: 1800,
+    tags: ["pages"],
+  });
+  return Array.isArray(navData) ? navData.filter((p) => p && p.published !== false) : [];
+}

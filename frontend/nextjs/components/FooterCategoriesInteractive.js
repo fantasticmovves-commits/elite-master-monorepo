@@ -1,0 +1,483 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  FolderOpen,
+  Layers,
+  Search,
+  Sparkles,
+  X,
+} from "lucide-react";
+import {
+  API_BASE,
+  MENU,
+  extractPageSummary,
+  pickLang,
+  withLangHref,
+} from "@/lib/site-api";
+
+function slugifyCat(str) {
+  return (
+    String(str || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9а-яіїєґ]+/gi, "-")
+      .replace(/^-+|-+$/g, "") || "cat"
+  );
+}
+
+function normalizeCategories(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((c) => {
+      if (!c) return null;
+      if (typeof c === "string") {
+        const name = c.trim();
+        return name ? { id: slugifyCat(name), name } : null;
+      }
+      const name = String(c.name || c.label || c.title || "").trim();
+      if (!name) return null;
+      return {
+        id: String(c.id || c.slug || slugifyCat(name)),
+        name,
+      };
+    })
+    .filter(Boolean);
+}
+
+export default function FooterCategoriesInteractive({
+  settings = {},
+  initialPages = [],
+  lang = "ua",
+}) {
+  const [pages, setPages] = useState(() =>
+    Array.isArray(initialPages) ? initialPages : []
+  );
+  const [localCats, setLocalCats] = useState([]);
+  const [localAssignments, setLocalAssignments] = useState({});
+  const [activeCatId, setActiveCatId] = useState(null);
+  const [query, setQuery] = useState("");
+  const containerRef = useRef(null);
+  const drawerId = useId();
+
+  useEffect(() => {
+    if (Array.isArray(initialPages) && initialPages.length > 0) {
+      setPages(initialPages);
+    }
+  }, [initialPages]);
+
+  // Підтягуємо всі опубліковані сторінки з API, якщо сервер не передав повний список
+  useEffect(() => {
+    let cancelled = false;
+    async function loadPages() {
+      try {
+        const res = await fetch(`${API_BASE}/pages?include_all=1`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data) && data.length > 0) {
+          setPages(data.filter((p) => p && p.published !== false));
+        }
+      } catch {
+        // ігноруємо помилку мережі, залишаємо initialPages
+      }
+    }
+    if (!initialPages || initialPages.length === 0) {
+      loadPages();
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [initialPages]);
+
+  // Синхронізація з локальними категоріями/прив'язками, якщо адміністратор тестує у тому ж браузері
+  useEffect(() => {
+    try {
+      const rawCats = window.localStorage.getItem("em_page_categories_v1");
+      if (rawCats) {
+        const parsed = normalizeCategories(JSON.parse(rawCats));
+        if (parsed.length) setLocalCats(parsed);
+      }
+      const rawAssign = window.localStorage.getItem("em_page_cat_assignments_v1");
+      if (rawAssign) {
+        const parsedMap = JSON.parse(rawAssign);
+        if (parsedMap && typeof parsedMap === "object") {
+          setLocalAssignments(parsedMap);
+        }
+      }
+    } catch {
+      // ignore storage access issues
+    }
+  }, []);
+
+  // Закриття по Escape
+  useEffect(() => {
+    if (!activeCatId) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setActiveCatId(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeCatId]);
+
+  const groups = useMemo(() => {
+    const settingsCats = normalizeCategories(settings?.page_categories);
+    const mergedCatsMap = new Map();
+    for (const c of settingsCats) mergedCatsMap.set(c.id, c);
+    for (const c of localCats) {
+      if (!mergedCatsMap.has(c.id)) mergedCatsMap.set(c.id, c);
+    }
+    const allCats = Array.from(mergedCatsMap.values());
+
+    const allowedIds = Array.isArray(settings?.footer_category_ids)
+      ? settings.footer_category_ids.filter(Boolean)
+      : [];
+
+    const visibleCats =
+      allowedIds.length > 0
+        ? allCats.filter((c) => allowedIds.includes(c.id))
+        : allCats;
+
+    const normalizedPages = (Array.isArray(pages) ? pages : [])
+      .filter((p) => p && p.published !== false && p.slug !== "home")
+      .map((p) => {
+        const key = p.id || p.slug;
+        const catId = p.category || (key ? localAssignments[key] : "") || "";
+        const href = p.slug === "home" ? "/" : `/${String(p.slug || "").replace(/^\/+/, "")}`;
+        return {
+          id: p.id || p.slug,
+          slug: p.slug,
+          href,
+          title: pickLang(p.title, lang) || pickLang(p.navLabel, lang) || p.slug,
+          description: extractPageSummary(p, lang, 130),
+          category: catId,
+        };
+      });
+
+    if (visibleCats.length > 0) {
+      const grouped = visibleCats
+        .map((cat) => {
+          const items = normalizedPages.filter((p) => p.category === cat.id);
+          return {
+            id: cat.id,
+            name: cat.name,
+            items,
+          };
+        })
+        .filter((g) => g.items.length > 0);
+
+      if (grouped.length > 0) return grouped;
+    }
+
+    // Fallback: якщо категорії ще не створені в адмінці або порожні — беремо тематичні групи з MENU
+    return MENU.filter((m) => Array.isArray(m.children) && m.children.length > 0).map(
+      (m) => ({
+        id: slugifyCat(m.link || pickLang(m.label, "ua")),
+        name: pickLang(m.label, lang),
+        items: m.children.map((ch) => {
+          const cleanSlug = String(ch.link || "").replace(/^\/+/, "");
+          const matchedPage = normalizedPages.find((p) => p.slug === cleanSlug);
+          return {
+            id: ch.link,
+            slug: cleanSlug,
+            href: ch.link,
+            title: matchedPage?.title || pickLang(ch.label, lang),
+            description:
+              matchedPage?.description ||
+              (lang === "ru"
+                ? `Профессиональный ${pickLang(ch.label, "ru").toLowerCase()} в Киеве с выездом мастера на дом и гарантией до 12 месяцев.`
+                : `Професійний ${pickLang(ch.label, "ua").toLowerCase()} у Києві з виїздом майстра додому та гарантією до 12 місяців.`),
+            category: slugifyCat(m.link),
+          };
+        }),
+      })
+    );
+  }, [settings, pages, localCats, localAssignments, lang]);
+
+  const activeGroup = useMemo(
+    () => groups.find((g) => g.id === activeCatId) || null,
+    [groups, activeCatId]
+  );
+
+  const filteredItems = useMemo(() => {
+    if (!activeGroup) return [];
+    const q = query.trim().toLowerCase();
+    if (!q) return activeGroup.items;
+    return activeGroup.items.filter(
+      (it) =>
+        it.title.toLowerCase().includes(q) ||
+        it.description.toLowerCase().includes(q)
+    );
+  }, [activeGroup, query]);
+
+  // SEO JSON-LD Schema.org ItemList для всіх категорій і сторінок футера
+  const jsonLd = useMemo(() => {
+    const allItems = groups.flatMap((g) =>
+      g.items.map((it) => ({
+        categoryName: g.name,
+        ...it,
+      }))
+    );
+    if (!allItems.length) return null;
+    return {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name:
+        pickLang(settings?.footer_categories_title, lang) ||
+        (lang === "ru"
+          ? "Разделы и услуги Elite Master"
+          : "Розділи та послуги Elite Master"),
+      numberOfItems: allItems.length,
+      itemListElement: allItems.map((it, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: it.title,
+        description: it.description || undefined,
+        url: it.href,
+      })),
+    };
+  }, [groups, settings?.footer_categories_title, lang]);
+
+  if (!groups.length) return null;
+
+  const sectionTitle =
+    pickLang(settings?.footer_categories_title, lang) ||
+    (lang === "ru" ? "Категории материалов и услуг" : "Категорії матеріалів та послуг");
+
+  const handleToggleCategory = (catId) => {
+    setQuery("");
+    setActiveCatId((prev) => (prev === catId ? null : catId));
+  };
+
+  return (
+    <section
+      ref={containerRef}
+      aria-label={sectionTitle}
+      className="mt-12 border-t border-black/10 pt-8"
+      data-testid="footer-categories-section"
+    >
+      {jsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA]">
+            <Layers className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#0A44CA]">
+              {sectionTitle}
+            </p>
+            <p className="text-[12.5px] text-[#5C5D60]">
+              {lang === "ru"
+                ? "Нажмите на категорию, чтобы открыть список страниц с кратким описанием"
+                : "Натисніть на категорію, щоб розгорнути список матеріалів із коротким описом"}
+            </p>
+          </div>
+        </div>
+
+        {/* Інтерактивні вкладки-категорії */}
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="tablist"
+          aria-label={sectionTitle}
+        >
+          {groups.map((group) => {
+            const isActive = activeCatId === group.id;
+            return (
+              <button
+                key={group.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                aria-expanded={isActive}
+                aria-controls={drawerId}
+                onClick={() => handleToggleCategory(group.id)}
+                data-testid={`footer-category-btn-${group.id}`}
+                className={`group inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-semibold transition-all duration-300 ${
+                  isActive
+                    ? "border-[#0A44CA] bg-[#0A44CA] text-white shadow-[0_10px_25px_rgba(10,68,202,0.28)] -translate-y-0.5"
+                    : "border-black/10 bg-[#F8FAFC] text-[#191B20] hover:-translate-y-0.5 hover:border-[#0A44CA]/45 hover:bg-white hover:text-[#0A44CA] hover:shadow-sm"
+                }`}
+              >
+                <FolderOpen
+                  className={`h-3.5 w-3.5 transition-transform duration-300 ${
+                    isActive ? "scale-110 text-white" : "text-[#0A44CA]"
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{group.name}</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none transition-colors ${
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : "bg-black/[0.06] text-[#5C5D60] group-hover:bg-[#0A44CA]/10 group-hover:text-[#0A44CA]"
+                  }`}
+                >
+                  {group.items.length}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-300 ${
+                    isActive ? "rotate-180 text-white" : "text-[#5C5D60]"
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Вилітаюча (висувна) інтерактивна панель матеріалів вибраної категорії */}
+      <div
+        id={drawerId}
+        className={`grid transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          activeGroup
+            ? "mt-6 grid-rows-[1fr] opacity-100"
+            : "mt-0 grid-rows-[0fr] opacity-0 pointer-events-none"
+        }`}
+        aria-hidden={!activeGroup}
+      >
+        <div className="overflow-hidden">
+          {activeGroup ? (
+            <div
+              className="relative overflow-hidden rounded-[24px] border border-[#0A44CA]/15 bg-gradient-to-br from-[#F8FAFF] via-white to-[#F1F5FF] p-5 shadow-[0_18px_45px_rgba(15,23,42,0.07)] sm:p-6"
+              data-testid="footer-category-flyout"
+            >
+              {/* Декоративне м'яке підсвічування */}
+              <div
+                className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#0A44CA]/10 blur-3xl"
+                aria-hidden="true"
+              />
+
+              <div className="relative flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.07] pb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0A44CA]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#0A44CA]">
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    {activeGroup.name}
+                  </span>
+                  <span className="text-[12.5px] font-medium text-[#5C5D60]">
+                    {lang === "ru"
+                      ? `Материалов в разделе: ${activeGroup.items.length}`
+                      : `Матеріалів у розділі: ${activeGroup.items.length}`}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {activeGroup.items.length > 4 ? (
+                    <div className="relative">
+                      <Search
+                        className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5C5D60]"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder={
+                          lang === "ru" ? "Быстрый поиск…" : "Швидкий пошук…"
+                        }
+                        className="w-44 rounded-full border border-black/10 bg-white py-1.5 pl-8 pr-3 text-[12.5px] text-[#191B20] outline-none transition-all focus:w-56 focus:border-[#0A44CA]"
+                        data-testid="footer-category-search"
+                      />
+                    </div>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveCatId(null)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-[#5C5D60] transition-colors hover:border-[#0A44CA] hover:text-[#0A44CA]"
+                    aria-label={lang === "ru" ? "Закрыть список" : "Закрити список"}
+                    data-testid="footer-category-close"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {filteredItems.length === 0 ? (
+                <p className="py-6 text-center text-[13.5px] text-[#5C5D60]">
+                  {lang === "ru"
+                    ? "По вашему запросу ничего не найдено"
+                    : "За вашим запитом нічого не знайдено"}
+                </p>
+              ) : (
+                <ul className="relative mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredItems.map((item) => (
+                    <li key={item.id}>
+                      <Link
+                        href={withLangHref(item.href, lang)}
+                        onClick={() => setActiveCatId(null)}
+                        className="group/card flex h-full flex-col justify-between rounded-2xl border border-black/[0.07] bg-white/95 p-4 shadow-[0_4px_18px_rgba(15,23,42,0.03)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#0A44CA]/40 hover:shadow-[0_12px_28px_rgba(10,68,202,0.12)]"
+                        data-testid={`footer-material-card-${item.slug}`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-[14.5px] font-semibold leading-snug text-[#191B20] transition-colors group-hover/card:text-[#0A44CA]">
+                              {item.title}
+                            </h3>
+                            <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0A44CA]/[0.07] text-[#0A44CA] transition-all duration-300 group-hover/card:bg-[#0A44CA] group-hover/card:text-white">
+                              <ArrowUpRight
+                                className="h-3.5 w-3.5 transition-transform duration-300 group-hover/card:translate-x-0.5 group-hover/card:-translate-y-0.5"
+                                aria-hidden="true"
+                              />
+                            </span>
+                          </div>
+                          {item.description ? (
+                            <p className="mt-2 line-clamp-2 text-[12.5px] leading-relaxed text-[#5C5D60]">
+                              {item.description}
+                            </p>
+                          ) : null}
+                        </div>
+
+                        <span className="mt-3 inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0A44CA]/85 group-hover/card:text-[#0A44CA]">
+                          {lang === "ru" ? "Перейти к материалу" : "Читати матеріал"}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {/* SEO-навігаційний індекс усіх категорій та матеріалів у DOM для пошукових систем (не ховається через display:none) */}
+      <nav
+        aria-label={
+          lang === "ru"
+            ? "Навигация по категориям материалов"
+            : "Навігація за категоріями матеріалів"
+        }
+        className="sr-only"
+      >
+        {groups.map((group) => (
+          <div key={`seo-${group.id}`}>
+            <p>{group.name}</p>
+            <ul>
+              {group.items.map((item) => (
+                <li key={`seo-${group.id}-${item.id}`}>
+                  <Link href={withLangHref(item.href, lang)}>
+                    {item.title}
+                    {item.description ? ` — ${item.description}` : ""}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+    </section>
+  );
+}
