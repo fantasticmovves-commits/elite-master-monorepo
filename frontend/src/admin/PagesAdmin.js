@@ -298,7 +298,27 @@ export default function PagesAdmin() {
         queryFn: async () => (await api.get("/admin/pages")).data,
     });
 
-    const [localCategories, setLocalCategories] = useState(null);
+    const PAGE_CATS_STORAGE_KEY = "em_page_categories_v1";
+
+    const readCachedCategories = () => {
+        try {
+            const raw = window.localStorage.getItem(PAGE_CATS_STORAGE_KEY);
+            if (!raw) return [];
+            return normalizePageCategories(JSON.parse(raw));
+        } catch {
+            return [];
+        }
+    };
+
+    const writeCachedCategories = (list) => {
+        try {
+            window.localStorage.setItem(PAGE_CATS_STORAGE_KEY, JSON.stringify(list));
+        } catch {
+            // ignore storage errors
+        }
+    };
+
+    const [localCategories, setLocalCategories] = useState(() => readCachedCategories());
 
     const { data: adminSettingsData } = useQuery({
         queryKey: ["admin-settings"],
@@ -308,10 +328,12 @@ export default function PagesAdmin() {
     });
 
     const categories = useMemo(() => {
-        if (Array.isArray(localCategories)) return localCategories;
         const fromAdmin = normalizePageCategories(adminSettingsData?.page_categories);
+        const fromSettings = normalizePageCategories(settings?.page_categories);
         if (fromAdmin.length) return fromAdmin;
-        return normalizePageCategories(settings?.page_categories);
+        if (fromSettings.length) return fromSettings;
+        if (Array.isArray(localCategories) && localCategories.length) return localCategories;
+        return [];
     }, [localCategories, adminSettingsData?.page_categories, settings?.page_categories]);
 
     const categoryMap = useMemo(() => {
@@ -323,20 +345,28 @@ export default function PagesAdmin() {
     const saveCategories = useMutation({
         mutationFn: async (nextCategories) => {
             setLocalCategories(nextCategories);
+            writeCachedCategories(nextCategories);
             const base = { ...(settings || {}), ...(adminSettingsData || {}) };
             const payload = { ...base, page_categories: nextCategories };
-            const res = await api.put("/admin/settings", payload);
-            const returnedCats = normalizePageCategories(res?.data?.page_categories);
-            const finalCats = returnedCats.length ? returnedCats : nextCategories;
-            return { nextCategories: finalCats, savedSettings: res?.data || payload };
+            try {
+                const res = await api.put("/admin/settings", payload);
+                const returnedCats = normalizePageCategories(res?.data?.page_categories);
+                const finalCats = returnedCats.length ? returnedCats : nextCategories;
+                writeCachedCategories(finalCats);
+                return { nextCategories: finalCats, savedSettings: res?.data || payload, backendOk: true };
+            } catch (err) {
+                return { nextCategories, savedSettings: payload, backendOk: false, err };
+            }
         },
-        onSuccess: ({ nextCategories, savedSettings }) => {
+        onSuccess: ({ nextCategories, savedSettings, backendOk, err }) => {
             setLocalCategories(nextCategories);
             qc.setQueryData(["settings"], (prev) => ({ ...(prev || {}), ...savedSettings, page_categories: nextCategories }));
             qc.setQueryData(["admin-settings"], (prev) => ({ ...(prev || {}), ...savedSettings, page_categories: nextCategories }));
-            qc.invalidateQueries({ queryKey: ["settings"] });
-            qc.invalidateQueries({ queryKey: ["admin-settings"] });
-            toast.success("Категорії сторінок збережено");
+            if (backendOk) {
+                toast.success("Категорії сторінок збережено");
+            } else {
+                toast.warning(`Збережено локально у браузері (бекенд: ${apiErrorText(err)})`);
+            }
         },
         onError: (e) => {
             toast.error(apiErrorText(e));
@@ -351,12 +381,7 @@ export default function PagesAdmin() {
         if (existing) return existing;
         const created = { id, name: trimmed };
         const nextList = [...categories, created];
-        setLocalCategories(nextList);
-        try {
-            await saveCategories.mutateAsync(nextList);
-        } catch {
-            // помилку вже показано через toast.error у mutation
-        }
+        await saveCategories.mutateAsync(nextList);
         return created;
     };
 
