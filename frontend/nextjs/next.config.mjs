@@ -1,12 +1,43 @@
 /** @type {import('next').NextConfig} */
+const LEGACY_FRONTEND_ORIGIN = (
+  process.env.LEGACY_FRONTEND_URL ||
+  process.env.ADMIN_FRONTEND_URL ||
+  "https://elite-master-frontend-production.up.railway.app"
+).replace(/\/+$/, "");
+
+const BACKEND_ORIGIN = (
+  process.env.BACKEND_URL ||
+  process.env.NEXT_PUBLIC_BACKEND_URL ||
+  "https://elite-master-backend-production.up.railway.app"
+).replace(/\/+$/, "");
+
 const nextConfig = {
   images: {
     unoptimized: true,
-    remotePatterns: [
-      { protocol: "https", hostname: "images.unsplash.com" },
-      { protocol: "https", hostname: "**" },
-      { protocol: "http", hostname: "localhost" },
-    ],
+  },
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/admin",
+          destination: `${LEGACY_FRONTEND_ORIGIN}/admin`,
+        },
+        {
+          source: "/admin/:path*",
+          destination: `${LEGACY_FRONTEND_ORIGIN}/admin/:path*`,
+        },
+        {
+          source: "/static/:path*",
+          destination: `${LEGACY_FRONTEND_ORIGIN}/static/:path*`,
+        },
+      ],
+      fallback: [
+        {
+          source: "/api/:path*",
+          destination: `${BACKEND_ORIGIN}/api/:path*`,
+        },
+      ],
+    };
   },
 };
 
