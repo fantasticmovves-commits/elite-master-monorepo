@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Copy, Eye, Layers, LayoutGrid, Plus, Save, Settings2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Copy, Eye, GripVertical, Layers, LayoutGrid, Plus, Save, Settings2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import { useSettings } from "@/hooks/useSiteData";
@@ -1224,6 +1224,8 @@ export default function PageEditor() {
     const [activeBlock, setActiveBlock] = useState(0);
     const [paramsOpen, setParamsOpen] = useState(false);
     const [seoOpen, setSeoOpen] = useState(false);
+    const [dragIdx, setDragIdx] = useState(null);
+    const [dragOverIdx, setDragOverIdx] = useState(null);
 
     const { data } = useQuery({
         queryKey: ["admin-page", id],
@@ -1340,6 +1342,26 @@ export default function PageEditor() {
         const next = [...page.blocks];
         [next[idx], next[idx + d]] = [next[idx + d], next[idx]];
         set({ blocks: next });
+    };
+
+    const reorderBlocks = (fromIndex, toIndex) => {
+        const list = page?.blocks || [];
+        if (
+            fromIndex === null ||
+            toIndex === null ||
+            fromIndex === toIndex ||
+            fromIndex < 0 ||
+            toIndex < 0 ||
+            fromIndex >= list.length ||
+            toIndex >= list.length
+        ) {
+            return;
+        }
+        const next = [...list];
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(toIndex, 0, moved);
+        set({ blocks: next });
+        setActiveBlock(toIndex);
     };
 
     const blocks = page.blocks || [];
@@ -1545,6 +1567,8 @@ export default function PageEditor() {
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="blocks-bento-grid">
                     {blocks.map((block, idx) => {
                         const active = idx === safeActive;
+                        const isDragging = dragIdx === idx;
+                        const isDragOver = dragOverIdx === idx && dragIdx !== idx;
                         const span =
                             idx === 0 || block.type === "hero" || block.type === "priceBento"
                                 ? "col-span-2 row-span-1"
@@ -1552,21 +1576,88 @@ export default function PageEditor() {
                                   ? "col-span-2"
                                   : "";
                         return (
-                            <button
+                            <div
                                 key={block.id || idx}
-                                type="button"
+                                role="button"
+                                tabIndex={0}
+                                draggable
+                                onDragStart={(e) => {
+                                    setDragIdx(idx);
+                                    setDragOverIdx(idx);
+                                    try {
+                                        e.dataTransfer.effectAllowed = "move";
+                                        e.dataTransfer.setData("text/plain", String(idx));
+                                    } catch {
+                                        // ignore dataTransfer issues
+                                    }
+                                }}
+                                onDragOver={(e) => {
+                                    e.preventDefault();
+                                    try {
+                                        e.dataTransfer.dropEffect = "move";
+                                    } catch {
+                                        // ignore
+                                    }
+                                    if (dragOverIdx !== idx) {
+                                        setDragOverIdx(idx);
+                                    }
+                                }}
+                                onDragEnter={(e) => {
+                                    e.preventDefault();
+                                    if (dragOverIdx !== idx) {
+                                        setDragOverIdx(idx);
+                                    }
+                                }}
+                                onDrop={(e) => {
+                                    e.preventDefault();
+                                    let sourceIndex = dragIdx;
+                                    if (sourceIndex === null) {
+                                        try {
+                                            const raw = e.dataTransfer.getData("text/plain");
+                                            const parsed = Number.parseInt(raw, 10);
+                                            if (!Number.isNaN(parsed)) sourceIndex = parsed;
+                                        } catch {
+                                            // ignore
+                                        }
+                                    }
+                                    reorderBlocks(sourceIndex, idx);
+                                    setDragIdx(null);
+                                    setDragOverIdx(null);
+                                }}
+                                onDragEnd={() => {
+                                    setDragIdx(null);
+                                    setDragOverIdx(null);
+                                }}
                                 onClick={() => setActiveBlock(idx)}
-                                className={`group relative flex min-h-[104px] flex-col overflow-hidden rounded-2xl border p-3.5 text-left transition-all ${span} ${
-                                    active
-                                        ? "border-violet-400 bg-gradient-to-br from-violet-500/10 via-white to-fuchsia-500/5 shadow-md ring-2 ring-violet-400/30"
-                                        : "border-border/70 bg-white/90 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:bg-white/[0.04]"
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                        e.preventDefault();
+                                        setActiveBlock(idx);
+                                    }
+                                }}
+                                className={`group relative flex min-h-[104px] cursor-grab flex-col overflow-hidden rounded-2xl border p-3.5 text-left transition-all active:cursor-grabbing ${span} ${
+                                    isDragging
+                                        ? "scale-[0.98] opacity-55 border-violet-500 shadow-lg"
+                                        : isDragOver
+                                          ? "border-2 border-dashed border-violet-600 bg-violet-500/10 ring-4 ring-violet-500/20 scale-[1.01]"
+                                          : active
+                                            ? "border-violet-400 bg-gradient-to-br from-violet-500/10 via-white to-fuchsia-500/5 shadow-md ring-2 ring-violet-400/30"
+                                            : "border-border/70 bg-white/90 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:bg-white/[0.04]"
                                 }`}
                                 data-testid={`block-card-${block.type}-${idx}`}
                             >
                                 <div className="flex items-center justify-between gap-2">
-                                    <span className={`flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold ${active ? "bg-violet-600 text-white" : "bg-muted text-muted-foreground"}`}>
-                                        {idx + 1}
-                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className={`flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold ${active ? "bg-violet-600 text-white" : "bg-muted text-muted-foreground"}`}>
+                                            {idx + 1}
+                                        </span>
+                                        <span
+                                            title="Перетягніть блок мишкою, щоб змінити позицію"
+                                            className="inline-flex h-7 w-6 items-center justify-center rounded-md text-muted-foreground/70 transition-colors group-hover:bg-violet-500/10 group-hover:text-violet-600"
+                                        >
+                                            <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
+                                        </span>
+                                    </div>
                                     <span className="truncate text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                                         {block.type}
                                     </span>
@@ -1577,7 +1668,7 @@ export default function PageEditor() {
                                 <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-muted-foreground">
                                     {blockPreview(block)}
                                 </p>
-                            </button>
+                            </div>
                         );
                     })}
 
