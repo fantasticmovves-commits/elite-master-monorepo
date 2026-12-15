@@ -108,6 +108,7 @@ class PageModel(BaseModel):
     slug: str
     title: Dict[str, str] = Field(default_factory=dict)
     navLabel: Dict[str, str] = Field(default_factory=dict)
+    category: str = ""
     inNav: bool = False
     order: int = 0
     published: bool = True
@@ -198,6 +199,9 @@ class SettingsModel(BaseModel):
     hours: Dict[str, str] = Field(default_factory=dict)
     viber: str = ""
     telegram: str = ""
+    page_categories: List[dict] = Field(default_factory=list)
+    footer_category_ids: List[str] = Field(default_factory=list)
+    footer_categories_title: Dict[str, str] = Field(default_factory=dict)
     custom_code: CustomCodeModel = Field(default_factory=CustomCodeModel)
 
 
@@ -239,6 +243,12 @@ async def admin_update_settings(settings: SettingsModel):
     for key in ("email", "support_email", "notify_email", "viber", "telegram"):
         if not str(data.get(key) or "").strip() and str(existing.get(key) or "").strip():
             data[key] = existing.get(key) or ""
+
+    # page_categories / footer_category_ids: не затираємо порожнім списком, якщо в базі вже збережено
+    if not (data.get("page_categories") or []) and (existing.get("page_categories") or []):
+        data["page_categories"] = existing.get("page_categories") or []
+    if not (data.get("footer_category_ids") or []) and (existing.get("footer_category_ids") or []):
+        data["footer_category_ids"] = existing.get("footer_category_ids") or []
 
     await db.settings.update_one(
         {"_key": "site"},

@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import {
   API_BASE,
-  MENU,
   extractPageSummary,
   pickLang,
   withLangHref,
@@ -211,31 +210,7 @@ export default function FooterCategoriesInteractive({
       }
     }
 
-    const fallbackGroups = MENU.filter(
-      (m) => Array.isArray(m.children) && m.children.length > 0
-    ).map((m) => ({
-      id: slugifyCat(m.link || pickLang(m.label, "ua")),
-      name: pickLang(m.label, lang),
-      description: "",
-      items: m.children.map((ch) => {
-        const cleanSlug = String(ch.link || "").replace(/^\/+/, "");
-        const matchedPage = normalizedPages.find((p) => p.slug === cleanSlug);
-        return {
-          id: ch.link,
-          slug: cleanSlug,
-          href: ch.link,
-          title: matchedPage?.title || pickLang(ch.label, lang),
-          description:
-            matchedPage?.description ||
-            (lang === "ru"
-              ? `Профессиональный ${pickLang(ch.label, "ru").toLowerCase()} в Киеве с выездом мастера на дом и гарантией до 12 месяцев.`
-              : `Професійний ${pickLang(ch.label, "ua").toLowerCase()} у Києві з виїздом майстра додому та гарантією до 12 місяців.`),
-          category: slugifyCat(m.link),
-        };
-      }),
-    }));
-
-    return { groups: fallbackGroups, hasExplicitFooterCats: false };
+    return { groups: [], hasExplicitFooterCats: false };
   }, [effectiveSettings, pages, localCats, localAssignments, lang]);
 
   // Якщо категорії явно додані у футер (hasExplicitFooterCats) і користувач їх не згорнув вручну,

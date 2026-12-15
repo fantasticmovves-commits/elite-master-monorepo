@@ -74,10 +74,16 @@ async def root():
 @api_router.get("/pages")
 async def list_pages():
     docs = await db.pages.find({"published": True}, {"_id": 0}).sort("order", 1).to_list(500)
-    return [
-        {k: p[k] for k in ("slug", "title", "navLabel", "inNav", "order") if k in p}
-        for p in docs
-    ]
+    result = []
+    for p in docs:
+        item = {
+            k: p[k]
+            for k in ("id", "slug", "title", "navLabel", "inNav", "order", "category", "blocks")
+            if k in p
+        }
+        item["seo"] = normalize_seo(p.get("seo"))
+        result.append(item)
+    return result
 
 
 @api_router.get("/pages/by-slug/{slug:path}")
