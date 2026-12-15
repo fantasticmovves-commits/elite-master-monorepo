@@ -16,6 +16,53 @@ from storage import APP_NAME, put_object
 
 logger = logging.getLogger(__name__)
 
+import httpx
+
+
+async def _trigger_revalidate(slug: str | None = None, paths: list[str] | None = None) -> None:
+    """Миттєво викликає /api/revalidate на фронтенді Next.js після змін з адмінки."""
+    raw_url = (
+        os.environ.get("REVALIDATE_URL")
+        or os.environ.get("FRONTEND_URL")
+        or os.environ.get("SITE_URL")
+        or "https://www.elite-master.com.ua"
+    ).strip()
+    if not raw_url:
+        return
+
+    base_or_endpoint = raw_url.rstrip("/")
+    if not base_or_endpoint.endswith("/api/revalidate"):
+        endpoint = f"{base_or_endpoint}/api/revalidate"
+    else:
+        endpoint = base_or_endpoint
+
+    secret = (os.environ.get("REVALIDATE_SECRET") or "").strip()
+    route_paths: list[str] = list(paths or [])
+    if slug:
+        clean_slug = str(slug).strip().strip("/")
+        if clean_slug in ("", "home", "index"):
+            route_paths.extend(["/", "/ru"])
+        else:
+            route_paths.extend([f"/{clean_slug}", f"/ru/{clean_slug}"])
+
+    payload: dict = {"paths": route_paths}
+    if slug:
+        payload["slug"] = str(slug).strip().strip("/")
+    if secret:
+        payload["secret"] = secret
+
+    headers = {"Content-Type": "application/json"}
+    if secret:
+        headers["x-revalidate-secret"] = secret
+
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.post(endpoint, json=payload, headers=headers)
+            logger.info(f"Revalidate webhook {endpoint} -> {resp.status_code}")
+    except Exception as exc:
+        logger.warning(f"Revalidate webhook failed ({endpoint}): {exc}")
+
+
 admin_router = APIRouter(prefix="/api/admin", dependencies=[Depends(get_current_user)])
 
 SLUG_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(/[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$")
@@ -94,6 +141,7 @@ async def admin_create_page(page: PageModel):
         raise HTTPException(status_code=400, detail="Сторінка з таким URL вже існує")
     doc = {**page.model_dump(), "slug": slug, "id": str(uuid.uuid4()), "created_at": _now(), "updated_at": _now()}
     await db.pages.insert_one(doc)
+    await _trigger_revalidate(slug=slug)
     return _clean(doc)
 
 
@@ -109,14 +157,17 @@ async def admin_update_page(page_id: str, page: PageModel):
         raise HTTPException(status_code=400, detail="Сторінка з таким URL вже існує")
     doc = {**page.model_dump(), "slug": slug, "updated_at": _now()}
     await db.pages.update_one({"id": page_id}, {"$set": doc})
+    await _trigger_revalidate(slug=slug, paths=[f"/{existing.get(\"slug\", \"\")}".replace("//", "/")])
     return {"ok": True}
 
 
 @admin_router.delete("/pages/{page_id}")
 async def admin_delete_page(page_id: str):
+    deleted_doc = await db.pages.find_one({"id": page_id})
     res = await db.pages.delete_one({"id": page_id})
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Сторінку не знайдено")
+    await _trigger_revalidate(slug=(deleted_doc or {}).get("slug"))
     return {"ok": True}
 
 
@@ -193,6 +244,7 @@ async def admin_update_settings(settings: SettingsModel):
         {"$set": {**data, "updated_at": _now()}},
         upsert=True,
     )
+    await _trigger_revalidate(paths=["/", "/ru"])
     return {"ok": True}
 
 
@@ -212,6 +264,7 @@ async def admin_update_menus(payload: MenusConfigModel):
         {"$set": {"custom_menus": menus, "updated_at": _now()}},
         upsert=True,
     )
+    await _trigger_revalidate(paths=["/", "/ru"])
     return {"ok": True, "custom_menus": menus}
 
 
@@ -328,6 +381,7 @@ async def admin_create_post(post: PostModel):
         raise HTTPException(status_code=400, detail="Стаття з таким URL вже існує")
     doc = {**post.model_dump(), "slug": slug, "id": str(uuid.uuid4()), "created_at": _now(), "updated_at": _now()}
     await db.posts.insert_one(doc)
+    await _trigger_revalidate(paths=["/blog", "/ru/blog", f"/blog/{slug}", f"/ru/blog/{slug}"])
     return _clean(doc)
 
 
@@ -342,14 +396,18 @@ async def admin_update_post(post_id: str, post: PostModel):
     if slug != existing["slug"] and await db.posts.find_one({"slug": slug}):
         raise HTTPException(status_code=400, detail="Стаття з таким URL вже існує")
     await db.posts.update_one({"id": post_id}, {"$set": {**post.model_dump(), "slug": slug, "updated_at": _now()}})
+    await _trigger_revalidate(paths=["/blog", "/ru/blog", f"/blog/{slug}", f"/ru/blog/{slug}", f"/blog/{existing.get(\"slug\", \"\")}", f"/ru/blog/{existing.get(\"slug\", \"\")}"])
     return {"ok": True}
 
 
 @admin_router.delete("/posts/{post_id}")
 async def admin_delete_post(post_id: str):
+    deleted_post = await db.posts.find_one({"id": post_id})
     res = await db.posts.delete_one({"id": post_id})
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Статтю не знайдено")
+    d_slug = (deleted_post or {}).get("slug", "")
+    await _trigger_revalidate(paths=["/blog", "/ru/blog", f"/blog/{d_slug}", f"/ru/blog/{d_slug}"])
     return {"ok": True}
 
 
@@ -385,6 +443,7 @@ async def admin_publish_review(sub_id: str):
         page.setdefault("blocks", []).append({"id": str(uuid.uuid4()), "type": "reviews", "title": {"ua": "Відгуки клієнтів", "ru": "Отзывы клиентов"}, "items": [item]})
     await db.pages.update_one({"slug": "reviews"}, {"$set": {"blocks": page["blocks"], "updated_at": _now()}})
     await db.review_submissions.update_one({"id": sub_id}, {"$set": {"status": "published"}})
+    await _trigger_revalidate(slug="reviews")
     return {"ok": True}
 
 
