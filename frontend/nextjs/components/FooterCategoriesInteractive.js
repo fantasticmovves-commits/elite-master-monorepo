@@ -72,29 +72,41 @@ export default function FooterCategoriesInteractive({
     }
   }, [initialPages]);
 
+  const [liveSettings, setLiveSettings] = useState(settings || {});
+
+  useEffect(() => {
+    setLiveSettings(settings || {});
+  }, [settings]);
+
   useEffect(() => {
     let cancelled = false;
-    async function loadPages() {
+    async function loadLiveData() {
       try {
-        const res = await fetch(`${API_BASE}/pages?include_all=1`, {
-          cache: "no-store",
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!cancelled && Array.isArray(data) && data.length > 0) {
-          setPages(data.filter((p) => p && p.published !== false));
+        const [pagesRes, settingsRes] = await Promise.allSettled([
+          fetch(`${API_BASE}/pages?include_all=1`, { cache: "no-store" }),
+          fetch(`${API_BASE}/settings`, { cache: "no-store" }),
+        ]);
+        if (pagesRes.status === "fulfilled" && pagesRes.value.ok) {
+          const data = await pagesRes.value.json();
+          if (!cancelled && Array.isArray(data) && data.length > 0) {
+            setPages(data.filter((p) => p && p.published !== false));
+          }
+        }
+        if (settingsRes.status === "fulfilled" && settingsRes.value.ok) {
+          const sData = await settingsRes.value.json();
+          if (!cancelled && sData && typeof sData === "object") {
+            setLiveSettings((prev) => ({ ...(prev || {}), ...sData }));
+          }
         }
       } catch {
         // ignore network errors
       }
     }
-    if (!initialPages || initialPages.length === 0) {
-      loadPages();
-    }
+    loadLiveData();
     return () => {
       cancelled = true;
     };
-  }, [initialPages]);
+  }, []);
 
   useEffect(() => {
     try {
@@ -128,7 +140,8 @@ export default function FooterCategoriesInteractive({
   }, [activeCatId]);
 
   const { groups, hasExplicitFooterCats } = useMemo(() => {
-    const settingsCats = normalizeCategories(settings?.page_categories);
+    const effectiveSettings = { ...(settings || {}), ...(liveSettings || {}) };
+    const settingsCats = normalizeCategories(effectiveSettings?.page_categories);
     const mergedCatsMap = new Map();
     for (const c of settingsCats) mergedCatsMap.set(c.id, c);
     for (const c of localCats) {
@@ -140,7 +153,7 @@ export default function FooterCategoriesInteractive({
     }
     const allCats = Array.from(mergedCatsMap.values());
 
-    const allowedIds = Array.isArray(settings?.footer_category_ids)
+    const allowedIds = Array.isArray(effectiveSettings?.footer_category_ids)
       ? settings.footer_category_ids.filter(Boolean)
       : [];
 
@@ -256,7 +269,7 @@ export default function FooterCategoriesInteractive({
       "@context": "https://schema.org",
       "@type": "ItemList",
       name:
-        pickLang(settings?.footer_categories_title, lang) ||
+        pickLang(effectiveSettings?.footer_categories_title, lang) ||
         (lang === "ru"
           ? "Разделы и услуги Elite Master"
           : "Розділи та послуги Elite Master"),
@@ -274,7 +287,7 @@ export default function FooterCategoriesInteractive({
   if (!groups.length) return null;
 
   const sectionTitle =
-    pickLang(settings?.footer_categories_title, lang) ||
+    pickLang(effectiveSettings?.footer_categories_title, lang) ||
     (lang === "ru"
       ? "Категории материалов и услуг"
       : "Категорії матеріалів та послуг");

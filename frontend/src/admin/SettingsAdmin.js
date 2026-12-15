@@ -508,10 +508,10 @@ export default function SettingsAdmin() {
                                 : [...selected, id];
                             set({ footer_category_ids: next });
                         };
-                        const addFooterCatDirect = () => {
-                            const name = String(window.prompt("Назва категорії для футера:") || "").trim();
+                        const confirmAddFooterCat = () => {
+                            const name = String(window.__emFooterNewCatName || "").trim();
+                            const desc = String(window.__emFooterNewCatDesc || "").trim();
                             if (!name) return;
-                            const desc = String(window.prompt("Короткий опис категорії для футера/SEO (необов'язково):") || "").trim();
                             const slug =
                                 name
                                     .toLowerCase()
@@ -529,16 +529,38 @@ export default function SettingsAdmin() {
                             } catch {
                                 // ignore
                             }
+                            window.__emFooterNewCatName = "";
+                            window.__emFooterNewCatDesc = "";
                             set({ page_categories: nextCats, footer_category_ids: nextSelected });
                         };
                         return (
-                            <div className="space-y-2">
+                            <div className="space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <Label>Категорії у футері (додані одразу показуються з матеріалами та описами)</Label>
+                                </div>
+                                <div className="grid gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 sm:grid-cols-[1fr_1.4fr_auto]">
+                                    <Input
+                                        placeholder="Назва категорії (напр. Ремонт холодильників)"
+                                        defaultValue=""
+                                        onChange={(e) => {
+                                            window.__emFooterNewCatName = e.target.value;
+                                        }}
+                                        className="bg-white text-[13px]"
+                                        data-testid="settings-footer-cat-name-input"
+                                    />
+                                    <Input
+                                        placeholder="Короткий опис категорії та матеріалів (для футера і SEO)"
+                                        defaultValue=""
+                                        onChange={(e) => {
+                                            window.__emFooterNewCatDesc = e.target.value;
+                                        }}
+                                        className="bg-white text-[13px]"
+                                        data-testid="settings-footer-cat-desc-input"
+                                    />
                                     <button
                                         type="button"
-                                        onClick={addFooterCatDirect}
-                                        className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-3 py-1 text-[12px] font-semibold text-accent hover:bg-accent hover:text-white transition-colors"
+                                        onClick={confirmAddFooterCat}
+                                        className="inline-flex items-center justify-center gap-1 rounded-xl bg-accent px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-accent-hover transition-colors"
                                         data-testid="settings-add-footer-category"
                                     >
                                         + Додати категорію в футер
