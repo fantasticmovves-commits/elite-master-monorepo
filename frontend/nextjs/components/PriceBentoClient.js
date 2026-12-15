@@ -218,8 +218,10 @@ function PriceCard({
 
   const combinedScale =
     ((Number(blockTileScale) || 100) / 100) * ((Number(item.cardScale) || 100) / 100);
-  const sx = (Number(item.stretchX) || 100) / 100;
-  const sy = (Number(item.stretchY) || 100) / 100;
+  const rawStretchX = item.stretchX ?? item.widthX ?? item.scaleX ?? 100;
+  const rawStretchY = item.stretchY ?? item.heightY ?? item.scaleY ?? 100;
+  const sx = (Number(rawStretchX) || 100) / 100;
+  const sy = (Number(rawStretchY) || 100) / 100;
   const finalScaleX = Number((combinedScale * sx).toFixed(3));
   const finalScaleY = Number((combinedScale * sy).toFixed(3));
   const tiltDeg = Number(item.tiltDeg) || 0;
@@ -245,8 +247,11 @@ function PriceCard({
     ? `rgba(${rgb}, ${0.05 + 0.05 * (1 - matteWhiteMix)})`
     : `rgba(255, 255, 255, ${Math.max(0.72, opacityAlpha * (0.65 + 0.35 * matteWhiteMix))})`;
 
-  const baseMinHeight = tileSize === "compact" ? 210 : tileSize === "expanded" ? 300 : 250;
-  const computedMinHeight = Math.round(baseMinHeight * Math.min(Math.max(sy, 0.75), 1.6));
+  const baseMinHeight = tileSize === "compact" ? 190 : tileSize === "expanded" ? 280 : 240;
+  const clampedSy = Math.min(Math.max(sy, 0.6), 2.0);
+  const computedMinHeight = Math.round(baseMinHeight * clampedSy);
+  const explicitHeight =
+    Number(rawStretchY) !== 100 ? `${computedMinHeight}px` : undefined;
   const cardOnlyScale = Number(item.cardScale) || 100;
   const transforms = [];
   if (cardOnlyScale !== 100) {
@@ -259,6 +264,7 @@ function PriceCard({
   const surfaceStyle = {
     backgroundColor: baseBg,
     minHeight: `${computedMinHeight}px`,
+    ...(explicitHeight ? { height: explicitHeight } : {}),
     borderColor: isPromo
       ? accentColor
       : featured
@@ -313,7 +319,7 @@ function PriceCard({
         mode,
         tileSize,
         featured,
-        item.stretchX
+        rawStretchX
       )}`}
     >
       {bgUrl ? (
