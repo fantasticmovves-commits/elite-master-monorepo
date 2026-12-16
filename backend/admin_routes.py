@@ -116,9 +116,28 @@ class PageModel(BaseModel):
     blocks: List[dict] = Field(default_factory=list)
 
 
+def _preview_slug_for(page_id: str) -> str:
+    safe = re.sub(r"[^a-z0-9]+", "-", str(page_id or "").lower()).strip("-") or "draft"
+    return f"preview-{safe}"
+
+
+async def _cleanup_preview_pages(page_id: str) -> list[str]:
+    previews = await db.pages.find({"preview_for_id": page_id, "is_preview": True}, {"_id": 0, "slug": 1}).to_list(50)
+    if not previews:
+        return []
+    await db.pages.delete_many({"preview_for_id": page_id, "is_preview": True})
+    deleted_slugs = []
+    for pr in previews:
+        s = (pr.get("slug") or "").strip("/")
+        if s:
+            deleted_slugs.append(s)
+            await _trigger_revalidate(slug=s, paths=[f"/{s}", f"/ru/{s}"])
+    return deleted_slugs
+
+
 @admin_router.get("/pages")
 async def admin_list_pages():
-    docs = await db.pages.find({}, {"_id": 0}).sort([("order", 1), ("title", 1)]).to_list(500)
+    docs = await db.pages.find({"is_preview": {"$ne": True}}, {"_id": 0}).sort([("order", 1), ("title", 1)]).to_list(500)
     for d in docs:
         d["seo"] = normalize_seo(d.get("seo"))
     return docs
@@ -146,6 +165,39 @@ async def admin_create_page(page: PageModel):
     return _clean(doc)
 
 
+@admin_router.post("/pages/{page_id}/preview")
+async def admin_create_page_preview(page_id: str, page: PageModel):
+    existing = await db.pages.find_one({"id": page_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Сторінку не знайдено")
+    preview_slug = _preview_slug_for(page_id)
+    now = _now()
+    existing_preview = await db.pages.find_one({"preview_for_id": page_id, "is_preview": True})
+    preview_doc = {
+        **page.model_dump(),
+        "id": existing_preview["id"] if existing_preview else str(uuid.uuid4()),
+        "slug": preview_slug,
+        "published": True,
+        "inNav": False,
+        "category": "",
+        "is_preview": True,
+        "preview_for_id": page_id,
+        "created_at": existing_preview.get("created_at", now) if existing_preview else now,
+        "updated_at": now,
+    }
+    await db.pages.update_one(
+        {"preview_for_id": page_id, "is_preview": True},
+        {"$set": preview_doc},
+        upsert=True,
+    )
+    await _trigger_revalidate(slug=preview_slug, paths=[f"/{preview_slug}", f"/ru/{preview_slug}"])
+    return {
+        "ok": True,
+        "preview_slug": preview_slug,
+        "preview_url": f"/{preview_slug}",
+    }
+
+
 @admin_router.put("/pages/{page_id}")
 async def admin_update_page(page_id: str, page: PageModel):
     slug = page.slug.strip("/").lower()
@@ -156,11 +208,14 @@ async def admin_update_page(page_id: str, page: PageModel):
         raise HTTPException(status_code=404, detail="Сторінку не знайдено")
     if slug != existing["slug"] and await db.pages.find_one({"slug": slug}):
         raise HTTPException(status_code=400, detail="Сторінка з таким URL вже існує")
-    doc = {**page.model_dump(), "slug": slug, "updated_at": _now()}
+    doc = {**page.model_dump(), "slug": slug, "is_preview": False, "updated_at": _now()}
     await db.pages.update_one({"id": page_id}, {"$set": doc})
     old_slug = (existing.get("slug") or "").strip("/")
     await _trigger_revalidate(slug=slug, paths=[f"/{old_slug}" if old_slug else "/"])
-    return {"ok": True}
+    deleted_previews = []
+    if page.published:
+        deleted_previews = await _cleanup_preview_pages(page_id)
+    return {"ok": True, "deleted_previews": deleted_previews}
 
 
 @admin_router.delete("/pages/{page_id}")
@@ -169,6 +224,7 @@ async def admin_delete_page(page_id: str):
     res = await db.pages.delete_one({"id": page_id})
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Сторінку не знайдено")
+    await _cleanup_preview_pages(page_id)
     await _trigger_revalidate(slug=(deleted_doc or {}).get("slug"))
     return {"ok": True}
 
@@ -313,17 +369,24 @@ async def admin_delete_lead(lead_id: str):
 # ---------- Media ----------
 
 ALLOWED_IMAGE_EXT = ("jpg", "jpeg", "png", "webp", "gif", "svg", "avif")
+ALLOWED_VIDEO_EXT = ("mp4", "webm")
+ALLOWED_MEDIA_EXT = ALLOWED_IMAGE_EXT + ALLOWED_VIDEO_EXT
 
 
 @admin_router.post("/upload")
 async def admin_upload(file: UploadFile = File(...)):
     filename = file.filename or "image"
     ext = (filename.split(".")[-1] if "." in filename else "").lower()
-    if ext not in ALLOWED_IMAGE_EXT:
-        raise HTTPException(status_code=400, detail="Дозволені лише зображення (jpg, png, webp, gif, svg, avif)")
+    if ext not in ALLOWED_MEDIA_EXT:
+        raise HTTPException(
+            status_code=400,
+            detail="Дозволені зображення (jpg, png, webp, gif, svg, avif) та відео (mp4, webm)",
+        )
     data = await file.read()
-    if len(data) > 8 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Максимальний розмір файлу — 8 МБ")
+    max_bytes = (35 if ext in ALLOWED_VIDEO_EXT else 8) * 1024 * 1024
+    if len(data) > max_bytes:
+        limit_mb = 35 if ext in ALLOWED_VIDEO_EXT else 8
+        raise HTTPException(status_code=400, detail=f"Максимальний розмір файлу — {limit_mb} МБ")
     ok, reason = scan_upload_content(ext, data)
     if not ok:
         await record_event(db, kind="blocked_upload", path=filename, detail=reason, severity="high")

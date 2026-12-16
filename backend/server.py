@@ -73,7 +73,7 @@ async def root():
 
 @api_router.get("/pages")
 async def list_pages():
-    docs = await db.pages.find({"published": True}, {"_id": 0}).sort("order", 1).to_list(500)
+    docs = await db.pages.find({"published": True, "is_preview": {"$ne": True}}, {"_id": 0}).sort("order", 1).to_list(500)
     result = []
     for p in docs:
         item = {
@@ -109,7 +109,7 @@ async def get_settings():
 
 @api_router.get("/sitemap.xml")
 async def sitemap(request: Request):
-    pages = await db.pages.find({"published": True}, {"_id": 0, "slug": 1, "updated_at": 1}).to_list(500)
+    pages = await db.pages.find({"published": True, "is_preview": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1}).to_list(500)
     posts = await db.posts.find({"published": True}, {"_id": 0, "slug": 1, "updated_at": 1}).to_list(500)
     # Завжди публічний домен сайту (не hostname Railway)
     base = (os.environ.get("PUBLIC_SITE_URL") or os.environ.get("SITE_URL") or "https://www.elite-master.com.ua").rstrip("/")
@@ -277,7 +277,7 @@ async def track_beat_ep(payload: TrackBeat, request: Request, background_tasks: 
 # ---------- Public: media ----------
 
 @api_router.get("/media/file/{media_id}")
-async def media_file(media_id: str):
+async def media_file(media_id: str, request: Request):
     rec = await db.media.find_one({"id": media_id, "is_deleted": False})
     if not rec:
         raise HTTPException(status_code=404, detail="Файл не знайдено")
@@ -286,10 +286,47 @@ async def media_file(media_id: str):
     except Exception as e:
         logger.error(f"Media fetch failed: {e}")
         raise HTTPException(status_code=404, detail="Файл недоступний")
+
+    mime = rec.get("content_type") or content_type
+    fname = (rec.get("original_filename") or "").lower()
+    if fname.endswith(".mp4"):
+        mime = "video/mp4"
+    elif fname.endswith(".webm"):
+        mime = "video/webm"
+
+    total = len(data)
+    range_header = request.headers.get("range")
+    if range_header and range_header.startswith("bytes=") and total > 0:
+        try:
+            spec = range_header.replace("bytes=", "", 1).split(",")[0].strip()
+            start_s, end_s = spec.split("-", 1)
+            start = int(start_s) if start_s else 0
+            end = int(end_s) if end_s else total - 1
+            start = max(0, min(start, total - 1))
+            end = max(start, min(end, total - 1))
+            chunk = data[start : end + 1]
+            return Response(
+                content=chunk,
+                status_code=206,
+                media_type=mime,
+                headers={
+                    "Content-Range": f"bytes {start}-{end}/{total}",
+                    "Accept-Ranges": "bytes",
+                    "Content-Length": str(len(chunk)),
+                    "Cache-Control": "public, max-age=31536000",
+                },
+            )
+        except Exception:
+            pass
+
     return Response(
         content=data,
-        media_type=rec.get("content_type") or content_type,
-        headers={"Cache-Control": "public, max-age=31536000"},
+        media_type=mime,
+        headers={
+            "Accept-Ranges": "bytes",
+            "Content-Length": str(total),
+            "Cache-Control": "public, max-age=31536000",
+        },
     )
 
 

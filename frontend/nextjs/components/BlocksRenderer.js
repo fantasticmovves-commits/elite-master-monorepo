@@ -24,6 +24,7 @@ import PriceBentoClient from "./PriceBentoClient";
 import DiscountGameClient from "./DiscountGameClient";
 import ReviewFormClient from "./ReviewFormClient";
 import ScrollBlockReveal from "./ScrollBlockReveal";
+import HeroVideoMedia from "./HeroVideoMedia";
 
 const CONTAINER = "mx-auto max-w-[1200px] px-6 md:px-10";
 const isHtml = (s) => typeof s === "string" && /<[a-z][\s\S]*>/i.test(s);
@@ -50,6 +51,8 @@ function HeroBlock({ b, lang }) {
   const title = pickLang(b.title, lang);
   const lines = title.split("\n");
   const imgUrl = resolveMediaUrl(b.image);
+  const videoUrl = resolveMediaUrl(b.video);
+  const hasMedia = Boolean(imgUrl || videoUrl);
   const ctaLink = b.ctaLink || "#zayavka";
   const ctaLabel = pickLang(b.ctaLabel, lang);
   const trustItems = [SITE_STRINGS.freeVisit, SITE_STRINGS.noWeekends, SITE_STRINGS.warranty];
@@ -120,11 +123,12 @@ function HeroBlock({ b, lang }) {
           </div>
         </div>
 
-        {imgUrl ? (
+        {hasMedia ? (
           <div className="em-hero-media relative mx-auto w-full max-w-[476px] pb-5 lg:ml-auto lg:mr-0">
             <div className="relative overflow-hidden rounded-[18px] shadow-[0_20px_48px_rgba(15,23,42,0.12)]">
-              <img
-                src={imgUrl}
+              <HeroVideoMedia
+                videoUrl={videoUrl}
+                posterUrl={imgUrl}
                 alt={title.replace(/\n/g, " ")}
                 className="h-[460px] w-full object-cover sm:h-[540px] lg:h-[592px]"
               />

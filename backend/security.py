@@ -77,6 +77,14 @@ def scan_upload_content(ext: str, data: bytes) -> tuple[bool, str]:
         if b"ftyp" not in head:
             return False, "вміст файлу не відповідає формату AVIF"
         return True, ""
+    if ext == "mp4":
+        if b"ftyp" not in data[:32]:
+            return False, "вміст файлу не відповідає формату MP4"
+        return True, ""
+    if ext == "webm":
+        if not head.startswith(b"\x1a\x45\xdf\xa3"):
+            return False, "вміст файлу не відповідає формату WebM"
+        return True, ""
     sigs = MAGIC_BYTES.get(ext, [])
     if sigs and not any(data.startswith(s) for s in sigs):
         return False, f"вміст файлу не відповідає розширенню .{ext} (можлива маскування шкідливого файлу)"

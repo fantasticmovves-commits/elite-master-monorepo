@@ -978,6 +978,145 @@ function ItemList({ label, items = [], onChange, fields, addDefault = {}, allowD
     );
 }
 
+function HeroVideoField({ value, poster, onChange }) {
+    const [uploading, setUploading] = useState(false);
+    const [libraryOpen, setLibraryOpen] = useState(false);
+
+    const { data: mediaList = [], refetch: refetchMedia } = useQuery({
+        queryKey: ["admin-media"],
+        queryFn: async () => (await api.get("/admin/media")).data,
+        enabled: libraryOpen,
+    });
+
+    const videoItems = Array.isArray(mediaList)
+        ? mediaList.filter((m) => {
+              const name = (m?.original_filename || "").toLowerCase();
+              const ct = (m?.content_type || "").toLowerCase();
+              return name.endsWith(".mp4") || name.endsWith(".webm") || ct.startsWith("video/");
+          })
+        : [];
+
+    const handleFileUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setUploading(true);
+        try {
+            const fd = new FormData();
+            fd.append("file", file);
+            const { data } = await api.post("/admin/upload", fd);
+            if (data?.url) {
+                onChange(data.url);
+                toast.success("Відео завантажено");
+                if (libraryOpen) refetchMedia();
+            }
+        } catch (err) {
+            toast.error(apiErrorText(err));
+        } finally {
+            setUploading(false);
+            e.target.value = "";
+        }
+    };
+
+    return (
+        <div className="space-y-2 rounded-2xl border border-indigo-200/70 bg-indigo-500/[0.03] p-3.5 dark:border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label className="text-[13px] font-semibold">Відео для Hero-блоку (MP4 / WebM, до 35 МБ)</Label>
+                <span className="text-[11px] text-muted-foreground">
+                    Для високого PageSpeed вкажіть також обкладинку (poster) вище
+                </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+                <Input
+                    value={value || ""}
+                    onChange={(e) => onChange(e.target.value)}
+                    placeholder="URL відео (/api/media/file/... або https://...mp4)"
+                    className="min-w-[220px] flex-1 bg-background"
+                    data-testid="hero-video-url-input"
+                />
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-input bg-background px-3.5 py-2 text-[12.5px] font-semibold hover:border-indigo-400 hover:text-indigo-600">
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{uploading ? "Завантаження…" : "Завантажити відео"}</span>
+                    <input
+                        type="file"
+                        accept="video/mp4,video/webm,.mp4,.webm"
+                        className="hidden"
+                        disabled={uploading}
+                        onChange={handleFileUpload}
+                        data-testid="hero-video-file-input"
+                    />
+                </label>
+                <button
+                    type="button"
+                    onClick={() => setLibraryOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-input bg-background px-3.5 py-2 text-[12.5px] font-semibold hover:border-indigo-400 hover:text-indigo-600"
+                    data-testid="hero-video-library-toggle"
+                >
+                    З бібліотеки
+                </button>
+                {value ? (
+                    <button
+                        type="button"
+                        onClick={() => onChange("")}
+                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-[12px] font-semibold text-rose-600 hover:bg-rose-50"
+                        data-testid="hero-video-clear-button"
+                    >
+                        Очистити
+                    </button>
+                ) : null}
+            </div>
+
+            {libraryOpen ? (
+                <div className="rounded-xl border border-border bg-background p-3 space-y-2">
+                    <p className="text-[12px] font-semibold text-muted-foreground">
+                        Завантажені відео у медіабібліотеці ({videoItems.length})
+                    </p>
+                    {videoItems.length === 0 ? (
+                        <p className="text-[12px] text-muted-foreground">Відеофайлів поки немає — завантажте MP4 або WebM кнопкою вище.</p>
+                    ) : (
+                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            {videoItems.map((item) => {
+                                const url = `/api/media/file/${item.id}`;
+                                return (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => {
+                                            onChange(url);
+                                            setLibraryOpen(false);
+                                        }}
+                                        className="flex flex-col items-start gap-1 rounded-xl border border-border p-2.5 text-left text-[12px] hover:border-indigo-500 hover:bg-indigo-500/5"
+                                    >
+                                        <span className="line-clamp-1 font-semibold">{item.original_filename || item.id}</span>
+                                        <span className="text-[11px] text-muted-foreground">
+                                            {item.size ? `${(item.size / (1024 * 1024)).toFixed(1)} МБ` : "Відео"}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            ) : null}
+
+            {value ? (
+                <div className="overflow-hidden rounded-xl border border-border bg-black/90">
+                    <video
+                        src={value}
+                        poster={poster || undefined}
+                        controls
+                        muted
+                        loop
+                        playsInline
+                        preload="metadata"
+                        className="max-h-56 w-full object-cover"
+                    />
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+
 function BlockBody({ block, update }) {
     const u = (patch) => update(patch);
     switch (block.type) {
@@ -987,7 +1126,12 @@ function BlockBody({ block, update }) {
                     <LangField label="Надзаголовок" value={block.eyebrow || {}} onChange={(v) => u({ eyebrow: v })} />
                     <LangField label="Заголовок ( Enter — новий рядок )" value={block.title || {}} onChange={(v) => u({ title: v })} textarea />
                     <LangField label="Опис" value={block.subtitle || {}} onChange={(v) => u({ subtitle: v })} textarea />
-                    <ImageField value={block.image || ""} onChange={(v) => u({ image: v })} />
+                    <ImageField label="Зображення / обкладинка відео (poster)" value={block.image || ""} onChange={(v) => u({ image: v })} />
+                    <HeroVideoField
+                        value={block.video || ""}
+                        poster={block.image || ""}
+                        onChange={(v) => u({ video: v })}
+                    />
                     <div className="grid gap-4 sm:grid-cols-2">
                         <LangField label="Напис на кнопці" value={block.ctaLabel || {}} onChange={(v) => u({ ctaLabel: v })} />
                         <div className="space-y-1.5">
