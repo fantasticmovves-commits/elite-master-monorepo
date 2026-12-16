@@ -608,32 +608,134 @@ async def security_resolve_event(event_id: str):
 
 @admin_router.get("/analytics/overview")
 async def analytics_overview():
-    now = datetime.now(timezone.utc)
-    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
-    week_start = (now - timedelta(days=7)).isoformat()
-    month_start = (now - timedelta(days=30)).isoformat()
-    online_threshold = (now - timedelta(minutes=3)).isoformat()
+    from zoneinfo import ZoneInfo
+
+    kyiv_tz = ZoneInfo("Europe/Kyiv")
+    now_utc = datetime.now(timezone.utc)
+    now_kyiv = now_utc.astimezone(kyiv_tz)
+
+    today_start_kyiv = now_kyiv.replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = today_start_kyiv.astimezone(timezone.utc).isoformat()
+    week_start = (today_start_kyiv - timedelta(days=6)).astimezone(timezone.utc).isoformat()
+    two_weeks_start = (today_start_kyiv - timedelta(days=13)).astimezone(timezone.utc).isoformat()
+    month_start = (now_utc - timedelta(days=30)).isoformat()
+    online_threshold = (now_utc - timedelta(minutes=3)).isoformat()
 
     total = await db.analytics_sessions.count_documents({})
     today = await db.analytics_sessions.count_documents({"started_at": {"$gte": today_start}})
     week = await db.analytics_sessions.count_documents({"started_at": {"$gte": week_start}})
     online = await db.analytics_sessions.count_documents({"last_seen": {"$gte": online_threshold}})
 
-    agg = await db.analytics_sessions.aggregate(
-        [{"$match": {"started_at": {"$gte": month_start}}}, {"$group": {"_id": None, "avg": {"$avg": "$duration_sec"}, "pages": {"$sum": {"$size": {"$ifNull": ["$pages", []]}}}}}]
-    ).to_list(1)
-    avg_duration = round(agg[0]["avg"]) if agg and agg[0].get("avg") else 0
-    pageviews = agg[0]["pages"] if agg else 0
+    month_sessions = await db.analytics_sessions.find(
+        {"started_at": {"$gte": month_start}},
+        {
+            "_id": 0,
+            "started_at": 1,
+            "duration_sec": 1,
+            "pages": 1,
+            "events": 1,
+            "calls_count": 1,
+            "cta_count": 1,
+            "leads_count": 1,
+            "has_conversion": 1,
+            "source_label": 1,
+            "landing_page": 1,
+            "device": 1,
+            "lang": 1,
+        },
+    ).to_list(5000)
 
-    top_pages_raw = await db.analytics_sessions.aggregate(
-        [
-            {"$match": {"started_at": {"$gte": month_start}}},
-            {"$unwind": "$pages"},
-            {"$group": {"_id": "$pages.path", "count": {"$sum": 1}}},
-            {"$sort": {"count": -1}},
-            {"$limit": 15},
-        ]
-    ).to_list(15)
+    total_month_sessions = len(month_sessions)
+    total_dur = 0
+    total_pageviews = 0
+    bounces = 0
+    calls_month = 0
+    cta_month = 0
+    leads_month = 0
+    converted_sessions = 0
+
+    page_counts = {}
+    page_conversions = {}
+    landing_counts = {}
+    source_counts = {}
+    daily_map = {}
+
+    for i in range(14):
+        day_key = (today_start_kyiv - timedelta(days=13 - i)).strftime("%Y-%m-%d")
+        daily_map[day_key] = {"date": day_key, "sessions": 0, "conversions": 0}
+
+    for s in month_sessions:
+        dur = int(s.get("duration_sec") or 0)
+        pages = s.get("pages") or []
+        events = s.get("events") or []
+        p_count = len(pages)
+        calls = int(s.get("calls_count") or 0)
+        ctas = int(s.get("cta_count") or 0)
+        leads = int(s.get("leads_count") or 0)
+        has_conv = bool(s.get("has_conversion") or calls > 0 or leads > 0 or ctas > 0)
+
+        total_dur += dur
+        total_pageviews += p_count
+        calls_month += calls
+        cta_month += ctas
+        leads_month += leads
+        if has_conv:
+            converted_sessions += 1
+
+        if p_count <= 1 and dur < 15 and not has_conv:
+            bounces += 1
+
+        src_label = s.get("source_label") or "Прямий захід"
+        source_counts[src_label] = source_counts.get(src_label, 0) + 1
+
+        lp = s.get("landing_page") or (pages[0].get("path") if pages else "/")
+        if lp:
+            landing_counts[lp] = landing_counts.get(lp, 0) + 1
+
+        for p in pages:
+            pth = p.get("path")
+            if pth:
+                page_counts[pth] = page_counts.get(pth, 0) + 1
+
+        for ev in events:
+            ev_path = ev.get("path")
+            if ev_path and ev.get("kind") in {"call_click", "lead_submit", "cta_click"}:
+                page_conversions[ev_path] = page_conversions.get(ev_path, 0) + 1
+
+        started_iso = s.get("started_at")
+        if started_iso and started_iso >= two_weeks_start:
+            try:
+                dt_kyiv = datetime.fromisoformat(started_iso.replace("Z", "+00:00")).astimezone(kyiv_tz)
+                d_key = dt_kyiv.strftime("%Y-%m-%d")
+                if d_key in daily_map:
+                    daily_map[d_key]["sessions"] += 1
+                    if has_conv:
+                        daily_map[d_key]["conversions"] += 1
+            except Exception:
+                pass
+
+    avg_duration = round(total_dur / total_month_sessions) if total_month_sessions else 0
+    bounce_rate = round((bounces / total_month_sessions) * 100) if total_month_sessions else 0
+    conversion_rate = round((converted_sessions / total_month_sessions) * 100, 1) if total_month_sessions else 0
+
+    top_pages = [
+        {
+            "path": path,
+            "count": count,
+            "conversions": page_conversions.get(path, 0),
+        }
+        for path, count in sorted(page_counts.items(), key=lambda x: x[1], reverse=True)[:15]
+    ]
+
+    top_landing_pages = [
+        {"path": path, "count": count}
+        for path, count in sorted(landing_counts.items(), key=lambda x: x[1], reverse=True)[:10]
+    ]
+
+    sources = [
+        {"source": src, "count": count}
+        for src, count in sorted(source_counts.items(), key=lambda x: x[1], reverse=True)[:10]
+    ]
 
     return {
         "total": total,
@@ -641,8 +743,16 @@ async def analytics_overview():
         "week": week,
         "online": online,
         "avg_duration": avg_duration,
-        "pageviews_month": pageviews,
-        "top_pages": [{"path": r["_id"], "count": r["count"]} for r in top_pages_raw],
+        "bounce_rate": bounce_rate,
+        "pageviews_month": total_pageviews,
+        "calls_month": calls_month,
+        "cta_month": cta_month,
+        "leads_month": leads_month,
+        "conversion_rate": conversion_rate,
+        "daily_14d": list(daily_map.values()),
+        "sources": sources,
+        "top_landing_pages": top_landing_pages,
+        "top_pages": top_pages,
     }
 
 
@@ -650,10 +760,37 @@ async def analytics_overview():
 async def analytics_visitors():
     docs = await db.analytics_sessions.find(
         {},
-        {"_id": 0, "id": 1, "ip": 1, "device": 1, "started_at": 1, "last_seen": 1, "duration_sec": 1, "pages": 1, "lang": 1},
+        {
+            "_id": 0,
+            "id": 1,
+            "ip": 1,
+            "device": 1,
+            "started_at": 1,
+            "last_seen": 1,
+            "duration_sec": 1,
+            "pages": 1,
+            "events": 1,
+            "calls_count": 1,
+            "cta_count": 1,
+            "leads_count": 1,
+            "has_conversion": 1,
+            "source_label": 1,
+            "utm_source": 1,
+            "utm_campaign": 1,
+            "gclid": 1,
+            "referrer": 1,
+            "landing_page": 1,
+            "lang": 1,
+        },
     ).sort("last_seen", -1).to_list(100)
     for d in docs:
-        d["pages_count"] = len(d.get("pages") or [])
+        pages = d.get("pages") or []
+        d["pages_count"] = len(pages)
+        d["calls_count"] = int(d.get("calls_count") or 0)
+        d["leads_count"] = int(d.get("leads_count") or 0)
+        d["source_label"] = d.get("source_label") or "Прямий захід"
+        d["landing_page"] = d.get("landing_page") or (pages[0].get("path") if pages else "/")
+        d["is_bounce"] = d["pages_count"] <= 1 and int(d.get("duration_sec") or 0) < 15 and not d.get("has_conversion")
     return docs
 
 

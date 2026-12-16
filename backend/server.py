@@ -13,7 +13,7 @@ from typing import Optional
 from admin_routes import admin_router, normalize_seo
 from agent import agent_router, cron_router
 from agent_extras import track_router
-from analytics import client_ip, is_bot, track_beat, track_pageview
+from analytics import client_ip, is_bot, track_beat, track_event, track_pageview
 from authlib import (
     get_current_user,
     issue_auth_tokens,
@@ -245,11 +245,25 @@ class TrackPageview(BaseModel):
     sid: str = Field(min_length=8, max_length=64)
     path: str = Field(min_length=1, max_length=200)
     lang: Optional[str] = ""
+    referrer: Optional[str] = ""
+    utm_source: Optional[str] = ""
+    utm_medium: Optional[str] = ""
+    utm_campaign: Optional[str] = ""
+    utm_term: Optional[str] = ""
+    gclid: Optional[str] = ""
 
 
 class TrackBeat(BaseModel):
     sid: str = Field(min_length=8, max_length=64)
     seconds: int = Field(default=0, ge=0)
+
+
+class TrackEvent(BaseModel):
+    sid: str = Field(min_length=8, max_length=64)
+    path: str = Field(min_length=1, max_length=200)
+    kind: str = Field(min_length=2, max_length=40)
+    label: Optional[str] = ""
+    lang: Optional[str] = ""
 
 
 @api_router.post("/track/pageview")
@@ -260,7 +274,19 @@ async def track_pageview_ep(payload: TrackPageview, request: Request, background
     if is_bot(ua):
         return {"ok": True}
     background_tasks.add_task(
-        track_pageview, db, sid=payload.sid, path=payload.path, ip=client_ip(request), ua=ua, lang=payload.lang or ""
+        track_pageview,
+        db,
+        sid=payload.sid,
+        path=payload.path,
+        ip=client_ip(request),
+        ua=ua,
+        lang=payload.lang or "",
+        referrer=payload.referrer or "",
+        utm_source=payload.utm_source or "",
+        utm_medium=payload.utm_medium or "",
+        utm_campaign=payload.utm_campaign or "",
+        utm_term=payload.utm_term or "",
+        gclid=payload.gclid or "",
     )
     return {"ok": True}
 
@@ -271,6 +297,25 @@ async def track_beat_ep(payload: TrackBeat, request: Request, background_tasks: 
     if is_bot(ua):
         return {"ok": True}
     background_tasks.add_task(track_beat, db, sid=payload.sid, seconds=payload.seconds)
+    return {"ok": True}
+
+
+@api_router.post("/track/event")
+async def track_event_ep(payload: TrackEvent, request: Request, background_tasks: BackgroundTasks):
+    if not payload.path.startswith("/") or payload.path.startswith("/admin"):
+        return {"ok": True}
+    ua = request.headers.get("user-agent", "")
+    if is_bot(ua):
+        return {"ok": True}
+    background_tasks.add_task(
+        track_event,
+        db,
+        sid=payload.sid,
+        path=payload.path,
+        kind=payload.kind,
+        label=payload.label or "",
+        lang=payload.lang or "",
+    )
     return {"ok": True}
 
 
