@@ -11,6 +11,22 @@ export const SITE_ORIGIN = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://www.elite-master.com.ua"
 ).replace(/\/$/, "");
 
+export function resolvePublicMediaUrl(url) {
+  if (!url) return "";
+  const str = String(url).trim();
+  const railwayMediaMatch = str.match(/^https?:\/\/[^/]+\/api\/(media\/.+)$/i);
+  if (railwayMediaMatch) {
+    return `${SITE_ORIGIN}/api/${railwayMediaMatch[1]}`;
+  }
+  if (str.startsWith("/api/")) {
+    return `${SITE_ORIGIN}${str}`;
+  }
+  if (str.startsWith("/")) {
+    return `${SITE_ORIGIN}${str}`;
+  }
+  return str;
+}
+
 export function resolveMediaUrl(url) {
   if (!url) return "";
   if (url.startsWith("http://") || url.startsWith("https://")) return url;

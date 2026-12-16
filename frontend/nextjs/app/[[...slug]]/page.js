@@ -6,7 +6,7 @@ import {
   getPageBySlug,
   getSiteSettings,
   pickLang,
-  resolveMediaUrl,
+  resolvePublicMediaUrl,
   SITE_ORIGIN,
 } from "@/lib/site-api";
 
@@ -19,18 +19,23 @@ function extractSeo(page, settings, lang = "ua") {
   const legacyDesc =
     typeof seo.description === "object" ? pickLang(seo.description, lang) : seo.description;
 
-  const title =
+  const brand = pickLang(settings?.brand, lang) || "Elite Master";
+  const rawTitle =
     langSeo.title ||
     legacyTitle ||
     pickLang(page?.title, lang) ||
-    pickLang(settings?.brand, lang) ||
-    "Elite Master";
+    brand;
+
+  const escapedBrand = brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const title = String(rawTitle)
+    .replace(new RegExp(`\s*[|—–-]\s*(?:${escapedBrand}|Elite\s*Master)\s*$`, "i"), "")
+    .trim() || brand;
 
   const description =
     langSeo.description || legacyDesc || pickLang(settings?.tagline, lang) || "";
 
   const heroBlock = Array.isArray(page?.blocks) ? page.blocks.find((b) => b?.image) : null;
-  const ogImage = resolveMediaUrl(heroBlock?.image || "");
+  const ogImage = resolvePublicMediaUrl(heroBlock?.image || "");
 
   return { title, description, ogImage };
 }
@@ -59,10 +64,16 @@ export async function generateMetadata({ params, searchParams }) {
       title,
       description,
       url: canonicalUrl,
-      siteName: pickLang(settings?.brand, lang) || "Elite Master",
+      siteName: brand,
       locale: lang === "ru" ? "ru_UA" : "uk_UA",
       type: "website",
       ...(ogImage ? { images: [{ url: ogImage }] } : {}),
+    },
+    twitter: {
+      card: ogImage ? "summary_large_image" : "summary",
+      title,
+      description,
+      ...(ogImage ? { images: [ogImage] } : {}),
     },
   };
 }
