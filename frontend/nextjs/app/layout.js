@@ -1,6 +1,8 @@
 import "./globals.css";
+import { Suspense } from "react";
 import { Manrope, Cormorant_Garamond } from "next/font/google";
 import CustomCodeClient from "@/components/CustomCodeClient";
+import VisitorTracker from "@/components/VisitorTracker";
 import { SITE_ORIGIN, getSiteSettings, pickLang } from "@/lib/site-api";
 
 const manrope = Manrope({
@@ -66,6 +68,9 @@ export default async function RootLayout({ children }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        <Suspense fallback={null}>
+          <VisitorTracker />
+        </Suspense>
         <CustomCodeClient settings={settings} />
         {children}
       </body>

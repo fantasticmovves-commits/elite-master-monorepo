@@ -52,6 +52,7 @@ export async function generateMetadata({ params, searchParams }) {
     return { title: "Сторінку не знайдено — Elite Master" };
   }
 
+  const brand = pickLang(settings?.brand, lang) || "Elite Master";
   const { title, description, ogImage } = extractSeo(page, settings, lang);
   const canonicalPath = slugParts.length ? `/${slugParts.join("/")}` : "/";
   const canonicalUrl = `${SITE_ORIGIN}${canonicalPath === "/" ? "" : canonicalPath}`;
