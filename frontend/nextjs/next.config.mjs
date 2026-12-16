@@ -22,6 +22,10 @@ const nextConfig = {
     return {
       beforeFiles: [
         {
+          source: "/api/:path*",
+          destination: `${BACKEND_ORIGIN}/api/:path*`,
+        },
+        {
           source: "/admin",
           destination: `${LEGACY_FRONTEND_ORIGIN}/admin`,
         },
