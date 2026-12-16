@@ -130,6 +130,8 @@ function HeroBlock({ b, lang }) {
                 videoUrl={videoUrl}
                 posterUrl={imgUrl}
                 alt={title.replace(/\n/g, " ")}
+                imageAlt={pickLang(b.imageAlt, lang)}
+                videoAlt={pickLang(b.videoAlt, lang)}
                 className="h-[460px] w-full object-cover sm:h-[540px] lg:h-[592px]"
               />
             </div>

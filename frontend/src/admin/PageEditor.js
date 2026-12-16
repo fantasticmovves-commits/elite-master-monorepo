@@ -1127,10 +1127,20 @@ function BlockBody({ block, update }) {
                     <LangField label="Заголовок ( Enter — новий рядок )" value={block.title || {}} onChange={(v) => u({ title: v })} textarea />
                     <LangField label="Опис" value={block.subtitle || {}} onChange={(v) => u({ subtitle: v })} textarea />
                     <ImageField label="Зображення / обкладинка відео (poster)" value={block.image || ""} onChange={(v) => u({ image: v })} />
+                    <LangField
+                        label="Alt-текст зображення (SEO)"
+                        value={block.imageAlt || {}}
+                        onChange={(v) => u({ imageAlt: v })}
+                    />
                     <HeroVideoField
                         value={block.video || ""}
                         poster={block.image || ""}
                         onChange={(v) => u({ video: v })}
+                    />
+                    <LangField
+                        label="Alt / опис відео (SEO та доступність)"
+                        value={block.videoAlt || {}}
+                        onChange={(v) => u({ videoAlt: v })}
                     />
                     <div className="grid gap-4 sm:grid-cols-2">
                         <LangField label="Напис на кнопці" value={block.ctaLabel || {}} onChange={(v) => u({ ctaLabel: v })} />

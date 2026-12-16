@@ -34,10 +34,17 @@ function extractSeo(page, settings, lang = "ua") {
   const description =
     langSeo.description || legacyDesc || pickLang(settings?.tagline, lang) || "";
 
-  const heroBlock = Array.isArray(page?.blocks) ? page.blocks.find((b) => b?.image) : null;
+  const heroBlock = Array.isArray(page?.blocks)
+    ? page.blocks.find((b) => b?.type === "hero" && (b?.image || b?.video)) ||
+      page.blocks.find((b) => b?.image)
+    : null;
   const ogImage = resolvePublicMediaUrl(heroBlock?.image || "");
+  const ogImageAlt =
+    pickLang(heroBlock?.imageAlt, lang) ||
+    pickLang(heroBlock?.videoAlt, lang) ||
+    title;
 
-  return { title, description, ogImage };
+  return { title, description, ogImage, ogImageAlt };
 }
 
 export async function generateMetadata({ params, searchParams }) {
@@ -53,7 +60,7 @@ export async function generateMetadata({ params, searchParams }) {
   }
 
   const brand = pickLang(settings?.brand, lang) || "Elite Master";
-  const { title, description, ogImage } = extractSeo(page, settings, lang);
+  const { title, description, ogImage, ogImageAlt } = extractSeo(page, settings, lang);
   const canonicalPath = slugParts.length ? `/${slugParts.join("/")}` : "/";
   const canonicalUrl = `${SITE_ORIGIN}${canonicalPath === "/" ? "" : canonicalPath}`;
 
@@ -68,13 +75,13 @@ export async function generateMetadata({ params, searchParams }) {
       siteName: brand,
       locale: lang === "ru" ? "ru_UA" : "uk_UA",
       type: "website",
-      ...(ogImage ? { images: [{ url: ogImage }] } : {}),
+      ...(ogImage ? { images: [{ url: ogImage, alt: ogImageAlt }] } : {}),
     },
     twitter: {
       card: ogImage ? "summary_large_image" : "summary",
       title,
       description,
-      ...(ogImage ? { images: [ogImage] } : {}),
+      ...(ogImage ? { images: [{ url: ogImage, alt: ogImageAlt }] } : {}),
     },
   };
 }

@@ -11,9 +11,14 @@ export default function HeroVideoMedia({
   videoUrl,
   posterUrl,
   alt = "Elite Master",
+  imageAlt = "",
+  videoAlt = "",
   className = "h-full w-full object-cover",
 }) {
   const [canLoadVideo, setCanLoadVideo] = useState(false);
+
+  const resolvedImgAlt = (imageAlt || alt || "Elite Master").trim();
+  const resolvedVidAlt = (videoAlt || imageAlt || alt || "Elite Master").trim();
 
   useEffect(() => {
     if (!videoUrl) return undefined;
@@ -37,7 +42,13 @@ export default function HeroVideoMedia({
 
   if (!videoUrl) {
     return posterUrl ? (
-      <img src={posterUrl} alt={alt} className={className} loading="eager" fetchPriority="high" />
+      <img
+        src={posterUrl}
+        alt={resolvedImgAlt}
+        className={className}
+        loading="eager"
+        fetchPriority="high"
+      />
     ) : null;
   }
 
@@ -46,7 +57,7 @@ export default function HeroVideoMedia({
       {posterUrl ? (
         <img
           src={posterUrl}
-          alt={alt}
+          alt={resolvedImgAlt}
           className={className}
           loading="eager"
           fetchPriority="high"
@@ -61,7 +72,8 @@ export default function HeroVideoMedia({
           loop
           playsInline
           preload="metadata"
-          aria-label={alt}
+          aria-label={resolvedVidAlt}
+          title={resolvedVidAlt}
           className={`${posterUrl ? "absolute inset-0 " : ""}${className}`}
         />
       ) : null}
