@@ -27,10 +27,10 @@ function extractSeo(page, settings, lang = "ua") {
     brand;
 
   const escapedBrand = brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const title = String(rawTitle)
-    .replace(new RegExp(`\s*[|—–-]\s*(?:${escapedBrand}|Elite\s*Master)\s*$`, "i"), "")
-    .trim() || brand;
-
+  const brandToken = `(?:${escapedBrand}|Elite[\s-]+Master)`;
+  let cleaned = String(rawTitle).trim();
+  cleaned = cleaned.replace(new RegExp(`(?:\s*[|—–-]\s*${brandToken})+$`, "gi"), "").trim();
+  const title = cleaned || brand;
   const description =
     langSeo.description || legacyDesc || pickLang(settings?.tagline, lang) || "";
 
