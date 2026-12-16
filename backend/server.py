@@ -73,7 +73,7 @@ async def root():
 
 @api_router.get("/pages")
 async def list_pages():
-    docs = await db.pages.find({"published": True}, {"_id": 0}).sort("order", 1).to_list(500)
+    docs = await db.pages.find({"published": True, "is_preview": {"$ne": True}}, {"_id": 0}).sort("order", 1).to_list(500)
     result = []
     for p in docs:
         item = {
@@ -109,7 +109,7 @@ async def get_settings():
 
 @api_router.get("/sitemap.xml")
 async def sitemap(request: Request):
-    pages = await db.pages.find({"published": True}, {"_id": 0, "slug": 1, "updated_at": 1}).to_list(500)
+    pages = await db.pages.find({"published": True, "is_preview": {"$ne": True}}, {"_id": 0, "slug": 1, "updated_at": 1}).to_list(500)
     posts = await db.posts.find({"published": True}, {"_id": 0, "slug": 1, "updated_at": 1}).to_list(500)
     # Завжди публічний домен сайту (не hostname Railway)
     base = (os.environ.get("PUBLIC_SITE_URL") or os.environ.get("SITE_URL") or "https://www.elite-master.com.ua").rstrip("/")

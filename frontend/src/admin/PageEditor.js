@@ -1265,6 +1265,7 @@ export default function PageEditor() {
     const [selectedTemplateId, setSelectedTemplateId] = useState("");
     const [newTemplateName, setNewTemplateName] = useState("");
     const [templateApplyMode, setTemplateApplyMode] = useState("replace");
+    const [activePreviewUrl, setActivePreviewUrl] = useState("");
 
     const { data } = useQuery({
         queryKey: ["admin-page", id],
@@ -1334,6 +1335,10 @@ export default function PageEditor() {
                       )
                     : prev
             );
+            if (savedPage.published) {
+                setActivePreviewUrl("");
+                toast.info("Тестову сторінку прев’ю автоматично видалено після публікації");
+            }
             qc.invalidateQueries({ queryKey: ["admin-page", id] });
             qc.invalidateQueries({ queryKey: ["admin-pages"] });
             qc.invalidateQueries({ queryKey: ["pages"] });
@@ -1348,6 +1353,48 @@ export default function PageEditor() {
         },
         onError: (e) => toast.error(apiErrorText(e)),
     });
+
+    const openTestPreview = useMutation({
+        mutationFn: async ({ previewWin }) => {
+            const payload = { ...page, category: page?.category || "" };
+            const res = await api.post(`/admin/pages/${id}/preview`, payload);
+            return { data: res.data, previewWin };
+        },
+        onSuccess: ({ data: prevData, previewWin }) => {
+            const basePreviewUrl = prevData?.preview_url || (prevData?.preview_slug ? `/${prevData.preview_slug}` : "");
+            const targetUrl =
+                editorLang === "ru" && basePreviewUrl
+                    ? `/ru${basePreviewUrl}`
+                    : basePreviewUrl;
+            setActivePreviewUrl(targetUrl);
+            if (targetUrl) {
+                if (previewWin && !previewWin.closed) {
+                    previewWin.location.href = targetUrl;
+                } else {
+                    window.open(targetUrl, "_blank", "noopener,noreferrer");
+                }
+            } else if (previewWin && !previewWin.closed) {
+                previewWin.close();
+            }
+            toast.success("Тестову сторінку прев’ю створено (видалиться після публікації матеріалу)");
+        },
+        onError: (e, vars) => {
+            if (vars?.previewWin && !vars.previewWin.closed) {
+                vars.previewWin.close();
+            }
+            toast.error(apiErrorText(e));
+        },
+    });
+
+    const handleOpenTestPreview = () => {
+        const previewWin = window.open("", "_blank");
+        if (previewWin && previewWin.document) {
+            previewWin.document.title = "Створення прев’ю…";
+            previewWin.document.body.innerHTML =
+                "<div style='font-family:system-ui,sans-serif;padding:40px;text-align:center;color:#334155'><h2>Створюємо тестову сторінку прев’ю…</h2><p>Зачекайте 1–2 секунди</p></div>";
+        }
+        openTestPreview.mutate({ previewWin });
+    };
 
     const removePage = useMutation({
         mutationFn: () => api.delete(`/admin/pages/${id}`),
@@ -1506,6 +1553,17 @@ export default function PageEditor() {
                             >
                                 {published ? "live" : "draft"}
                             </span>
+                            {activePreviewUrl && !published ? (
+                                <a
+                                    href={activePreviewUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="rounded-full border border-amber-300 bg-amber-500/10 px-2.5 py-0.5 text-[10.5px] font-semibold text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+                                    data-testid="editor-active-preview-badge"
+                                >
+                                    Тест-прев’ю активне ↗
+                                </a>
+                            ) : null}
                         </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1526,15 +1584,17 @@ export default function PageEditor() {
                                 </button>
                             ))}
                         </div>
-                        <a
-                            href={page.slug === "home" ? "/" : `/${page.slug}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-2 text-[12.5px] font-semibold text-muted-foreground transition-colors hover:border-accent hover:text-accent"
+                        <button
+                            type="button"
+                            onClick={handleOpenTestPreview}
+                            disabled={openTestPreview.isPending}
+                            title="Створити тимчасову тестову сторінку для перегляду (автоматично видалиться після публікації)"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-500/10 px-3.5 py-2 text-[12.5px] font-semibold text-amber-800 transition-colors hover:border-amber-400 hover:bg-amber-500/20 disabled:opacity-60 dark:border-amber-400/30 dark:text-amber-300"
+                            data-testid="editor-test-preview-button"
                         >
-                            <Eye className="h-3.5 w-3.5" />
-                            Перегляд
-                        </a>
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{openTestPreview.isPending ? "Прев’ю…" : "Прев’ю"}</span>
+                        </button>
                         <button
                             type="button"
                             onClick={() => save.mutate({ closeAfter: false })}
