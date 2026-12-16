@@ -36,26 +36,66 @@ function normalizePageCategories(raw) {
         .filter(Boolean);
 }
 
+const BLOCK_TEMPLATES_STORAGE_KEY = "em_block_templates_v1";
+
+function readBlockTemplates() {
+    try {
+        const raw = window.localStorage.getItem(BLOCK_TEMPLATES_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function writeBlockTemplates(list) {
+    try {
+        window.localStorage.setItem(BLOCK_TEMPLATES_STORAGE_KEY, JSON.stringify(list));
+    } catch {
+        // ignore storage errors
+    }
+}
+
+function cloneBlocksWithFreshIds(blocks = []) {
+    if (!Array.isArray(blocks)) return [];
+    return blocks.map((b) => {
+        const cloned =
+            typeof structuredClone === "function"
+                ? structuredClone(b)
+                : JSON.parse(JSON.stringify(b || {}));
+        return {
+            ...cloned,
+            id: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `blk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        };
+    });
+}
+
+
 function CreatePageDialog({ categories = [], onCreateCategory }) {
     const qc = useQueryClient();
     const [open, setOpen] = useState(false);
-    const [form, setForm] = useState({ slug: "", titleUa: "", titleRu: "", category: "" });
+    const [form, setForm] = useState({ slug: "", titleUa: "", titleRu: "", category: "", templateId: "" });
     const [newCatName, setNewCatName] = useState("");
     const [addingCat, setAddingCat] = useState(false);
+    const blockTemplates = useMemo(() => (open ? readBlockTemplates() : []), [open]);
 
     const create = useMutation({
-        mutationFn: () =>
-            api.post("/admin/pages", {
+        mutationFn: () => {
+            const chosenTpl = blockTemplates.find((t) => t.id === form.templateId);
+            const initialBlocks = chosenTpl ? cloneBlocksWithFreshIds(chosenTpl.blocks) : [];
+            return api.post("/admin/pages", {
                 slug: form.slug.trim().toLowerCase(),
                 title: { ua: form.titleUa, ru: form.titleRu },
                 navLabel: { ua: form.titleUa, ru: form.titleRu },
                 category: form.category || "",
+                blocks: initialBlocks,
                 published: false,
-            }),
+            });
+        },
         onSuccess: () => {
             qc.invalidateQueries({ queryKey: ["admin-pages"] });
             setOpen(false);
-            setForm({ slug: "", titleUa: "", titleRu: "", category: "" });
+            setForm({ slug: "", titleUa: "", titleRu: "", category: "", templateId: "" });
             setNewCatName("");
             setAddingCat(false);
             toast.success("Сторінку створено");
@@ -160,6 +200,24 @@ function CreatePageDialog({ categories = [], onCreateCategory }) {
                             </div>
                         ) : null}
                     </div>
+                    {blockTemplates.length > 0 ? (
+                        <div className="space-y-1.5">
+                            <Label>Шаблон послідовності блоків (необов'язково)</Label>
+                            <select
+                                value={form.templateId}
+                                onChange={(e) => setForm({ ...form, templateId: e.target.value })}
+                                className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-[14px]"
+                                data-testid="create-page-template-select"
+                            >
+                                <option value="">Порожня сторінка (без шаблону)</option>
+                                {blockTemplates.map((tpl) => (
+                                    <option key={tpl.id} value={tpl.id}>
+                                        {tpl.name} ({(tpl.blocks || []).length} блоків)
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    ) : null}
                     <button
                         onClick={() => create.mutate()}
                         disabled={create.isPending || !form.slug}

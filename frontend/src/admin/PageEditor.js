@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Copy, Eye, GripVertical, Layers, LayoutGrid, Plus, Save, Settings2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BookmarkPlus, CheckCircle2, Copy, Eye, GripVertical, Layers, LayoutGrid, Plus, Save, Settings2, SlidersHorizontal, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorText } from "@/api";
 import { useSettings } from "@/hooks/useSiteData";
@@ -1211,6 +1211,41 @@ function BlockBody({ block, update }) {
     }
 }
 
+const BLOCK_TEMPLATES_STORAGE_KEY = "em_block_templates_v1";
+
+function readBlockTemplates() {
+    try {
+        const raw = window.localStorage.getItem(BLOCK_TEMPLATES_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function writeBlockTemplates(list) {
+    try {
+        window.localStorage.setItem(BLOCK_TEMPLATES_STORAGE_KEY, JSON.stringify(list));
+    } catch {
+        // ignore storage errors
+    }
+}
+
+function cloneBlocksWithFreshIds(blocks = []) {
+    if (!Array.isArray(blocks)) return [];
+    return blocks.map((b) => {
+        const cloned =
+            typeof structuredClone === "function"
+                ? structuredClone(b)
+                : JSON.parse(JSON.stringify(b || {}));
+        return {
+            ...cloned,
+            id: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `blk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        };
+    });
+}
+
+
 export default function PageEditor() {
     const { id } = useParams();
     const location = useLocation();
@@ -1226,6 +1261,10 @@ export default function PageEditor() {
     const [seoOpen, setSeoOpen] = useState(false);
     const [dragIdx, setDragIdx] = useState(null);
     const [dragOverIdx, setDragOverIdx] = useState(null);
+    const [blockTemplates, setBlockTemplates] = useState(() => readBlockTemplates());
+    const [selectedTemplateId, setSelectedTemplateId] = useState("");
+    const [newTemplateName, setNewTemplateName] = useState("");
+    const [templateApplyMode, setTemplateApplyMode] = useState("replace");
 
     const { data } = useQuery({
         queryKey: ["admin-page", id],
@@ -1362,6 +1401,60 @@ export default function PageEditor() {
         next.splice(toIndex, 0, moved);
         set({ blocks: next });
         setActiveBlock(toIndex);
+    };
+
+    const handleSaveSequenceTemplate = () => {
+        const currentBlocks = page?.blocks || [];
+        if (!currentBlocks.length) {
+            toast.error("Додайте хоча б один блок перед збереженням шаблону");
+            return;
+        }
+        const defaultTitle =
+            newTemplateName.trim() ||
+            `Шаблон: ${page?.title?.ua || page?.title?.ru || page?.slug || "Сторінка"} (${currentBlocks.length} бл.)`;
+        const newTpl = {
+            id: `tpl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            name: defaultTitle,
+            blockTypes: currentBlocks.map((b) => b.type),
+            blocks: cloneBlocksWithFreshIds(currentBlocks),
+            updatedAt: new Date().toISOString(),
+        };
+        const updated = [newTpl, ...blockTemplates];
+        setBlockTemplates(updated);
+        writeBlockTemplates(updated);
+        setSelectedTemplateId(newTpl.id);
+        setNewTemplateName("");
+        toast.success(`Шаблон «${newTpl.name}» збережено`);
+    };
+
+    const handleApplySequenceTemplate = () => {
+        const tpl = blockTemplates.find((t) => t.id === selectedTemplateId);
+        if (!tpl || !Array.isArray(tpl.blocks) || !tpl.blocks.length) {
+            toast.error("Оберіть шаблон послідовності блоків");
+            return;
+        }
+        const cloned = cloneBlocksWithFreshIds(tpl.blocks);
+        if (templateApplyMode === "append") {
+            const existingBlocks = page?.blocks || [];
+            const next = [...existingBlocks, ...cloned];
+            set({ blocks: next });
+            setActiveBlock(existingBlocks.length);
+            toast.success(`Додано ${cloned.length} блоків із шаблону «${tpl.name}»`);
+        } else {
+            set({ blocks: cloned });
+            setActiveBlock(0);
+            toast.success(`Застосовано послідовність (${cloned.length} блоків) із шаблону «${tpl.name}»`);
+        }
+    };
+
+    const handleDeleteSequenceTemplate = (tplId) => {
+        const updated = blockTemplates.filter((t) => t.id !== tplId);
+        setBlockTemplates(updated);
+        writeBlockTemplates(updated);
+        if (selectedTemplateId === tplId) {
+            setSelectedTemplateId("");
+        }
+        toast.success("Шаблон видалено");
     };
 
     const blocks = page.blocks || [];
@@ -1562,7 +1655,96 @@ export default function PageEditor() {
                         </h2>
                         <span className="text-[12px] text-muted-foreground">· мова: <strong className="text-foreground">{editorLang.toUpperCase()}</strong></span>
                     </div>
+                    <span className="text-[11.5px] text-muted-foreground">
+                        Перетягуйте картки мишкою або застосуйте готовий шаблон послідовності
+                    </span>
                 </div>
+
+                {/* Шаблони послідовності блоків */}
+                <section className="admin-card p-4 space-y-3" data-testid="block-sequence-templates-panel">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <Layers className="h-4 w-4 text-indigo-600" />
+                            <h3 className="text-[13px] font-bold">Шаблони послідовності блоків</h3>
+                            <span className="rounded-full bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                {blockTemplates.length} збережено
+                            </span>
+                        </div>
+                        <span className="text-[11.5px] text-muted-foreground">
+                            Зберігає точний порядок і тип блоків для швидкого застосування на інших матеріалах
+                        </span>
+                    </div>
+
+                    <div className="grid gap-3 lg:grid-cols-2">
+                        {/* Застосувати шаблон */}
+                        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-muted/30 p-3">
+                            <select
+                                value={selectedTemplateId}
+                                onChange={(e) => setSelectedTemplateId(e.target.value)}
+                                className="min-w-[190px] flex-1 rounded-xl border border-input bg-background px-3 py-2 text-[12.5px]"
+                                data-testid="apply-template-select"
+                            >
+                                <option value="">Оберіть шаблон послідовності…</option>
+                                {blockTemplates.map((tpl) => (
+                                    <option key={tpl.id} value={tpl.id}>
+                                        {tpl.name} ({(tpl.blocks || []).length} блоків)
+                                    </option>
+                                ))}
+                            </select>
+                            <select
+                                value={templateApplyMode}
+                                onChange={(e) => setTemplateApplyMode(e.target.value)}
+                                className="rounded-xl border border-input bg-background px-2.5 py-2 text-[12px]"
+                                aria-label="Режим застосування шаблону"
+                                data-testid="apply-template-mode-select"
+                            >
+                                <option value="replace">Замінити блоки</option>
+                                <option value="append">Додати в кінець</option>
+                            </select>
+                            <button
+                                type="button"
+                                onClick={handleApplySequenceTemplate}
+                                disabled={!selectedTemplateId}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-[12.5px] font-bold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:opacity-40"
+                                data-testid="apply-template-button"
+                            >
+                                <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                Застосувати
+                            </button>
+                            {selectedTemplateId ? (
+                                <button
+                                    type="button"
+                                    onClick={() => handleDeleteSequenceTemplate(selectedTemplateId)}
+                                    title="Видалити обраний шаблон"
+                                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-rose-200 bg-white text-rose-500 hover:bg-rose-50"
+                                    data-testid="delete-template-button"
+                                >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                            ) : null}
+                        </div>
+
+                        {/* Зберегти поточну послідовність як шаблон */}
+                        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-muted/30 p-3">
+                            <Input
+                                value={newTemplateName}
+                                onChange={(e) => setNewTemplateName(e.target.value)}
+                                placeholder="Назва шаблону (напр. Сторінка району)"
+                                className="min-w-[180px] flex-1 bg-background text-[12.5px]"
+                                data-testid="save-template-name-input"
+                            />
+                            <button
+                                type="button"
+                                onClick={handleSaveSequenceTemplate}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-indigo-300 bg-white px-4 py-2 text-[12.5px] font-bold text-indigo-700 shadow-sm transition-colors hover:bg-indigo-50 dark:border-white/15 dark:bg-white/10 dark:text-indigo-200"
+                                data-testid="save-template-button"
+                            >
+                                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                Зберегти шаблон
+                            </button>
+                        </div>
+                    </div>
+                </section>
 
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="blocks-bento-grid">
                     {blocks.map((block, idx) => {
