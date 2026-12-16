@@ -213,17 +213,13 @@ export default function FooterCategoriesInteractive({
     return { groups: [], hasExplicitFooterCats: false };
   }, [effectiveSettings, pages, localCats, localAssignments, lang]);
 
-  // Якщо категорії явно додані у футер (hasExplicitFooterCats) і користувач їх не згорнув вручну,
-  // показуємо першу (або обрану) категорію одразу розгорнутою з матеріалами та описами.
+  // Блок категорій за замовчуванням закритий і відкривається лише після натискання на назву категорії.
   const effectiveActiveId = useMemo(() => {
     if (activeCatId && groups.some((g) => g.id === activeCatId)) {
       return activeCatId;
     }
-    if (hasExplicitFooterCats && !collapsedManually && groups.length > 0) {
-      return groups[0].id;
-    }
     return null;
-  }, [activeCatId, groups, hasExplicitFooterCats, collapsedManually]);
+  }, [activeCatId, groups]);
 
   const activeGroup = useMemo(
     () => groups.find((g) => g.id === effectiveActiveId) || null,
@@ -305,11 +301,7 @@ export default function FooterCategoriesInteractive({
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#0A44CA]">
               {sectionTitle}
             </p>
-            <p className="text-[12.5px] text-[#5C5D60]">
-              {lang === "ru"
-                ? "Выберите категорию, чтобы посмотреть материалы и их краткое описание"
-                : "Оберіть категорію, щоб переглянути матеріали та їхній короткий опис"}
-            </p>
+
           </div>
         </div>
 
@@ -392,11 +384,7 @@ export default function FooterCategoriesInteractive({
                       <Sparkles className="h-3 w-3" aria-hidden="true" />
                       {activeGroup.name}
                     </span>
-                    <span className="text-[12.5px] font-medium text-[#5C5D60]">
-                      {lang === "ru"
-                        ? `Материалов в разделе: ${activeGroup.items.length}`
-                        : `Матеріалів у розділі: ${activeGroup.items.length}`}
-                    </span>
+
                   </div>
                   {activeGroup.description ? (
                     <p className="max-w-2xl text-[13px] leading-relaxed text-[#5C5D60]">
