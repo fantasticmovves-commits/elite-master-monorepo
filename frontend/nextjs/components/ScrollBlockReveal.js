@@ -22,11 +22,14 @@ export default function ScrollBlockReveal({ children, immediate = false, index =
         return;
       }
 
-      const rect = el.getBoundingClientRect();
-      if (rect.top < window.innerHeight * 0.88) {
-        setVisible(true);
-        return;
-      }
+      window.requestAnimationFrame(() => {
+        if (!ref.current) return;
+        const rect = ref.current.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.88) {
+          reveal();
+          observer.disconnect();
+        }
+      });
     }
 
     let revealed = false;

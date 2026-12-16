@@ -12,6 +12,9 @@ const BACKEND_ORIGIN = (
 ).replace(/\/+$/, "");
 
 const nextConfig = {
+  experimental: {
+    inlineCss: true,
+  },
   images: {
     unoptimized: true,
   },

@@ -476,8 +476,12 @@ export default function CustomCodeClient({ settings = {} }) {
         if (lbl.style.getPropertyValue("display") !== "inline") {
           lbl.style.setProperty("display", "inline", "important");
         }
-        lbl.style.setProperty("visibility", "visible", "important");
-        lbl.style.setProperty("opacity", "1", "important");
+        if (lbl.style.getPropertyValue("visibility") !== "visible") {
+          lbl.style.setProperty("visibility", "visible", "important");
+        }
+        if (lbl.style.getPropertyValue("opacity") !== "1") {
+          lbl.style.setProperty("opacity", "1", "important");
+        }
       });
     };
 
