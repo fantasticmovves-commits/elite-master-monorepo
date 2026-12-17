@@ -1,0 +1,20 @@
+/* Fix white/unreadable text inside executed plan cards in Agent Chat (normal & fullscreen) */
+.em-chat .em-plan-card,
+.em-chat [data-testid*="plan"],
+.em-full .em-plan-card,
+.em-full [data-testid*="plan"] {
+  color: #191b20;
+}
+
+.em-chat [data-testid*="plan"] pre,
+.em-chat [data-testid*="plan"] code,
+.em-chat [data-testid*="plan"] p,
+.em-chat [data-testid*="plan"] div,
+.em-chat [data-testid*="plan"] span,
+.em-full [data-testid*="plan"] pre,
+.em-full [data-testid*="plan"] code,
+.em-full [data-testid*="plan"] p,
+.em-full [data-testid*="plan"] div,
+.em-full [data-testid*="plan"] span {
+  color: #191b20;
+}
