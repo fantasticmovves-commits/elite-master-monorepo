@@ -484,7 +484,7 @@ async def _tail_run(run_id: str):
             sent += 1
         if run["done"]:
             return
-        await asyncio.sleep(0.2)
+        await asyncio.sleep(0.08)
 
 
 @agent_router.post("/chat")
@@ -498,18 +498,24 @@ async def agent_chat(payload: ChatReq):
 
 @agent_router.get("/state")
 async def agent_state():
+    competitors_cnt, pending_cnt, tg_ok, agent_cfg = await asyncio.gather(
+        db.agent_competitors.count_documents({"removed": {"$ne": True}}),
+        db.agent_plans.count_documents({"status": "pending"}),
+        tools.telegram_configured(),
+        tools.get_agent_settings(),
+    )
     return {
         "version": AGENT_VERSION,
         "mode": "read-only",
         "model": MODEL.split("/")[-1],
         "llm_configured": bool(os.environ.get("ANTHROPIC_API_KEY")),
         "seo_data_service": None,
-        "competitors": await db.agent_competitors.count_documents({"removed": {"$ne": True}}),
-        "pending_plans": await db.agent_plans.count_documents({"status": "pending"}),
+        "competitors": competitors_cnt,
+        "pending_plans": pending_cnt,
         "allowed_actions": tools.ACTION_TYPES,
         "schedule": "каждый понедельник, 08:00 по Киеву",
-        "telegram_configured": await tools.telegram_configured(),
-        "site_url": (await tools.get_agent_settings())["site_url"],
+        "telegram_configured": tg_ok,
+        "site_url": agent_cfg["site_url"],
     }
 
 
@@ -519,12 +525,21 @@ async def agent_sessions():
 
 
 @agent_router.get("/sessions/{session_id}/messages")
-async def agent_messages(session_id: str):
-    msgs = await db.agent_messages.find({"session_id": session_id}, {"_id": 0}).sort("at", 1).to_list(500)
-    plan_ids = [m["plan_id"] for m in msgs if m.get("plan_id")]
-    plans = {p["id"]: p for p in await db.agent_plans.find({"id": {"$in": plan_ids}}, {"_id": 0}).to_list(200)}
+async def agent_messages(session_id: str, limit: int = 120):
+    safe_limit = max(20, min(int(limit or 120), 400))
+    recent_desc = (
+        await db.agent_messages.find({"session_id": session_id}, {"_id": 0})
+        .sort("at", -1)
+        .to_list(safe_limit)
+    )
+    msgs = list(reversed(recent_desc))
+    plan_ids = list({m["plan_id"] for m in msgs if m.get("plan_id")})
+    plans = {}
+    if plan_ids:
+        plan_docs = await db.agent_plans.find({"id": {"$in": plan_ids}}, {"_id": 0}).to_list(len(plan_ids))
+        plans = {p["id"]: p for p in plan_docs}
     for m in msgs:
-        m["plan"] = plans.get(m.get("plan_id"))
+        m["plan"] = plans.get(m.get("plan_id")) if m.get("plan_id") else None
     return msgs
 
 
@@ -648,14 +663,22 @@ async def _collect_competitor(comp: dict) -> dict:
 
 async def generate_report(report_id: str, trigger: str) -> None:
     try:
-        competitors = await tools.list_competitors()
-        collected = await asyncio.gather(*[_collect_competitor(c) for c in competitors[:8]])
-        site_url = (await tools.get_agent_settings())["site_url"]
-        robot = await tools.robot_check(site_url) if site_url else None
+        competitors, agent_cfg = await asyncio.gather(
+            tools.list_competitors(),
+            tools.get_agent_settings(),
+        )
+        site_url = agent_cfg["site_url"]
+        collected, our_site, our_stats, kw_cov, robot = await asyncio.gather(
+            asyncio.gather(*[_collect_competitor(c) for c in competitors[:8]]),
+            tools.site_overview(),
+            tools.site_stats(),
+            tools.keyword_coverage(),
+            tools.robot_check(site_url) if site_url else asyncio.sleep(0, result=None),
+        )
         data = {
-            "our_site": await tools.site_overview(),
-            "our_stats_30d": await tools.site_stats(),
-            "keywords_coverage": await tools.keyword_coverage(),
+            "our_site": our_site,
+            "our_stats_30d": our_stats,
+            "keywords_coverage": kw_cov,
             "robot_view_of_live_site": {"verdict": robot.get("verdict"), "checks": robot.get("checks")} if robot else "адрес живого сайта не указан в настройках агента",
             "competitors": list(collected),
         }
