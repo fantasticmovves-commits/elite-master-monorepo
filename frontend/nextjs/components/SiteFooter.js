@@ -20,7 +20,7 @@ import {
   withLangHref,
 } from "@/lib/site-api";
 
-export default function SiteFooter({ settings = {}, pages = [], lang = "ua" }) {
+export default function SiteFooter({ settings = {}, pages = [], pageSlug = "", lang = "ua" }) {
   const districtItem = MENU.find((m) => m.link === "/remont");
   const serviceLinks = districtItem?.children || [];
   const phones = Array.isArray(settings?.phones) ? settings.phones : [];
@@ -57,7 +57,6 @@ export default function SiteFooter({ settings = {}, pages = [], lang = "ua" }) {
       className="relative overflow-hidden border-t border-black/[0.08] bg-gradient-to-b from-[#F8FAFF] via-white to-[#F4F7FC]"
       data-testid="site-footer"
     >
-      {/* Декоративні м'які світлові плями у стилі сучасного editorial bento */}
       <div
         className="pointer-events-none absolute -left-24 top-0 h-72 w-72 rounded-full bg-[#0A44CA]/[0.05] blur-3xl"
         aria-hidden="true"
@@ -68,9 +67,7 @@ export default function SiteFooter({ settings = {}, pages = [], lang = "ua" }) {
       />
 
       <div className="relative mx-auto max-w-[1200px] px-6 py-14 md:px-10 md:py-16">
-        {/* Верхня Bento-сітка футера */}
         <div className="grid gap-5 lg:grid-cols-[1.15fr_1.05fr_1.15fr]">
-          {/* 1. Брендова картка зі статусом та швидкою заявкою */}
           <div className="flex flex-col justify-between rounded-[28px] border border-black/[0.07] bg-white/90 p-6 shadow-[0_14px_40px_rgba(15,23,42,0.04)] backdrop-blur-md sm:p-7">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -114,7 +111,6 @@ export default function SiteFooter({ settings = {}, pages = [], lang = "ua" }) {
             </div>
           </div>
 
-          {/* 2. Картка навігації по послугах */}
           <div className="flex flex-col justify-between rounded-[28px] border border-black/[0.07] bg-white/90 p-6 shadow-[0_14px_40px_rgba(15,23,42,0.04)] backdrop-blur-md sm:p-7">
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -145,7 +141,6 @@ export default function SiteFooter({ settings = {}, pages = [], lang = "ua" }) {
             </div>
           </div>
 
-          {/* 3. Контактна консьєрж-картка */}
           <div className="flex flex-col justify-between rounded-[28px] border border-[#0A44CA]/15 bg-gradient-to-br from-white via-[#F9FBFF] to-[#EEF4FF] p-6 shadow-[0_14px_40px_rgba(10,68,202,0.06)] sm:p-7">
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -232,14 +227,13 @@ export default function SiteFooter({ settings = {}, pages = [], lang = "ua" }) {
           </div>
         </div>
 
-        {/* Інтерактивний SEO-блок категорій матеріалів з вилітаючим списком */}
         <FooterCategoriesInteractive
           settings={settings}
           initialPages={pages}
+          pageSlug={pageSlug}
           lang={lang}
         />
 
-        {/* Нижній бар копірайту */}
         <div className="mt-10 flex flex-col gap-3 border-t border-black/[0.08] pt-6 text-[13px] text-[#5C5D60] sm:flex-row sm:items-center sm:justify-between">
           <p className="font-medium text-[#191B20]/75">
             © {new Date().getFullYear()} Elite Master — сервіс побутової техніки, Київ

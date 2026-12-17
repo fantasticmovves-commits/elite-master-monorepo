@@ -34,17 +34,10 @@ function extractSeo(page, settings, lang = "ua") {
   const description =
     langSeo.description || legacyDesc || pickLang(settings?.tagline, lang) || "";
 
-  const heroBlock = Array.isArray(page?.blocks)
-    ? page.blocks.find((b) => b?.type === "hero" && (b?.image || b?.video)) ||
-      page.blocks.find((b) => b?.image)
-    : null;
+  const heroBlock = Array.isArray(page?.blocks) ? page.blocks.find((b) => b?.image) : null;
   const ogImage = resolvePublicMediaUrl(heroBlock?.image || "");
-  const ogImageAlt =
-    pickLang(heroBlock?.imageAlt, lang) ||
-    pickLang(heroBlock?.videoAlt, lang) ||
-    title;
 
-  return { title, description, ogImage, ogImageAlt };
+  return { title, description, ogImage };
 }
 
 export async function generateMetadata({ params, searchParams }) {
@@ -60,7 +53,7 @@ export async function generateMetadata({ params, searchParams }) {
   }
 
   const brand = pickLang(settings?.brand, lang) || "Elite Master";
-  const { title, description, ogImage, ogImageAlt } = extractSeo(page, settings, lang);
+  const { title, description, ogImage } = extractSeo(page, settings, lang);
   const canonicalPath = slugParts.length ? `/${slugParts.join("/")}` : "/";
   const canonicalUrl = `${SITE_ORIGIN}${canonicalPath === "/" ? "" : canonicalPath}`;
 
@@ -75,13 +68,13 @@ export async function generateMetadata({ params, searchParams }) {
       siteName: brand,
       locale: lang === "ru" ? "ru_UA" : "uk_UA",
       type: "website",
-      ...(ogImage ? { images: [{ url: ogImage, alt: ogImageAlt }] } : {}),
+      ...(ogImage ? { images: [{ url: ogImage }] } : {}),
     },
     twitter: {
       card: ogImage ? "summary_large_image" : "summary",
       title,
       description,
-      ...(ogImage ? { images: [{ url: ogImage, alt: ogImageAlt }] } : {}),
+      ...(ogImage ? { images: [ogImage] } : {}),
     },
   };
 }
@@ -106,7 +99,7 @@ export default async function DynamicSitePage({ params, searchParams }) {
       <main className="flex-1" data-slug={page.slug} data-lang={lang}>
         <BlocksRenderer blocks={blocks} settings={settings} lang={lang} />
       </main>
-      <SiteFooter settings={settings} lang={lang} />
+      <SiteFooter settings={settings} pageSlug={page.slug} lang={lang} />
     </div>
   );
 }

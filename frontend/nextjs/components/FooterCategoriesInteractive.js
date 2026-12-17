@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
   ChevronDown,
@@ -18,6 +19,64 @@ import {
   pickLang,
   withLangHref,
 } from "@/lib/site-api";
+
+const CLUSTER_RULES = [
+  {
+    key: "refrigerator",
+    labelUa: "Холодильники",
+    labelRu: "Холодильники",
+    re: /refrigerator|holodilnik|холодильник|морозил|freezer/i,
+  },
+  {
+    key: "washing",
+    labelUa: "Пральні машини",
+    labelRu: "Стиральные машины",
+    re: /washing|praln|пральн|стирал/i,
+  },
+  {
+    key: "dishwasher",
+    labelUa: "Посудомийки",
+    labelRu: "Посудомойки",
+    re: /dishwash|posudom|посудомийн|посудомоеч/i,
+  },
+  {
+    key: "conditioner",
+    labelUa: "Кондиціонери",
+    labelRu: "Кондиционеры",
+    re: /condit|kondits|кондиціон|кондицион|klimat|клімат/i,
+  },
+];
+
+function detectClusterFromText(text) {
+  const s = String(text || "").trim();
+  if (!s) return "";
+  for (const rule of CLUSTER_RULES) {
+    if (rule.re.test(s)) return rule.key;
+  }
+  return "";
+}
+
+function detectCategoryCluster(cat, items = []) {
+  const explicit = String(cat?.cluster || "").trim().toLowerCase();
+  if (["all", "refrigerator", "washing", "dishwasher", "conditioner"].includes(explicit)) {
+    return explicit;
+  }
+  const fromMeta = detectClusterFromText(`${cat?.id || ""} ${cat?.name || ""} ${cat?.description || ""}`);
+  if (fromMeta) return fromMeta;
+
+  if (Array.isArray(items) && items.length > 0) {
+    const counts = {};
+    for (const it of items) {
+      const c = detectClusterFromText(`${it?.slug || ""} ${it?.href || ""} ${it?.title || ""}`);
+      if (c) counts[c] = (counts[c] || 0) + 1;
+    }
+    const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    if (entries.length && entries[0][1] >= Math.ceil(items.length / 2)) {
+      return entries[0][0];
+    }
+  }
+  return "general";
+}
 
 function slugifyCat(str) {
   return (
@@ -36,7 +95,7 @@ function normalizeCategories(raw) {
       if (!c) return null;
       if (typeof c === "string") {
         const name = c.trim();
-        return name ? { id: slugifyCat(name), name, description: "" } : null;
+        return name ? { id: slugifyCat(name), name, description: "", cluster: "auto" } : null;
       }
       const name = String(c.name || c.label || c.title || "").trim();
       if (!name) return null;
@@ -44,6 +103,7 @@ function normalizeCategories(raw) {
         id: String(c.id || c.slug || slugifyCat(name)),
         name,
         description: String(c.description || "").trim(),
+        cluster: String(c.cluster || "auto").trim() || "auto",
       };
     })
     .filter(Boolean);
@@ -52,15 +112,17 @@ function normalizeCategories(raw) {
 export default function FooterCategoriesInteractive({
   settings = {},
   initialPages = [],
+  pageSlug = "",
   lang = "ua",
 }) {
+  const pathname = usePathname() || "/";
   const [pages, setPages] = useState(() =>
     Array.isArray(initialPages) ? initialPages : []
   );
   const [localCats, setLocalCats] = useState([]);
   const [localAssignments, setLocalAssignments] = useState({});
   const [activeCatId, setActiveCatId] = useState(null);
-  const [collapsedManually, setCollapsedManually] = useState(false);
+  const [showAllClusters, setShowAllClusters] = useState(false);
   const [query, setQuery] = useState("");
   const containerRef = useRef(null);
   const drawerId = useId();
@@ -132,32 +194,45 @@ export default function FooterCategoriesInteractive({
   }, []);
 
   useEffect(() => {
+    setShowAllClusters(false);
+    setActiveCatId(null);
+  }, [pageSlug, pathname]);
+
+  useEffect(() => {
     if (!activeCatId) return undefined;
     const onKeyDown = (e) => {
       if (e.key === "Escape") {
         setActiveCatId(null);
-        setCollapsedManually(true);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeCatId]);
 
-  const { groups, hasExplicitFooterCats } = useMemo(() => {
+  const pageCluster = useMemo(() => {
+    return detectClusterFromText(`${pageSlug || ""} ${pathname || ""}`);
+  }, [pageSlug, pathname]);
+
+  const { groups, hasClusterFilterApplied } = useMemo(() => {
     const settingsCats = normalizeCategories(effectiveSettings?.page_categories);
     const mergedCatsMap = new Map();
     for (const c of settingsCats) mergedCatsMap.set(c.id, c);
     for (const c of localCats) {
       if (!mergedCatsMap.has(c.id)) {
         mergedCatsMap.set(c.id, c);
-      } else if (c.description && !mergedCatsMap.get(c.id)?.description) {
-        mergedCatsMap.set(c.id, { ...mergedCatsMap.get(c.id), description: c.description });
+      } else {
+        const prev = mergedCatsMap.get(c.id);
+        mergedCatsMap.set(c.id, {
+          ...prev,
+          description: prev.description || c.description || "",
+          cluster: prev.cluster && prev.cluster !== "auto" ? prev.cluster : c.cluster || "auto",
+        });
       }
     }
     const allCats = Array.from(mergedCatsMap.values());
 
     const allowedIds = Array.isArray(effectiveSettings?.footer_category_ids)
-      ? settings.footer_category_ids.filter(Boolean)
+      ? effectiveSettings.footer_category_ids.filter(Boolean)
       : [];
 
     const explicit = allowedIds.length > 0;
@@ -196,24 +271,33 @@ export default function FooterCategoriesInteractive({
     if (visibleCats.length > 0) {
       const grouped = visibleCats.map((cat) => {
         const items = normalizedPages.filter((p) => p.category === cat.id);
+        const cluster = detectCategoryCluster(cat, items);
         return {
           id: cat.id,
           name: cat.name,
           description: cat.description || "",
+          cluster,
           items,
         };
       });
 
       const anyItems = grouped.some((g) => g.items.length > 0);
       if (explicit || anyItems) {
-        return { groups: grouped, hasExplicitFooterCats: explicit };
+        if (pageCluster && !showAllClusters) {
+          const matched = grouped.filter(
+            (g) => g.cluster === pageCluster || g.cluster === "all"
+          );
+          if (matched.length > 0) {
+            return { groups: matched, hasClusterFilterApplied: true };
+          }
+        }
+        return { groups: grouped, hasClusterFilterApplied: false };
       }
     }
 
-    return { groups: [], hasExplicitFooterCats: false };
-  }, [effectiveSettings, pages, localCats, localAssignments, lang]);
+    return { groups: [], hasClusterFilterApplied: false };
+  }, [effectiveSettings, pages, localCats, localAssignments, lang, pageCluster, showAllClusters]);
 
-  // Блок категорій за замовчуванням закритий і відкривається лише після натискання на назву категорії.
   const effectiveActiveId = useMemo(() => {
     if (activeCatId && groups.some((g) => g.id === activeCatId)) {
       return activeCatId;
@@ -267,14 +351,14 @@ export default function FooterCategoriesInteractive({
       ? "Категории материалов и услуг"
       : "Категорії матеріалів та послуг");
 
+  const activeClusterRule = CLUSTER_RULES.find((r) => r.key === pageCluster);
+
   const handleToggleCategory = (catId) => {
     setQuery("");
     if (effectiveActiveId === catId) {
       setActiveCatId(null);
-      setCollapsedManually(true);
     } else {
       setActiveCatId(catId);
-      setCollapsedManually(false);
     }
   };
 
@@ -293,7 +377,7 @@ export default function FooterCategoriesInteractive({
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#0A44CA]/10 text-[#0A44CA]">
             <Layers className="h-4 w-4" aria-hidden="true" />
           </span>
@@ -301,8 +385,27 @@ export default function FooterCategoriesInteractive({
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#0A44CA]">
               {sectionTitle}
             </p>
-
           </div>
+          {pageCluster && activeClusterRule ? (
+            <button
+              type="button"
+              onClick={() => setShowAllClusters((v) => !v)}
+              className="rounded-full border border-[#0A44CA]/20 bg-[#0A44CA]/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-[#0A44CA] transition-colors hover:bg-[#0A44CA] hover:text-white"
+              title={
+                lang === "ru"
+                  ? "Переключить между релевантными категориями и всеми"
+                  : "Перемкнути між релевантними категоріями та всіма"
+              }
+            >
+              {hasClusterFilterApplied
+                ? lang === "ru"
+                  ? `${activeClusterRule.labelRu} · показать все`
+                  : `${activeClusterRule.labelUa} · показати всі`
+                : lang === "ru"
+                  ? "Показаны все · только для раздела"
+                  : "Показано всі · лише для розділу"}
+            </button>
+          ) : null}
         </div>
 
         <div
@@ -356,7 +459,6 @@ export default function FooterCategoriesInteractive({
         </div>
       </div>
 
-      {/* Висувна панель вмісту категорії з описом матеріалів */}
       <div
         id={drawerId}
         className={`grid transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -384,7 +486,6 @@ export default function FooterCategoriesInteractive({
                       <Sparkles className="h-3 w-3" aria-hidden="true" />
                       {activeGroup.name}
                     </span>
-
                   </div>
                   {activeGroup.description ? (
                     <p className="max-w-2xl text-[13px] leading-relaxed text-[#5C5D60]">
@@ -417,7 +518,6 @@ export default function FooterCategoriesInteractive({
                     type="button"
                     onClick={() => {
                       setActiveCatId(null);
-                      setCollapsedManually(true);
                     }}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-[#5C5D60] transition-colors hover:border-[#0A44CA] hover:text-[#0A44CA]"
                     aria-label={lang === "ru" ? "Закрыть список" : "Закрити список"}
@@ -477,7 +577,6 @@ export default function FooterCategoriesInteractive({
         </div>
       </div>
 
-      {/* Повний SEO-індекс категорій та матеріалів у DOM для пошукових систем */}
       <nav
         aria-label={
           lang === "ru"

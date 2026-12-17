@@ -469,10 +469,10 @@ export default function SettingsAdmin() {
                                 <div className="em-set-tile relative space-y-4 rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur" data-testid="footer-categories-settings-card">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
-                            Футер сайту — категорії матеріалів
+                            Футер сайту — категорії матеріалів та прив’язка до техніки
                         </p>
                         <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
-                            Інтерактивне меню + SEO
+                            Авто-кластери + SEO
                         </span>
                     </div>
                     <LangField
@@ -508,9 +508,26 @@ export default function SettingsAdmin() {
                                 : [...selected, id];
                             set({ footer_category_ids: next });
                         };
+                        const setCatCluster = (cid, nextCluster) => {
+                            const updated = cats.map((c) => {
+                                const curId = typeof c === "string" ? c : c.id || c.slug || c.name;
+                                if (curId !== cid) return c;
+                                if (typeof c === "string") {
+                                    return { id: curId, name: c, description: "", cluster: nextCluster };
+                                }
+                                return { ...c, cluster: nextCluster };
+                            });
+                            try {
+                                window.localStorage.setItem("em_page_categories_v1", JSON.stringify(updated));
+                            } catch {
+                                // ignore
+                            }
+                            set({ page_categories: updated });
+                        };
                         const confirmAddFooterCat = () => {
                             const name = String(window.__emFooterNewCatName || "").trim();
                             const desc = String(window.__emFooterNewCatDesc || "").trim();
+                            const cluster = String(window.__emFooterNewCatCluster || "auto").trim() || "auto";
                             if (!name) return;
                             const slug =
                                 name
@@ -522,7 +539,7 @@ export default function SettingsAdmin() {
                             );
                             const nextCats = existing
                                 ? cats
-                                : [...cats, { id: slug, name, description: desc }];
+                                : [...cats, { id: slug, name, description: desc, cluster }];
                             const nextSelected = selected.includes(slug) ? selected : [...selected, slug];
                             try {
                                 window.localStorage.setItem("em_page_categories_v1", JSON.stringify(nextCats));
@@ -536,11 +553,11 @@ export default function SettingsAdmin() {
                         return (
                             <div className="space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <Label>Категорії у футері (додані одразу показуються з матеріалами та описами)</Label>
+                                    <Label>Категорії у футері (автоматично підбираються під сторінку холодильників, пралок тощо або за вибором)</Label>
                                 </div>
-                                <div className="grid gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 sm:grid-cols-[1fr_1.4fr_auto]">
+                                <div className="grid gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 sm:grid-cols-[1fr_1.3fr_165px_auto]">
                                     <Input
-                                        placeholder="Назва категорії (напр. Ремонт холодильників)"
+                                        placeholder="Назва (напр. Холодильники — райони)"
                                         defaultValue=""
                                         onChange={(e) => {
                                             window.__emFooterNewCatName = e.target.value;
@@ -549,7 +566,7 @@ export default function SettingsAdmin() {
                                         data-testid="settings-footer-cat-name-input"
                                     />
                                     <Input
-                                        placeholder="Короткий опис категорії та матеріалів (для футера і SEO)"
+                                        placeholder="Короткий опис категорії (для футера і SEO)"
                                         defaultValue=""
                                         onChange={(e) => {
                                             window.__emFooterNewCatDesc = e.target.value;
@@ -557,34 +574,66 @@ export default function SettingsAdmin() {
                                         className="bg-white text-[13px]"
                                         data-testid="settings-footer-cat-desc-input"
                                     />
+                                    <select
+                                        defaultValue="auto"
+                                        onChange={(e) => {
+                                            window.__emFooterNewCatCluster = e.target.value;
+                                        }}
+                                        className="h-10 rounded-md border border-input bg-white px-2.5 text-[12.5px] text-slate-700"
+                                        data-testid="settings-footer-cat-cluster-select"
+                                    >
+                                        <option value="auto">Авто-підбір</option>
+                                        <option value="refrigerator">Холодильники</option>
+                                        <option value="washing">Пральні машини</option>
+                                        <option value="dishwasher">Посудомийки</option>
+                                        <option value="conditioner">Кондиціонери</option>
+                                        <option value="all">Усі сторінки</option>
+                                    </select>
                                     <button
                                         type="button"
                                         onClick={confirmAddFooterCat}
                                         className="inline-flex items-center justify-center gap-1 rounded-xl bg-accent px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-accent-hover transition-colors"
                                         data-testid="settings-add-footer-category"
                                     >
-                                        + Додати категорію в футер
+                                        + Додати
                                     </button>
                                 </div>
-                                <div className="flex flex-wrap gap-2 pt-1">
+                                <div className="space-y-2 pt-1">
                                     {cats.map((c) => {
                                         const cid = typeof c === "string" ? c : c.id || c.slug || c.name;
                                         const cname = typeof c === "string" ? c : c.name || c.label || cid;
+                                        const ccluster = typeof c === "string" ? "auto" : c.cluster || "auto";
                                         const isOn = selected.includes(cid);
                                         return (
-                                            <button
+                                            <div
                                                 key={cid}
-                                                type="button"
-                                                onClick={() => toggleCat(cid)}
-                                                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-all ${
-                                                    isOn
-                                                        ? "border-accent bg-accent text-white shadow-xs"
-                                                        : "border-slate-200 bg-white text-slate-700 hover:border-accent/45"
-                                                }`}
+                                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2"
                                             >
-                                                {isOn ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-                                                {cname}
-                                            </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleCat(cid)}
+                                                    className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-[12.5px] font-semibold transition-all ${
+                                                        isOn
+                                                            ? "border-accent bg-accent text-white shadow-xs"
+                                                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-accent/45"
+                                                    }`}
+                                                >
+                                                    {isOn ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                                                    {cname}
+                                                </button>
+                                                <select
+                                                    value={ccluster}
+                                                    onChange={(e) => setCatCluster(cid, e.target.value)}
+                                                    className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[12px] text-slate-700"
+                                                >
+                                                    <option value="auto">Авто-підбір</option>
+                                                    <option value="refrigerator">Тільки холодильники</option>
+                                                    <option value="washing">Тільки пральні машини</option>
+                                                    <option value="dishwasher">Тільки посудомийки</option>
+                                                    <option value="conditioner">Тільки кондиціонери</option>
+                                                    <option value="all">Усі сторінки</option>
+                                                </select>
+                                            </div>
                                         );
                                     })}
                                 </div>
