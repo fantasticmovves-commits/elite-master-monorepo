@@ -7,7 +7,7 @@ import { SITE_ORIGIN, getSiteSettings, pickLang } from "@/lib/site-api";
 
 const manrope = Manrope({
   subsets: ["latin", "cyrillic"],
-  weight: ["300", "400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
