@@ -22,8 +22,8 @@ const nextConfig = {
     return {
       beforeFiles: [
         {
-          source: "/api/:path*",
-          destination: `${BACKEND_ORIGIN}/api/:path*`,
+          source: "/api/((?!revalidate(?:$|/)).*)",
+          destination: `${BACKEND_ORIGIN}/api/$1`,
         },
         {
           source: "/admin",
@@ -40,8 +40,8 @@ const nextConfig = {
       ],
       fallback: [
         {
-          source: "/api/:path*",
-          destination: `${BACKEND_ORIGIN}/api/:path*`,
+          source: "/api/((?!revalidate(?:$|/)).*)",
+          destination: `${BACKEND_ORIGIN}/api/$1`,
         },
       ],
     };

@@ -19,43 +19,50 @@ export async function POST(request) {
   const type = body?.type || "page";
   const paths = Array.isArray(body?.paths) ? body.paths : [];
 
-  if (type === "blog") {
-    revalidateTag("blog");
-    revalidatePath("/blog");
-    revalidatePath("/ru/blog");
-    if (slug) {
-      revalidateTag(`post:${slug}`);
-      revalidatePath(`/blog/${slug}`);
-      revalidatePath(`/ru/blog/${slug}`);
-    }
-  } else if (type === "settings") {
-    revalidateTag("settings");
-    revalidatePath("/", "layout");
-  } else {
-    revalidateTag("pages");
-    revalidateTag("settings");
-    if (slug === "home" || !slug) {
-      revalidatePath("/");
-      revalidatePath("/ru");
+  try {
+    if (type === "blog") {
+      revalidateTag("blog");
+      revalidatePath("/blog");
+      revalidatePath("/ru/blog");
+      if (slug) {
+        revalidateTag(`post:${slug}`);
+        revalidatePath(`/blog/${slug}`);
+        revalidatePath(`/ru/blog/${slug}`);
+      }
+    } else if (type === "settings") {
+      revalidateTag("settings");
+      revalidatePath("/", "layout");
     } else {
-      revalidateTag(`page:${slug}`);
-      revalidatePath(`/${slug}`);
-      revalidatePath(`/ru/${slug}`);
+      revalidateTag("pages");
+      revalidateTag("settings");
+      if (slug === "home" || !slug) {
+        revalidatePath("/");
+        revalidatePath("/ru");
+      } else {
+        revalidateTag(`page:${slug}`);
+        revalidatePath(`/${slug}`);
+        revalidatePath(`/ru/${slug}`);
+      }
     }
-  }
 
-  for (const p of paths) {
-    if (typeof p === "string" && p.startsWith("/")) {
-      revalidatePath(p);
+    for (const p of paths) {
+      if (typeof p === "string" && p.startsWith("/")) {
+        revalidatePath(p);
+      }
     }
-  }
 
-  revalidatePath("/sitemap.xml");
-  return NextResponse.json({
-    ok: true,
-    revalidated: true,
-    type,
-    slug: slug || "home",
-    pathsCount: paths.length,
-  });
+    revalidatePath("/sitemap.xml");
+    return NextResponse.json({
+      ok: true,
+      revalidated: true,
+      type,
+      slug: slug || "home",
+      pathsCount: paths.length,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: String(err?.message || err) },
+      { status: 500 }
+    );
+  }
 }

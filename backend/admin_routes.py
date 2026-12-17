@@ -19,7 +19,11 @@ logger = logging.getLogger(__name__)
 import httpx
 
 
-async def _trigger_revalidate(slug: str | None = None, paths: list[str] | None = None) -> None:
+async def _trigger_revalidate(
+    slug: str | None = None,
+    paths: list[str] | None = None,
+    content_type: str = "page",
+) -> None:
     """Миттєво викликає /api/revalidate на фронтенді Next.js після змін з адмінки."""
     raw_url = (
         os.environ.get("REVALIDATE_URL")
@@ -38,14 +42,14 @@ async def _trigger_revalidate(slug: str | None = None, paths: list[str] | None =
 
     secret = (os.environ.get("REVALIDATE_SECRET") or "").strip()
     route_paths: list[str] = list(paths or [])
-    if slug:
+    if slug and content_type == "page":
         clean_slug = str(slug).strip().strip("/")
         if clean_slug in ("", "home", "index"):
             route_paths.extend(["/", "/ru"])
         else:
             route_paths.extend([f"/{clean_slug}", f"/ru/{clean_slug}"])
 
-    payload: dict = {"paths": route_paths}
+    payload: dict = {"paths": route_paths, "type": content_type}
     if slug:
         payload["slug"] = str(slug).strip().strip("/")
     if secret:
@@ -58,7 +62,7 @@ async def _trigger_revalidate(slug: str | None = None, paths: list[str] | None =
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
             resp = await client.post(endpoint, json=payload, headers=headers)
-            logger.info(f"Revalidate webhook {endpoint} -> {resp.status_code}")
+            logger.info(f"Revalidate webhook {endpoint} ({content_type}) -> {resp.status_code}")
     except Exception as exc:
         logger.warning(f"Revalidate webhook failed ({endpoint}): {exc}")
 
@@ -311,7 +315,7 @@ async def admin_update_settings(settings: SettingsModel):
         {"$set": {**data, "updated_at": _now()}},
         upsert=True,
     )
-    await _trigger_revalidate(paths=["/", "/ru"])
+    await _trigger_revalidate(paths=["/", "/ru"], content_type="settings")
     return {"ok": True}
 
 
@@ -331,7 +335,7 @@ async def admin_update_menus(payload: MenusConfigModel):
         {"$set": {"custom_menus": menus, "updated_at": _now()}},
         upsert=True,
     )
-    await _trigger_revalidate(paths=["/", "/ru"])
+    await _trigger_revalidate(paths=["/", "/ru"], content_type="settings")
     return {"ok": True, "custom_menus": menus}
 
 
@@ -455,7 +459,11 @@ async def admin_create_post(post: PostModel):
         raise HTTPException(status_code=400, detail="Стаття з таким URL вже існує")
     doc = {**post.model_dump(), "slug": slug, "id": str(uuid.uuid4()), "created_at": _now(), "updated_at": _now()}
     await db.posts.insert_one(doc)
-    await _trigger_revalidate(paths=["/blog", "/ru/blog", f"/blog/{slug}", f"/ru/blog/{slug}"])
+    await _trigger_revalidate(
+        slug=slug,
+        paths=["/blog", "/ru/blog", f"/blog/{slug}", f"/ru/blog/{slug}"],
+        content_type="blog",
+    )
     return _clean(doc)
 
 
@@ -471,7 +479,11 @@ async def admin_update_post(post_id: str, post: PostModel):
         raise HTTPException(status_code=400, detail="Стаття з таким URL вже існує")
     await db.posts.update_one({"id": post_id}, {"$set": {**post.model_dump(), "slug": slug, "updated_at": _now()}})
     old_post_slug = (existing.get("slug") or "").strip("/")
-    await _trigger_revalidate(paths=["/blog", "/ru/blog", f"/blog/{slug}", f"/ru/blog/{slug}", f"/blog/{old_post_slug}", f"/ru/blog/{old_post_slug}"])
+    await _trigger_revalidate(
+        slug=slug,
+        paths=["/blog", "/ru/blog", f"/blog/{slug}", f"/ru/blog/{slug}", f"/blog/{old_post_slug}", f"/ru/blog/{old_post_slug}"],
+        content_type="blog",
+    )
     return {"ok": True}
 
 
@@ -482,7 +494,11 @@ async def admin_delete_post(post_id: str):
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Статтю не знайдено")
     d_slug = (deleted_post or {}).get("slug", "")
-    await _trigger_revalidate(paths=["/blog", "/ru/blog", f"/blog/{d_slug}", f"/ru/blog/{d_slug}"])
+    await _trigger_revalidate(
+        slug=d_slug,
+        paths=["/blog", "/ru/blog", f"/blog/{d_slug}", f"/ru/blog/{d_slug}"],
+        content_type="blog",
+    )
     return {"ok": True}
 
 
@@ -802,8 +818,6 @@ async def analytics_visitor_detail(sid: str):
     return doc
 
 
-
-
 # ---------- DevTools live log buffer ----------
 _SERVER_LOG_BUFFER = deque(maxlen=400)
 
@@ -838,7 +852,6 @@ def _ensure_memory_log_handler() -> None:
 
 
 _ensure_memory_log_handler()
-
 
 
 @admin_router.get("/devtools/logs")
