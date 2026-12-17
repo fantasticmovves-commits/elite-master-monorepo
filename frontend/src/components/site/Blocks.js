@@ -42,6 +42,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import Reveal, { EASE, SectionHead } from "@/components/site/Reveal";
 import Marquee from "@/components/site/Marquee";
 import DiscountGame from "@/components/site/DiscountGame";
+import WarrantyCardSite from "@/components/site/WarrantyCardSite";
 import { LeadForm, FormContainer } from "@/components/site/LeadForm";
 import { STR } from "@/i18n";
 import { useLang } from "@/context/LangContext";
@@ -1389,6 +1390,8 @@ const RENDERERS = {
     reviews: ReviewsBlock,
     reviewForm: ReviewFormBlock,
     contacts: ContactsBlock,
+    warrantyCard: WarrantyCardSite,
+    warranty: WarrantyCardSite,
 };
 
 const H1_BLOCKS = ["text", "imageText"];

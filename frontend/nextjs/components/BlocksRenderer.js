@@ -25,6 +25,8 @@ import DiscountGameClient from "./DiscountGameClient";
 import ReviewFormClient from "./ReviewFormClient";
 import ScrollBlockReveal from "./ScrollBlockReveal";
 import HeroVideoMedia from "./HeroVideoMedia";
+import WarrantyCard from "./WarrantyCard";
+import WarrantySection from "./WarrantySection";
 
 const CONTAINER = "mx-auto max-w-[1200px] px-6 md:px-10";
 const isHtml = (s) => typeof s === "string" && /<[a-z][\s\S]*>/i.test(s);
@@ -618,6 +620,16 @@ export default function BlocksRenderer({ blocks = [], settings = {}, lang = "ua"
             break;
           case "reviewForm":
             node = <ReviewFormClient block={b} lang={lang} />;
+            break;
+          case "warrantyCard":
+            node = (
+              <section className="px-6 py-10 md:px-10">
+                <WarrantyCard block={b} lang={lang} />
+              </section>
+            );
+            break;
+          case "warranty":
+            node = <WarrantySection block={b} lang={lang} />;
             break;
           case "form":
             node = (

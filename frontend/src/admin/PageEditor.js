@@ -41,6 +41,8 @@ const BLOCK_TYPES = {
     faq: "Питання та відповіді",
     form: "Форма заявки",
     contacts: "Контактні дані",
+    warrantyCard: "Картка гарантії (окрема, з переливом)",
+    warranty: "Блок гарантії (повний)",
 };
 
 const EMPTY_ITEM = {
@@ -1358,6 +1360,32 @@ function BlockBody({ block, update }) {
                 <div className="space-y-4">
                     <LangField label="Заголовок" value={block.title || {}} onChange={(v) => u({ title: v })} />
                     <p className="text-[13px] text-muted-foreground">Телефони, адресу та години роботи редагуйте в розділі «Налаштування».</p>
+                </div>
+            );
+        case "warrantyCard":
+            return (
+                <div className="space-y-4">
+                    <LangField label="Бейдж (напр. Офіційний сертифікат)" value={block.badge || {}} onChange={(v) => u({ badge: v })} />
+                    <LangField label="Заголовок картки" value={block.title || {}} onChange={(v) => u({ title: v })} />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <LangField label="Термін гарантії (напр. до 12 міс.)" value={block.term || {}} onChange={(v) => u({ term: v })} />
+                        <div className="space-y-1.5">
+                            <Label>Код сертифіката</Label>
+                            <Input value={block.code || "EM-WARRANTY-2026"} onChange={(e) => u({ code: e.target.value })} placeholder="EM-FR-2026" />
+                        </div>
+                    </div>
+                    <LangField label="Що покриває гарантія" value={block.parts || {}} onChange={(v) => u({ parts: v })} textarea />
+                    <LangField label="Примітка знизу" value={block.note || {}} onChange={(v) => u({ note: v })} />
+                </div>
+            );
+        case "warranty":
+            return (
+                <div className="space-y-4">
+                    <LangField label="Заголовок блоку" value={block.title || {}} onChange={(v) => u({ title: v })} />
+                    <LangField label="Підзаголовок" value={block.subtitle || {}} onChange={(v) => u({ subtitle: v })} textarea />
+                    <p className="text-[13px] text-muted-foreground">
+                        Повний блок гарантії з перемикачем техніки (Холодильники, Пральні, Кондиціонери, Посудомийні) та 3D-карткою.
+                    </p>
                 </div>
             );
         default:
