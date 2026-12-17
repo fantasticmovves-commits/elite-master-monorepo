@@ -23,6 +23,7 @@ import {
     Star,
     StickyNote,
     Trash2,
+    Users,
     WashingMachine,
     Wrench,
     X,
@@ -65,19 +66,19 @@ function saveNotes(notes) {
 function detectAppliance(lead) {
     const text = `${lead?.appliance || ""} ${lead?.message || ""}`.toLowerCase();
     if (/холодильн|морозил|фреон|компресор|не морозить|холодильник|морозилка/.test(text)) {
-        return { label: "Холодильник", icon: Refrigerator, tone: "bg-sky-500/10 text-sky-700 border-sky-500/20" };
+        return { label: "Холодильник", icon: Refrigerator, tone: "bg-sky-50 text-sky-700 border-sky-200/70" };
     }
     if (/пральн|барабан|віджим|люк|злив|стиральн|машинка/.test(text)) {
-        return { label: "Пральна машина", icon: WashingMachine, tone: "bg-blue-500/10 text-blue-700 border-blue-500/20" };
+        return { label: "Пральна машина", icon: WashingMachine, tone: "bg-blue-50 text-blue-700 border-blue-200/70" };
     }
     if (/кондиціонер|спліт|кондиционер|охолоджує/.test(text)) {
-        return { label: "Кондиціонер", icon: AirVent, tone: "bg-cyan-500/10 text-cyan-700 border-cyan-500/20" };
+        return { label: "Кондиціонер", icon: AirVent, tone: "bg-cyan-50 text-cyan-700 border-cyan-200/70" };
     }
     if (/посудомийн|посудомоечн/.test(text)) {
-        return { label: "Посудомийна", icon: Wrench, tone: "bg-indigo-500/10 text-indigo-700 border-indigo-500/20" };
+        return { label: "Посудомийна", icon: Wrench, tone: "bg-violet-50 text-violet-700 border-violet-200/70" };
     }
     if (lead?.appliance) {
-        return { label: lead.appliance, icon: Wrench, tone: "bg-slate-500/10 text-slate-700 border-slate-500/20" };
+        return { label: lead.appliance, icon: Wrench, tone: "bg-slate-100 text-slate-700 border-slate-200/80" };
     }
     return null;
 }
@@ -126,12 +127,48 @@ function buildMasterSummary(lead, note = "") {
     return lines.join("\n");
 }
 
+function Tile({ children, className = "", delay = 0, testid }) {
+    return (
+        <div
+            className={`em-an-tile relative overflow-hidden rounded-[22px] border border-slate-200/80 bg-white/90 shadow-[0_10px_40px_rgba(15,23,42,0.06)] backdrop-blur transition-all duration-500 hover:shadow-[0_16px_48px_rgba(15,23,42,0.09)] ${className}`}
+            style={{ animationDelay: `${delay}ms` }}
+            data-testid={testid}
+        >
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white via-transparent to-sky-50/70" />
+            <div className="relative">{children}</div>
+        </div>
+    );
+}
+
+function Metric({ icon: Icon, label, value, hint, accent = "#0ea5e9", delay = 0, testid }) {
+    return (
+        <Tile className="p-4 hover:-translate-y-0.5" delay={delay} testid={testid}>
+            <div className="flex items-start justify-between gap-3">
+                <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">{label}</p>
+                    <p className="mt-2 text-[1.55rem] font-semibold tracking-tight text-slate-900 tabular-nums">{value}</p>
+                    {hint ? <p className="mt-1 text-[12px] text-slate-500">{hint}</p> : null}
+                </div>
+                <div
+                    className="flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-lg"
+                    style={{
+                        background: `linear-gradient(135deg, ${accent}, ${accent}bb)`,
+                        boxShadow: `0 12px 28px ${accent}33`,
+                    }}
+                >
+                    <Icon className="h-5 w-5" />
+                </div>
+            </div>
+        </Tile>
+    );
+}
+
 function LeadsList() {
     const qc = useQueryClient();
     const [tab, setTab] = useState("all");
     const [search, setSearch] = useState("");
-    const [sortBy, setSortBy] = useState("newest"); // newest | urgent | oldest | status
-    const [viewMode, setViewMode] = useState("cards"); // cards | compact
+    const [sortBy, setSortBy] = useState("newest");
+    const [viewMode, setViewMode] = useState("cards");
     const [selectedIds, setSelectedIds] = useState([]);
     const [expandedIds, setExpandedIds] = useState({});
     const [notes, setNotes] = useState(loadNotes);
@@ -260,8 +297,7 @@ function LeadsList() {
 
     return (
         <>
-            {/* Панель пошуку, фільтрів і керування виглядом */}
-            <div className="mt-6 rounded-2xl border border-white/70 bg-white/85 p-3.5 shadow-[0_8px_30px_rgba(15,23,42,0.04)] backdrop-blur-md">
+            <Tile className="p-4" delay={90}>
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="flex flex-wrap items-center gap-1.5" data-testid="leads-filter">
                         {TABS.map((t) => {
@@ -272,18 +308,18 @@ function LeadsList() {
                                     key={t.key}
                                     type="button"
                                     onClick={() => setTab(t.key)}
-                                    className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition-all ${
+                                    className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-all ${
                                         active
-                                            ? "bg-[#0A44CA] text-white shadow-[0_4px_14px_rgba(10,68,202,0.28)]"
-                                            : "bg-[#F4F5F7]/80 text-muted-foreground hover:bg-[#EAECEF] hover:text-foreground"
+                                            ? "bg-slate-900 text-white shadow-sm"
+                                            : "border border-slate-200/80 bg-white text-slate-600 hover:border-sky-300 hover:text-slate-900"
                                     }`}
                                     data-testid={`leads-filter-${t.key}`}
                                 >
-                                    {t.key === "urgent" ? <Flame className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                                    {t.key === "urgent" ? <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" /> : null}
                                     <span>{t.label}</span>
                                     <span
-                                        className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-none ${
-                                            active ? "bg-white/20 text-white" : "bg-white text-foreground/80 shadow-2xs"
+                                        className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
+                                            active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
                                         }`}
                                     >
                                         {count}
@@ -295,20 +331,20 @@ function LeadsList() {
 
                     <div className="flex flex-wrap items-center gap-2">
                         <div className="relative min-w-[220px] flex-1 sm:w-64">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                             <input
                                 type="text"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 placeholder="Пошук: ім'я, телефон, поломка..."
-                                className="h-9 w-full rounded-xl border border-border/70 bg-[#F8F9FB] pl-9 pr-8 text-[13px] text-foreground outline-none transition-colors focus:border-[#0A44CA] focus:bg-white"
+                                className="h-9 w-full rounded-xl border border-slate-200 bg-white/90 pl-9 pr-8 text-[13px] text-slate-800 outline-none transition-colors focus:border-sky-400"
                                 data-testid="leads-search-input"
                             />
                             {search ? (
                                 <button
                                     type="button"
                                     onClick={() => setSearch("")}
-                                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-muted-foreground hover:text-foreground"
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-slate-400 hover:text-slate-700"
                                     aria-label="Очистити пошук"
                                 >
                                     <X className="h-3.5 w-3.5" />
@@ -316,12 +352,12 @@ function LeadsList() {
                             ) : null}
                         </div>
 
-                        <div className="inline-flex items-center gap-1.5 rounded-xl border border-border/70 bg-[#F8F9FB] px-2.5 h-9 text-[12.5px]">
-                            <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        <div className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-2.5 text-[12.5px]">
+                            <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                             <select
                                 value={sortBy}
                                 onChange={(e) => setSortBy(e.target.value)}
-                                className="bg-transparent font-medium text-foreground outline-none cursor-pointer"
+                                className="cursor-pointer bg-transparent font-medium text-slate-700 outline-none"
                                 aria-label="Сортування заявок"
                                 data-testid="leads-sort-select"
                             >
@@ -332,12 +368,12 @@ function LeadsList() {
                             </select>
                         </div>
 
-                        <div className="inline-flex items-center rounded-xl border border-border/70 bg-[#F8F9FB] p-0.5 h-9" role="group" aria-label="Вид списку">
+                        <div className="inline-flex h-9 items-center rounded-xl border border-slate-200 bg-white/90 p-0.5" role="group" aria-label="Вид списку">
                             <button
                                 type="button"
                                 onClick={() => setViewMode("cards")}
                                 className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-                                    viewMode === "cards" ? "bg-white text-[#0A44CA] shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                                    viewMode === "cards" ? "bg-sky-50 text-sky-600 shadow-2xs" : "text-slate-400 hover:text-slate-700"
                                 }`}
                                 title="Картки"
                                 aria-label="Картки"
@@ -349,7 +385,7 @@ function LeadsList() {
                                 type="button"
                                 onClick={() => setViewMode("compact")}
                                 className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-                                    viewMode === "compact" ? "bg-white text-[#0A44CA] shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                                    viewMode === "compact" ? "bg-sky-50 text-sky-600 shadow-2xs" : "text-slate-400 hover:text-slate-700"
                                 }`}
                                 title="Компактний список"
                                 aria-label="Компактний список"
@@ -361,33 +397,32 @@ function LeadsList() {
                     </div>
                 </div>
 
-                {/* Рядок масового виділення або статус оновлення */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5 text-[12px] text-muted-foreground">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[12px] text-slate-500">
                     <div className="flex items-center gap-3">
                         <button
                             type="button"
                             onClick={toggleSelectAllVisible}
-                            className="inline-flex items-center gap-1.5 font-medium text-foreground/80 hover:text-foreground"
+                            className="inline-flex items-center gap-1.5 font-medium text-slate-700 hover:text-sky-600"
                             data-testid="leads-select-all"
                         >
                             {allVisibleSelected ? (
-                                <CheckSquare className="h-4 w-4 text-[#0A44CA]" />
+                                <CheckSquare className="h-4 w-4 text-sky-600" />
                             ) : (
-                                <Square className="h-4 w-4 text-muted-foreground" />
+                                <Square className="h-4 w-4 text-slate-400" />
                             )}
                             <span>Вибрати видимі ({filtered.length})</span>
                         </button>
-                        {isFetching ? <span className="text-[11.5px] text-[#0A44CA]">Оновлення списку...</span> : null}
+                        {isFetching ? <span className="text-[11.5px] text-sky-600">Оновлення списку...</span> : null}
                     </div>
 
                     {selectedIds.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-2" data-testid="leads-bulk-bar">
-                            <span className="font-semibold text-foreground">Вибрано: {selectedIds.length}</span>
+                            <span className="font-semibold text-slate-800">Вибрано: {selectedIds.length}</span>
                             <button
                                 type="button"
                                 disabled={bulkBusy}
                                 onClick={handleBulkMarkDone}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
                                 data-testid="leads-bulk-done"
                             >
                                 <Check className="h-3.5 w-3.5" />
@@ -397,7 +432,7 @@ function LeadsList() {
                                 type="button"
                                 disabled={bulkBusy}
                                 onClick={handleBulkDelete}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1 text-[12px] font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-3 py-1 text-[12px] font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
                                 data-testid="leads-bulk-delete"
                             >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -406,7 +441,7 @@ function LeadsList() {
                             <button
                                 type="button"
                                 onClick={() => setSelectedIds([])}
-                                className="rounded-lg px-2 py-1 text-[12px] text-muted-foreground hover:bg-black/5 hover:text-foreground"
+                                className="rounded-full px-2.5 py-1 text-[12px] text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                             >
                                 Зняти вибір
                             </button>
@@ -415,13 +450,12 @@ function LeadsList() {
                         <span>Показано: {filtered.length} із {leads.length}</span>
                     )}
                 </div>
-            </div>
+            </Tile>
 
-            {/* Список заявок */}
-            <div className={`mt-5 ${viewMode === "compact" ? "space-y-2" : "space-y-3.5"}`} data-testid="leads-list">
+            <div className={viewMode === "compact" ? "space-y-2.5" : "space-y-3.5"} data-testid="leads-list">
                 {filtered.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-border bg-white/90 p-12 text-center">
-                        <p className="text-[15px] font-medium text-foreground/80">
+                    <Tile className="p-10 text-center" delay={120}>
+                        <p className="text-[14px] font-medium text-slate-600">
                             {search || tab !== "all"
                                 ? "За обраними фільтрами або запитом заявок не знайдено."
                                 : "Заявок ще немає. Вони з'являться тут після заповнення форми на сайті."}
@@ -433,13 +467,13 @@ function LeadsList() {
                                     setSearch("");
                                     setTab("all");
                                 }}
-                                className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-4 py-1.5 text-[12.5px] font-semibold text-foreground hover:border-[#0A44CA] hover:text-[#0A44CA]"
+                                className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-[12.5px] font-semibold text-slate-700 hover:border-sky-300 hover:text-sky-600"
                             >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 Скинути фільтри
                             </button>
                         ) : null}
-                    </div>
+                    </Tile>
                 ) : (
                     <AnimatePresence initial={false} mode="popLayout">
                         {filtered.map((lead) => {
@@ -460,57 +494,62 @@ function LeadsList() {
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, scale: 0.98 }}
                                     transition={{ duration: 0.22 }}
-                                    className={`group relative overflow-hidden rounded-2xl border transition-all ${
+                                    className={`relative overflow-hidden rounded-[22px] border bg-white/90 shadow-[0_10px_35px_rgba(15,23,42,0.05)] backdrop-blur transition-all hover:shadow-[0_14px_42px_rgba(15,23,42,0.08)] ${
                                         isSelected
-                                            ? "border-[#0A44CA] bg-[#F4F8FF]/95 shadow-[0_10px_28px_rgba(10,68,202,0.12)]"
+                                            ? "border-sky-400 ring-2 ring-sky-400/20"
                                             : isNew
-                                            ? "border-[#0A44CA]/30 bg-white/95 shadow-[0_8px_24px_rgba(15,23,42,0.05)] hover:border-[#0A44CA]/55 hover:shadow-[0_12px_30px_rgba(15,23,42,0.08)]"
-                                            : "border-border/70 bg-white/80 opacity-90 hover:bg-white hover:opacity-100"
+                                            ? "border-slate-200/90"
+                                            : "border-slate-200/70 opacity-90 hover:opacity-100"
                                     } ${viewMode === "compact" ? "p-3.5" : "p-5"}`}
                                     data-testid={`lead-row-${lead.id}`}
                                 >
-                                    {/* Ліва акцентна смуга */}
-                                    <span
-                                        className={`pointer-events-none absolute inset-y-0 left-0 w-1 ${
-                                            urgent ? "bg-amber-500" : isNew ? "bg-[#0A44CA]" : "bg-emerald-500/70"
-                                        }`}
-                                        aria-hidden="true"
-                                    />
+                                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white via-transparent to-sky-50/60" />
 
-                                    <div className="flex flex-col gap-4 pl-2 md:flex-row md:items-start md:justify-between">
-                                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                                    <div className="relative flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                                        <div className="flex min-w-0 flex-1 items-start gap-3">
                                             <button
                                                 type="button"
                                                 onClick={() => toggleSelectOne(lead.id)}
-                                                className="mt-1 shrink-0 rounded-md text-muted-foreground transition-colors hover:text-[#0A44CA]"
+                                                className="mt-1 shrink-0 rounded-md text-slate-400 transition-colors hover:text-sky-600"
                                                 aria-label="Вибрати заявку"
                                                 data-testid={`lead-select-${lead.id}`}
                                             >
                                                 {isSelected ? (
-                                                    <CheckSquare className="h-4 w-4 text-[#0A44CA]" />
+                                                    <CheckSquare className="h-4 w-4 text-sky-600" />
                                                 ) : (
                                                     <Square className="h-4 w-4" />
                                                 )}
                                             </button>
 
+                                            <span
+                                                className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-100 to-violet-100 text-sky-700`}
+                                            >
+                                                <ApplianceIcon className="h-5 w-5" />
+                                                {isNew ? (
+                                                    <span
+                                                        className={`absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white ${
+                                                            urgent ? "bg-amber-500" : "bg-emerald-500"
+                                                        }`}
+                                                    />
+                                                ) : null}
+                                            </span>
+
                                             <div className="min-w-0 flex-1">
-                                                {/* Шапка картки: Ім'я + статуси + прилад + час */}
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <p className="text-[16px] font-semibold text-foreground" data-testid={`lead-name-${lead.id}`}>
+                                                    <p className="text-[15px] font-semibold text-slate-900" data-testid={`lead-name-${lead.id}`}>
                                                         {lead.name}
                                                     </p>
 
                                                     {isNew ? (
                                                         <span
-                                                            className="inline-flex items-center gap-1 rounded-full bg-[#0A44CA]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#0A44CA]"
+                                                            className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[10.5px] font-bold text-sky-700"
                                                             data-testid={`lead-badge-new-${lead.id}`}
                                                         >
-                                                            <span className="h-1.5 w-1.5 rounded-full bg-[#0A44CA] animate-pulse" />
                                                             нова
                                                         </span>
                                                     ) : (
                                                         <span
-                                                            className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700"
+                                                            className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700"
                                                             data-testid={`lead-badge-done-${lead.id}`}
                                                         >
                                                             <Check className="h-3 w-3" />
@@ -519,35 +558,33 @@ function LeadsList() {
                                                     )}
 
                                                     {urgent ? (
-                                                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                                                            <Flame className="h-3 w-3 text-amber-600" />
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-700">
+                                                            <Flame className="h-3 w-3" />
                                                             терміново
                                                         </span>
                                                     ) : null}
 
                                                     {applianceInfo ? (
                                                         <span
-                                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${applianceInfo.tone}`}
+                                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold ${applianceInfo.tone}`}
                                                             data-testid={`lead-appliance-${lead.id}`}
                                                         >
-                                                            <ApplianceIcon className="h-3 w-3" aria-hidden="true" />
                                                             {applianceInfo.label}
                                                         </span>
                                                     ) : null}
 
                                                     {leadNote ? (
-                                                        <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[10.5px] font-semibold text-violet-700">
                                                             <StickyNote className="h-3 w-3" />
                                                             є нотатка
                                                         </span>
                                                     ) : null}
                                                 </div>
 
-                                                {/* Телефон + швидке копіювання */}
                                                 <div className="mt-2 flex flex-wrap items-center gap-2">
                                                     <a
                                                         href={`tel:${cleanPhone}`}
-                                                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A44CA]/8 px-2.5 py-1 text-[14.5px] font-bold text-[#0A44CA] transition-colors hover:bg-[#0A44CA]/15"
+                                                        className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-[13.5px] font-semibold text-sky-700 transition-colors hover:bg-sky-100"
                                                         data-testid={`lead-phone-${lead.id}`}
                                                     >
                                                         <Phone className="h-3.5 w-3.5" aria-hidden="true" />
@@ -557,7 +594,7 @@ function LeadsList() {
                                                     <button
                                                         type="button"
                                                         onClick={() => copyText(lead.phone, `Номер ${lead.phone} скопійовано`)}
-                                                        className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-white px-2.5 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:border-[#0A44CA]/40 hover:text-foreground"
+                                                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[12px] font-medium text-slate-600 transition-colors hover:border-sky-300 hover:text-slate-900"
                                                         title="Скопіювати номер"
                                                         data-testid={`lead-copy-phone-${lead.id}`}
                                                     >
@@ -568,18 +605,17 @@ function LeadsList() {
                                                     <button
                                                         type="button"
                                                         onClick={() => copyText(buildMasterSummary(lead, leadNote), "Зведення для майстра скопійовано")}
-                                                        className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-white px-2.5 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:border-[#0A44CA]/40 hover:text-foreground"
+                                                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[12px] font-medium text-slate-600 transition-colors hover:border-sky-300 hover:text-slate-900"
                                                         title="Скопіювати дані заявки для майстра"
                                                     >
-                                                        <Sparkles className="h-3 w-3 text-amber-500" />
+                                                        <Sparkles className="h-3 w-3 text-sky-500" />
                                                         Для майстра
                                                     </button>
                                                 </div>
 
-                                                {/* Опис поломки */}
                                                 {lead.message ? (
                                                     <p
-                                                        className={`mt-2.5 max-w-2xl text-[14px] leading-relaxed text-foreground/85 ${
+                                                        className={`mt-2.5 max-w-2xl text-[13.5px] leading-relaxed text-slate-700 ${
                                                             viewMode === "compact" && !isExpanded ? "line-clamp-1" : ""
                                                         }`}
                                                         data-testid={`lead-message-${lead.id}`}
@@ -588,22 +624,20 @@ function LeadsList() {
                                                     </p>
                                                 ) : null}
 
-                                                {/* Дата й час */}
-                                                <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[12px] text-muted-foreground" data-testid={`lead-date-${lead.id}`}>
+                                                <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[12px] text-slate-500" data-testid={`lead-date-${lead.id}`}>
                                                     <span className="inline-flex items-center gap-1">
                                                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                                                        {new Date(lead.created_at).toLocaleString("uk-UA")}
+                                                        {new Date(lead.created_at).toLocaleString("uk-UA", { timeZone: "Europe/Kyiv" })}
                                                     </span>
-                                                    <span className="rounded-md bg-[#F4F5F7] px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
                                                         {formatRelativeTime(lead.created_at)}
                                                     </span>
                                                 </div>
 
-                                                {/* Розкривна панель нотатки диспетчера */}
                                                 {isExpanded ? (
-                                                    <div className="mt-3.5 rounded-xl border border-border/70 bg-[#F8F9FB] p-3">
-                                                        <label className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-foreground/80">
-                                                            <MessageSquareText className="h-3.5 w-3.5 text-[#0A44CA]" />
+                                                    <div className="mt-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/90 p-3">
+                                                        <label className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-slate-700">
+                                                            <MessageSquareText className="h-3.5 w-3.5 text-sky-600" />
                                                             Нотатка диспетчера / майстра (зберігається в браузері)
                                                         </label>
                                                         <textarea
@@ -616,22 +650,21 @@ function LeadsList() {
                                                                 }))
                                                             }
                                                             placeholder="Наприклад: передзвонити після 14:00, потрібна деталь або виїзд на Оболонь..."
-                                                            className="w-full rounded-lg border border-border bg-white px-3 py-2 text-[13px] text-foreground outline-none focus:border-[#0A44CA]"
+                                                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-800 outline-none focus:border-sky-400"
                                                         />
                                                     </div>
                                                 ) : null}
                                             </div>
                                         </div>
 
-                                        {/* Кнопки дій справа */}
                                         <div className="flex shrink-0 items-center justify-end gap-2 pl-7 md:pl-0">
                                             <button
                                                 type="button"
                                                 onClick={() => toggleExpanded(lead.id)}
                                                 className={`inline-flex h-9 items-center gap-1 rounded-full border px-3 text-[12.5px] font-medium transition-colors ${
                                                     isExpanded
-                                                        ? "border-[#0A44CA] bg-[#0A44CA]/10 text-[#0A44CA]"
-                                                        : "border-border bg-white text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                                                        ? "border-sky-300 bg-sky-50 text-sky-700"
+                                                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
                                                 }`}
                                                 title="Нотатки та деталі"
                                             >
@@ -644,7 +677,7 @@ function LeadsList() {
                                                     type="button"
                                                     disabled={setStatus.isPending}
                                                     onClick={() => setStatus.mutate({ id: lead.id, status: "done" })}
-                                                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(5,150,105,0.22)] transition-all hover:bg-emerald-700 disabled:opacity-50"
+                                                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-[12.5px] font-semibold text-white shadow-sm transition-all hover:bg-emerald-700 disabled:opacity-50"
                                                     data-testid={`lead-mark-done-${lead.id}`}
                                                 >
                                                     <Check className="h-4 w-4" aria-hidden="true" />
@@ -655,7 +688,7 @@ function LeadsList() {
                                                     type="button"
                                                     disabled={setStatus.isPending}
                                                     onClick={() => setStatus.mutate({ id: lead.id, status: "new" })}
-                                                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-4 py-2 text-[13px] font-semibold text-foreground transition-colors hover:border-[#0A44CA] hover:text-[#0A44CA] disabled:opacity-50"
+                                                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-[12.5px] font-semibold text-slate-700 transition-colors hover:border-sky-300 hover:text-sky-700 disabled:opacity-50"
                                                     data-testid={`lead-mark-new-${lead.id}`}
                                                 >
                                                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -667,7 +700,7 @@ function LeadsList() {
                                                 type="button"
                                                 disabled={remove.isPending}
                                                 onClick={() => remove.mutate(lead.id)}
-                                                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-muted-foreground transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                                                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                                                 aria-label="Видалити заявку"
                                                 data-testid={`lead-delete-${lead.id}`}
                                             >
@@ -725,89 +758,86 @@ function ReviewsList() {
 
     return (
         <>
-            <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-white/70 bg-white/85 p-3.5 shadow-[0_8px_30px_rgba(15,23,42,0.04)] backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-wrap gap-1.5">
-                    {REVIEW_FILTERS.map((f) => (
-                        <button
-                            key={f.key}
-                            type="button"
-                            onClick={() => setFilter(f.key)}
-                            className={`rounded-xl px-3.5 py-2 text-[13px] font-semibold transition-all ${
-                                filter === f.key
-                                    ? "bg-[#0A44CA] text-white shadow-[0_4px_14px_rgba(10,68,202,0.25)]"
-                                    : "bg-[#F4F5F7]/80 text-muted-foreground hover:text-foreground"
-                            }`}
-                        >
-                            {f.label}
-                        </button>
-                    ))}
-                </div>
-
-                <div className="relative sm:w-64">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                        type="text"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Пошук у відгуках..."
-                        className="h-9 w-full rounded-xl border border-border/70 bg-[#F8F9FB] pl-9 pr-3 text-[13px] outline-none focus:border-[#0A44CA] focus:bg-white"
-                    />
-                </div>
-            </div>
-
-            <div className="mt-5 space-y-3.5" data-testid="reviews-list">
-                {visibleSubs.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-border bg-white/90 p-12 text-center text-muted-foreground">
-                        Нових відгуків немає. Форма «Залишити відгук» — на сторінці /reviews.
+            <Tile className="p-4" delay={90}>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-wrap gap-1.5">
+                        {REVIEW_FILTERS.map((f) => (
+                            <button
+                                key={f.key}
+                                type="button"
+                                onClick={() => setFilter(f.key)}
+                                className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-all ${
+                                    filter === f.key
+                                        ? "bg-slate-900 text-white shadow-sm"
+                                        : "border border-slate-200/80 bg-white text-slate-600 hover:border-sky-300 hover:text-slate-900"
+                                }`}
+                            >
+                                {f.label}
+                            </button>
+                        ))}
                     </div>
+
+                    <div className="relative sm:w-64">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                            type="text"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder="Пошук у відгуках..."
+                            className="h-9 w-full rounded-xl border border-slate-200 bg-white/90 pl-9 pr-3 text-[13px] text-slate-800 outline-none focus:border-sky-400"
+                        />
+                    </div>
+                </div>
+            </Tile>
+
+            <div className="space-y-3.5" data-testid="reviews-list">
+                {visibleSubs.length === 0 ? (
+                    <Tile className="p-10 text-center" delay={120}>
+                        <p className="text-[13.5px] text-slate-500">
+                            Нових відгуків немає. Форма «Залишити відгук» — на сторінці /reviews.
+                        </p>
+                    </Tile>
                 ) : (
                     visibleSubs.map((r) => (
                         <div
                             key={r.id}
-                            className={`relative overflow-hidden rounded-2xl border bg-white/95 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.04)] transition-all ${
-                                r.status === "new" ? "border-amber-400/50" : "border-border/70"
-                            }`}
+                            className="relative overflow-hidden rounded-[22px] border border-slate-200/80 bg-white/90 p-5 shadow-[0_10px_35px_rgba(15,23,42,0.05)] backdrop-blur transition-all hover:shadow-[0_14px_42px_rgba(15,23,42,0.08)]"
                             data-testid={`review-row-${r.id}`}
                         >
-                            <span
-                                className={`pointer-events-none absolute inset-y-0 left-0 w-1 ${
-                                    r.status === "published" ? "bg-emerald-500" : "bg-amber-400"
-                                }`}
-                                aria-hidden="true"
-                            />
-                            <div className="flex flex-wrap items-start justify-between gap-4 pl-2">
+                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white via-transparent to-sky-50/60" />
+                            <div className="relative flex flex-wrap items-start justify-between gap-4">
                                 <div className="max-w-2xl">
-                                    <div className="flex flex-wrap items-center gap-2.5">
-                                        <p className="text-[16px] font-semibold" data-testid={`review-sub-name-${r.id}`}>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <p className="text-[15px] font-semibold text-slate-900" data-testid={`review-sub-name-${r.id}`}>
                                             {r.name}
                                         </p>
                                         {r.rating ? (
-                                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11.5px] font-bold text-amber-800">
+                                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
                                                 <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
                                                 {r.rating} / 5
                                             </span>
                                         ) : null}
                                         {r.status === "published" ? (
                                             <span
-                                                className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700"
+                                                className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700"
                                                 data-testid={`review-sub-badge-${r.id}`}
                                             >
                                                 опубліковано
                                             </span>
                                         ) : (
                                             <span
-                                                className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700"
+                                                className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-700"
                                                 data-testid={`review-sub-badge-${r.id}`}
                                             >
                                                 на модерації
                                             </span>
                                         )}
                                     </div>
-                                    <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85" data-testid={`review-sub-text-${r.id}`}>
+                                    <p className="mt-2.5 text-[13.5px] leading-relaxed text-slate-700" data-testid={`review-sub-text-${r.id}`}>
                                         {r.text}
                                     </p>
-                                    <p className="mt-2.5 text-[12px] text-muted-foreground">
-                                        {new Date(r.created_at).toLocaleString("uk-UA")}
+                                    <p className="mt-2.5 text-[12px] text-slate-500">
+                                        {new Date(r.created_at).toLocaleString("uk-UA", { timeZone: "Europe/Kyiv" })}
                                     </p>
                                 </div>
 
@@ -817,7 +847,7 @@ function ReviewsList() {
                                             type="button"
                                             disabled={publish.isPending}
                                             onClick={() => publish.mutate(r.id)}
-                                            className="inline-flex items-center gap-1.5 rounded-full bg-[#0A44CA] px-4 py-2 text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(10,68,202,0.22)] transition-colors hover:bg-[#0836a1] disabled:opacity-50"
+                                            className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-slate-800 disabled:opacity-50"
                                             data-testid={`review-sub-publish-${r.id}`}
                                         >
                                             <Globe className="h-4 w-4" aria-hidden="true" />
@@ -828,7 +858,7 @@ function ReviewsList() {
                                         type="button"
                                         disabled={remove.isPending}
                                         onClick={() => remove.mutate(r.id)}
-                                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-muted-foreground transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                                         aria-label="Видалити відгук"
                                         data-testid={`review-sub-delete-${r.id}`}
                                     >
@@ -859,86 +889,115 @@ export default function Leads() {
     const urgentLeads = leads.filter((l) => isUrgentLead(l)).length;
     const pendingReviews = subs.filter((s) => s.status === "new").length;
 
-    const stats = [
-        {
-            label: "Всього заявок",
-            value: leads.length,
-            sub: `${newLeads} нових у черзі`,
-            testId: "stat-total-leads",
-            accent: "from-[#0A44CA]/10 via-white to-white",
-            numColor: "text-[#0A44CA]",
-        },
-        {
-            label: "Нові та термінові",
-            value: newLeads,
-            sub: urgentLeads ? `${urgentLeads} термінових` : "Усі під контролем",
-            testId: "stat-new-leads",
-            accent: urgentLeads ? "from-amber-500/12 via-white to-white" : "from-sky-500/10 via-white to-white",
-            numColor: urgentLeads ? "text-amber-700" : "text-[#0A44CA]",
-        },
-        {
-            label: "Відгуки на модерації",
-            value: pendingReviews,
-            sub: `Всього надійшло: ${subs.length}`,
-            testId: "stat-pending-reviews",
-            accent: "from-emerald-500/10 via-white to-white",
-            numColor: "text-emerald-700",
-        },
-    ];
-
     return (
-        <div data-testid="admin-leads-page">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="relative space-y-6" data-testid="admin-leads-page">
+            <style>{`
+                @keyframes emAnIn {
+                    from { opacity: 0; transform: translateY(12px) scale(.98); }
+                    to { opacity: 1; transform: translateY(0) scale(1); }
+                }
+                .em-an-tile { animation: emAnIn .55s cubic-bezier(.22,1,.36,1) both; }
+                @keyframes emAnSoft {
+                    0%,100% { transform: translate(0,0); }
+                    50% { transform: translate(10px,-8px); }
+                }
+                .em-an-blob { animation: emAnSoft 11s ease-in-out infinite; }
+            `}</style>
+
+            <div className="pointer-events-none absolute -left-16 -top-8 h-56 w-56 rounded-full bg-sky-200/40 blur-3xl em-an-blob" />
+            <div className="pointer-events-none absolute right-0 top-16 h-64 w-64 rounded-full bg-violet-200/30 blur-3xl em-an-blob" style={{ animationDelay: "1.6s" }} />
+
+            <div className="relative flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <div className="admin-accent-bar mb-2.5" aria-hidden="true" />
-                    <h1 className="font-serif text-3xl font-medium tracking-tight">
+                    <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-sky-100 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-600 shadow-sm">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Service requests · Europe/Kyiv
+                    </div>
+                    <h1 className="font-serif text-4xl font-medium tracking-tight text-slate-900 md:text-[2.75rem]">
                         {view === "leads" ? "Заявки на ремонт" : "Відгуки на модерації"}
                     </h1>
+                    <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-slate-500">
+                        Вхідні звернення клієнтів, термінові виклики майстра, нотатки диспетчера та модерація відгуків з сайту.
+                    </p>
                 </div>
 
-                <div className="flex gap-1 rounded-full border border-border/70 bg-white/90 p-1 shadow-2xs" data-testid="leads-view-switch">
-                    {[
-                        { key: "leads", label: "Заявки", badge: newLeads },
-                        { key: "reviews", label: "Відгуки", badge: pendingReviews },
-                    ].map((v) => (
-                        <button
-                            key={v.key}
-                            type="button"
-                            onClick={() => setView(v.key)}
-                            className={`inline-flex items-center gap-2 rounded-full px-5 py-2 text-[13.5px] font-semibold transition-all ${
-                                view === v.key
-                                    ? "bg-[#0A44CA] text-white shadow-[0_4px_12px_rgba(10,68,202,0.24)]"
-                                    : "text-muted-foreground hover:text-foreground"
-                            }`}
-                            data-testid={`view-tab-${v.key}`}
-                        >
-                            <span>{v.label}</span>
-                            {v.badge > 0 ? (
-                                <span
-                                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
-                                        view === v.key ? "bg-white/20 text-white" : "bg-[#0A44CA]/10 text-[#0A44CA]"
-                                    }`}
-                                >
-                                    {v.badge}
-                                </span>
-                            ) : null}
-                        </button>
-                    ))}
+                <div className="flex items-center gap-2">
+                    <div className="flex gap-1 rounded-full border border-slate-200 bg-white/90 p-1 shadow-sm" data-testid="leads-view-switch">
+                        {[
+                            { key: "leads", label: "Заявки", badge: newLeads },
+                            { key: "reviews", label: "Відгуки", badge: pendingReviews },
+                        ].map((v) => (
+                            <button
+                                key={v.key}
+                                type="button"
+                                onClick={() => setView(v.key)}
+                                className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12.5px] font-semibold transition-all ${
+                                    view === v.key
+                                        ? "bg-slate-900 text-white shadow-xs"
+                                        : "text-slate-600 hover:text-slate-900"
+                                }`}
+                                data-testid={`view-tab-${v.key}`}
+                            >
+                                <span>{v.label}</span>
+                                {v.badge > 0 ? (
+                                    <span
+                                        className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
+                                            view === v.key ? "bg-white/20 text-white" : "bg-sky-50 text-sky-700"
+                                        }`}
+                                    >
+                                        {v.badge}
+                                    </span>
+                                ) : null}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] text-slate-600 shadow-sm">
+                        <div className="flex items-center gap-2 font-semibold text-emerald-600">
+                            <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.15)]" />
+                            Нових · {newLeads}
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div className="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-3" data-testid="admin-stats-row">
-                {stats.map((s) => (
-                    <div
-                        key={s.testId}
-                        className={`rounded-2xl border border-white/80 bg-gradient-to-br ${s.accent} p-4 shadow-[0_8px_24px_rgba(15,23,42,0.04)] backdrop-blur-md md:p-5`}
-                        data-testid={s.testId}
-                    >
-                        <p className={`font-serif text-3xl font-semibold md:text-4xl ${s.numColor}`}>{s.value}</p>
-                        <p className="mt-1 text-[13px] font-semibold text-foreground/85">{s.label}</p>
-                        <p className="mt-0.5 text-[11.5px] text-muted-foreground">{s.sub}</p>
-                    </div>
-                ))}
+            <div className="relative grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="admin-stats-row">
+                <Metric
+                    icon={Users}
+                    label="Всього заявок"
+                    value={leads.length}
+                    hint={`${newLeads} нових у черзі`}
+                    accent="#0ea5e9"
+                    delay={0}
+                    testid="stat-total-leads"
+                />
+                <Metric
+                    icon={Flame}
+                    label="Термінові"
+                    value={urgentLeads}
+                    hint={urgentLeads ? "потребують швидкого дзвінка" : "термінових немає"}
+                    accent="#f59e0b"
+                    delay={40}
+                    testid="stat-urgent-leads"
+                />
+                <Metric
+                    icon={Check}
+                    label="Виконано"
+                    value={leads.filter((l) => l.status === "done").length}
+                    hint="закриті заявки клієнтів"
+                    accent="#10b981"
+                    delay={80}
+                    testid="stat-done-leads"
+                />
+                <Metric
+                    icon={Star}
+                    label="Відгуки · модерація"
+                    value={pendingReviews}
+                    hint={`всього надійшло: ${subs.length}`}
+                    accent="#8b5cf6"
+                    delay={120}
+                    testid="stat-pending-reviews"
+                />
             </div>
 
             {view === "leads" ? <LeadsList /> : <ReviewsList />}
