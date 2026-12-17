@@ -40,12 +40,10 @@ export default function SimulationMode({
     onPublishPage,
     onClose,
 }) {
-    // --- Стан голосового вводу (push / free з simulation-updates.md) ---
-    const [voiceMode, setVoiceMode] = useState("free"); // "free" | "push"
-    const [activePanel, setActivePanel] = useState(initialPanel); // null | "writing" | "leads" | "stats" | "pages" | "agent"
+    const [voiceMode, setVoiceMode] = useState("free");
+    const [activePanel, setActivePanel] = useState(initialPanel);
     const [statusLabel, setStatusLabel] = useState("Готовий до команд або запиту AI-агенту");
 
-    // --- Стан редактора статті (WritingDesk) ---
     const writingDeskRef = useRef(null);
     const [writingStep, setWritingStep] = useState("slug");
     const [slug, setSlug] = useState("");
@@ -54,10 +52,8 @@ export default function SimulationMode({
     const [articleText, setArticleText] = useState("");
     const [wordSearchQuery, setWordSearchQuery] = useState("");
 
-    // --- Стан статистики (VisitorsStatsPanel) ---
     const [statsPeriod, setStatsPeriod] = useState("all");
 
-    // --- Стан AI Agent (1 в 1 як у AgentChat_2.js / адмінці) ---
     const [sessionId, setSessionId] = useState(() => localStorage.getItem(SESSION_KEY) || newId());
     const [sessions, setSessions] = useState([]);
     const [agentInput, setAgentInput] = useState("");
@@ -68,7 +64,6 @@ export default function SimulationMode({
 
     const { level } = useVoiceLevel();
 
-    // Завантаження сесії та списку діалогів напряму з бекенду адмінки
     const loadAgentSession = useCallback(async () => {
         try {
             const [msgs, list] = await Promise.all([
@@ -91,7 +86,6 @@ export default function SimulationMode({
         chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }, [agentMessages, agentStatus]);
 
-    // --- Відправка запиту до AI Agent через реальний runChat({ session_id, text }, onEvent) ---
     const sendToAgent = useCallback(
         async (rawText) => {
             const text = String(rawText || "").trim();
@@ -146,7 +140,6 @@ export default function SimulationMode({
         [agentBusy, sessionId, loadAgentSession]
     );
 
-    // --- Локальна обробка голосових команд + маршрутизація решти в AI Agent ---
     const handleVoiceCommand = useCallback(
         (spoken) => {
             const cmd = String(spoken || "").trim();
@@ -191,7 +184,6 @@ export default function SimulationMode({
                 return;
             }
 
-            // Усе інше передаємо напряму в AI Agent (як в адмінці)
             setActivePanel("agent");
             sendToAgent(cmd);
         },

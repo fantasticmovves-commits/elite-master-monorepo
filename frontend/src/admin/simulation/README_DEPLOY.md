@@ -1,14 +1,10 @@
-# Фінальна синхронізація AI Agent у симуляції (під ключ)
+# Фікс збірки Railway + синхронізація AI Agent у симуляції
 
-## Що всередині архіву
-1. `SimulationMode.jsx` — повністю синхронізований із `AgentChat_2.js` та `agentApi.js`.
-   - Прямі імпорти: `import { agentApi, fmtDateTime, runChat } from "@/admin/agent/agentApi";` та `import { PlanCard } from "@/admin/agent/PlanCard";`.
-   - **Жодних додаткових пропсів `agentApi={...}` у батьківському файлі передавати не потрібно.**
-   - Використовує спільний ключ сесії `em_agent_session` — тож діалоги в адмінці й у симуляції автоматично синхронізуються.
-   - Підтримує події `delta`, `status`, `plan`, `error`, рендер Markdown (`react-markdown` + `remark-gfm`) і картки планів (`PlanCard`).
-   - Містить перемикач режиму мікрофона `Free` / `Push`.
+## Що виправлено
+1. `useVoiceLevel.js` — додано `export default useVoiceLevel` (раніше білд падав з помилкою `Attempted import error: './useVoiceLevel' does not contain a default export (imported as 'useVoiceLevel')`).
+2. `SimulationMode.jsx` — синхронізовано з `@/admin/agent/agentApi` (`runChat`, `agentApi`, `fmtDateTime`) та `PlanCard`, додано перемикач режиму мікрофона `Free` / `Push`.
 
 ## Як залити на GitHub
-1. Заміни `SimulationMode.jsx` у папці симуляції файлом із цього архіву.
-2. Видали старий `SimulationMode.js` (або перейменуй на `SimulationMode.backup.js`), щоб бандлер не підхоплював старий демо-файл.
-3. Зроби commit + push — усе запрацює одразу.
+1. Заміни `useVoiceLevel.js` та `SimulationMode.jsx` файлами з архіву.
+2. Видали старий `SimulationMode.js` (якщо він залишився), щоб не було конфлікту імен.
+3. Зроби commit та push — збірка на Railway пройде.
