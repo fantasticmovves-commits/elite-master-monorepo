@@ -4,9 +4,11 @@ import {
     Activity,
     ChevronDown,
     Clock,
+    Compass,
     Eye,
     Globe,
     Monitor,
+    PhoneCall,
     Smartphone,
     Sparkles,
     Tablet,
@@ -25,11 +27,24 @@ function fmtDuration(sec) {
 
 function fmtTime(iso) {
     if (!iso) return "—";
-    return new Date(iso).toLocaleString("uk-UA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    return new Date(iso).toLocaleString("uk-UA", {
+        timeZone: "Europe/Kyiv",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
 }
 
 function isOnline(lastSeen) {
     return lastSeen && Date.now() - new Date(lastSeen).getTime() < 3 * 60 * 1000;
+}
+
+function formatEventKind(kind) {
+    if (kind === "call_click") return "Клік по телефону";
+    if (kind === "lead_submit") return "Відправка заявки";
+    if (kind === "cta_click") return "Клік по CTA";
+    return kind || "Подія";
 }
 
 const DEVICE_ICONS = { mobile: Smartphone, tablet: Tablet, desktop: Monitor };
@@ -66,7 +81,6 @@ function Metric({ icon: Icon, label, value, hint, accent = "#0ea5e9", delay = 0,
     );
 }
 
-/** Simple area+line chart for last 14 days sessions */
 function SessionsChart({ series }) {
     const w = 560;
     const h = 180;
@@ -119,15 +133,16 @@ function SessionsChart({ series }) {
     );
 }
 
-function HorizontalBars({ items, labelKey, valueKey, color = "#8b5cf6" }) {
+function HorizontalBars({ items, labelKey, valueKey, badgeKey, color = "#8b5cf6" }) {
     const max = Math.max(1, ...items.map((i) => i[valueKey] || 0));
     return (
         <div className="space-y-2.5">
             {items.map((item) => {
                 const val = item[valueKey] || 0;
                 const pct = Math.max(4, (val / max) * 100);
+                const badge = badgeKey ? item[badgeKey] : 0;
                 return (
-                    <div key={item[labelKey]} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_40px] items-center gap-2 text-[12.5px]">
+                    <div key={item[labelKey]} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] items-center gap-2 text-[12.5px]">
                         <span className="truncate font-medium text-slate-600" title={item[labelKey]}>
                             {item[labelKey]}
                         </span>
@@ -137,7 +152,14 @@ function HorizontalBars({ items, labelKey, valueKey, color = "#8b5cf6" }) {
                                 style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${color}, ${color}aa)` }}
                             />
                         </div>
-                        <span className="text-right font-semibold tabular-nums text-slate-800">{val}</span>
+                        <div className="flex items-center justify-end gap-1.5">
+                            {badge > 0 ? (
+                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700">
+                                    {badge} дій
+                                </span>
+                            ) : null}
+                            <span className="text-right font-semibold tabular-nums text-slate-800">{val}</span>
+                        </div>
                     </div>
                 );
             })}
@@ -207,6 +229,10 @@ function VisitorRow({ v }) {
     const Icon = DEVICE_ICONS[v.device?.type] || Monitor;
     const online = isOnline(v.last_seen);
     const pages = v.pages || [];
+    const events = v.events || [];
+    const callsCount = Number(v.calls_count || 0);
+    const leadsCount = Number(v.leads_count || 0);
+
     return (
         <div className="border-b border-slate-100 last:border-0">
             <button
@@ -230,31 +256,61 @@ function VisitorRow({ v }) {
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
                             {v.device?.type || "device"}
                         </span>
+                        <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10.5px] font-semibold text-indigo-700">
+                            {v.source_label || "Прямий захід"}
+                        </span>
+                        {callsCount > 0 ? (
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700">
+                                {callsCount} дзвінків
+                            </span>
+                        ) : null}
+                        {leadsCount > 0 ? (
+                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700">
+                                {leadsCount} заявок
+                            </span>
+                        ) : null}
                         {v.lang ? (
                             <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-700">{v.lang}</span>
                         ) : null}
                     </div>
                     <p className="mt-0.5 text-[12px] text-slate-500">
-                        {fmtTime(v.last_seen)} · {fmtDuration(v.duration_sec)} · {v.pages_count ?? pages.length} стор.
+                        {fmtTime(v.last_seen)} · {fmtDuration(v.duration_sec)} · {v.pages_count ?? pages.length} стор. · вхід: {v.landing_page || "/"}
                     </p>
                 </div>
                 <ChevronDown className={`h-4 w-4 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
             </button>
             {open ? (
-                <div className="border-t border-slate-50 bg-slate-50/80 px-4 py-3" data-testid={`visitor-pages-${v.id}`}>
-                    <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Шлях сторінок</p>
-                    {pages.length === 0 ? (
-                        <p className="text-[13px] text-slate-400">Немає переглядів</p>
-                    ) : (
-                        <ul className="space-y-1.5">
-                            {pages.map((p, i) => (
-                                <li key={i} className="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-1.5 text-[12.5px] shadow-sm">
-                                    <span className="truncate font-mono text-slate-700">{p.path || p}</span>
-                                    <span className="shrink-0 text-slate-400">{p.ts ? fmtTime(p.ts) : ""}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
+                <div className="space-y-3 border-t border-slate-50 bg-slate-50/80 px-4 py-3" data-testid={`visitor-pages-${v.id}`}>
+                    {events.length > 0 ? (
+                        <div>
+                            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-600">Дії та конверсії</p>
+                            <ul className="space-y-1.5">
+                                {events.map((ev, idx) => (
+                                    <li key={idx} className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50/70 px-3 py-1.5 text-[12.5px]">
+                                        <span className="font-medium text-emerald-900">
+                                            {formatEventKind(ev.kind)}{ev.label ? `: ${ev.label}` : ""}
+                                        </span>
+                                        <span className="truncate font-mono text-[11.5px] text-emerald-700">{ev.path || "/"}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    ) : null}
+                    <div>
+                        <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Шлях сторінок</p>
+                        {pages.length === 0 ? (
+                            <p className="text-[13px] text-slate-400">Немає переглядів</p>
+                        ) : (
+                            <ul className="space-y-1.5">
+                                {pages.map((p, i) => (
+                                    <li key={i} className="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-1.5 text-[12.5px] shadow-sm">
+                                        <span className="truncate font-mono text-slate-700">{p.path || p}</span>
+                                        <span className="shrink-0 text-slate-400">{(p.at || p.ts) ? fmtTime(p.at || p.ts) : ""}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
                 </div>
             ) : null}
         </div>
@@ -274,6 +330,17 @@ export default function AnalyticsAdmin() {
     });
 
     const series14 = useMemo(() => {
+        if (Array.isArray(overview?.daily_14d) && overview.daily_14d.length) {
+            return overview.daily_14d.map((d) => {
+                const parts = String(d.date || "").split("-");
+                const label = parts.length === 3 ? `${Number(parts[2])}.${Number(parts[1])}` : d.date;
+                return {
+                    key: d.date,
+                    label,
+                    count: Number(d.sessions || 0),
+                };
+            });
+        }
         const days = [];
         const now = new Date();
         for (let i = 13; i >= 0; i--) {
@@ -287,15 +354,8 @@ export default function AnalyticsAdmin() {
                 count: 0,
             });
         }
-        const map = Object.fromEntries(days.map((d) => [d.key, d]));
-        for (const v of visitors) {
-            const raw = v.started_at || v.last_seen;
-            if (!raw) continue;
-            const key = new Date(raw).toISOString().slice(0, 10);
-            if (map[key]) map[key].count += 1;
-        }
         return days;
-    }, [visitors]);
+    }, [overview?.daily_14d]);
 
     const devices = useMemo(() => {
         const c = { desktop: 0, mobile: 0, tablet: 0, other: 0 };
@@ -307,30 +367,36 @@ export default function AnalyticsAdmin() {
         return c;
     }, [visitors]);
 
-    const langBars = useMemo(() => {
+    const sourceBars = useMemo(() => {
+        if (Array.isArray(overview?.sources) && overview.sources.length) {
+            return overview.sources.map((s) => ({ label: s.source, value: s.count }));
+        }
         const m = {};
         for (const v of visitors) {
-            const l = (v.lang || "—").toLowerCase();
+            const l = v.source_label || "Прямий захід";
             m[l] = (m[l] || 0) + 1;
         }
         return Object.entries(m)
             .map(([label, value]) => ({ label, value }))
             .sort((a, b) => b.value - a.value)
             .slice(0, 6);
-    }, [visitors]);
+    }, [overview?.sources, visitors]);
+
+    const landingBars = useMemo(() => {
+        if (Array.isArray(overview?.top_landing_pages) && overview.top_landing_pages.length) {
+            return overview.top_landing_pages.map((p) => ({
+                label: p.path === "/" ? "/ (головна)" : p.path,
+                value: p.count,
+            }));
+        }
+        return [];
+    }, [overview?.top_landing_pages]);
 
     const topPages = overview?.top_pages || [];
-    const bounceApprox = useMemo(() => {
-        if (!visitors.length) return 0;
-        const single = visitors.filter((v) => (v.pages_count ?? (v.pages || []).length) <= 1).length;
-        return Math.round((single / visitors.length) * 100);
-    }, [visitors]);
-
-    const pagesPerSession = useMemo(() => {
-        if (!visitors.length) return 0;
-        const sum = visitors.reduce((a, v) => a + (v.pages_count ?? (v.pages || []).length), 0);
-        return (sum / visitors.length).toFixed(1);
-    }, [visitors]);
+    const bounceRate = overview?.bounce_rate ?? 0;
+    const conversionRate = overview?.conversion_rate ?? 0;
+    const callsMonth = overview?.calls_month ?? 0;
+    const leadsMonth = overview?.leads_month ?? 0;
 
     return (
         <div className="relative space-y-6" data-testid="admin-analytics-page">
@@ -354,13 +420,13 @@ export default function AnalyticsAdmin() {
                 <div>
                     <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-sky-100 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-600 shadow-sm">
                         <Sparkles className="h-3.5 w-3.5" />
-                        Audience insights
+                        Audience insights · Europe/Kyiv
                     </div>
                     <h1 className="font-serif text-4xl font-medium tracking-tight text-slate-900 md:text-[2.75rem]">
                         Відвідувачі
                     </h1>
                     <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-slate-500">
-                        Як у Google Analytics: сесії, сторінки, пристрої, мови та шлях користувача. Оновлення кожні 30 с.
+                        Сесії за київським часом, джерела трафіку (Google Ads / органіка), кліки по телефонах, заявки та шлях користувача.
                     </p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-[12px] text-slate-600 shadow-sm">
@@ -373,9 +439,9 @@ export default function AnalyticsAdmin() {
 
             <div className="relative grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <Metric icon={Users} label="Зараз на сайті" value={overview?.online ?? 0} hint="останні 3 хв" accent="#10b981" delay={0} testid="analytics-online" />
-                <Metric icon={Eye} label="Сьогодні" value={overview?.today ?? 0} hint="сесії з 00:00" accent="#0ea5e9" delay={40} testid="analytics-today" />
-                <Metric icon={Globe} label="За 7 днів" value={overview?.week ?? 0} hint={`місяць переглядів · ${overview?.pageviews_month ?? "—"}`} accent="#8b5cf6" delay={80} testid="analytics-week" />
-                <Metric icon={Clock} label="Сер. час / bounce" value={fmtDuration(overview?.avg_duration ?? 0)} hint={`≈ ${bounceApprox}% bounce · ${pagesPerSession} стор/сесію`} accent="#f59e0b" delay={120} testid="analytics-avg" />
+                <Metric icon={Eye} label="Сьогодні (Київ)" value={overview?.today ?? 0} hint={`за 7 днів · ${overview?.week ?? 0} сесій`} accent="#0ea5e9" delay={40} testid="analytics-today" />
+                <Metric icon={PhoneCall} label="Дзвінки та заявки · 30д" value={callsMonth + leadsMonth} hint={`${callsMonth} тел · ${leadsMonth} заявок · CR ${conversionRate}%`} accent="#10b981" delay={80} testid="analytics-conversions" />
+                <Metric icon={Clock} label="Сер. час / bounce" value={fmtDuration(overview?.avg_duration ?? 0)} hint={`${bounceRate}% bounce · ${overview?.pageviews_month ?? 0} переглядів/30д`} accent="#f59e0b" delay={120} testid="analytics-avg" />
             </div>
 
             <div className="relative grid gap-4 xl:grid-cols-[1.25fr_0.85fr]">
@@ -383,9 +449,9 @@ export default function AnalyticsAdmin() {
                     <div className="mb-3 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                             <TrendingUp className="h-4 w-4 text-sky-500" />
-                            <h2 className="text-[12px] font-bold uppercase tracking-[0.16em] text-slate-400">Сесії · 14 днів</h2>
+                            <h2 className="text-[12px] font-bold uppercase tracking-[0.16em] text-slate-400">Сесії · 14 днів (Київ)</h2>
                         </div>
-                        <span className="text-[12px] text-slate-400">з останніх відвідувачів</span>
+                        <span className="text-[12px] text-slate-400">всього {overview?.total ?? 0} сесій</span>
                     </div>
                     <SessionsChart series={series14} />
                 </Tile>
@@ -410,9 +476,11 @@ export default function AnalyticsAdmin() {
                             items={topPages.map((p) => ({
                                 label: p.path === "/" ? "/ (головна)" : p.path,
                                 value: p.count,
+                                conversions: p.conversions || 0,
                             }))}
                             labelKey="label"
                             valueKey="value"
+                            badgeKey="conversions"
                             color="#a855f7"
                         />
                     ) : (
@@ -423,21 +491,31 @@ export default function AnalyticsAdmin() {
                 <Tile className="p-5" delay={180}>
                     <div className="mb-4 flex items-center gap-2">
                         <Globe className="h-4 w-4 text-sky-500" />
-                        <h2 className="text-[12px] font-bold uppercase tracking-[0.16em] text-slate-400">Мови інтерфейсу</h2>
+                        <h2 className="text-[12px] font-bold uppercase tracking-[0.16em] text-slate-400">Джерела трафіку · 30 днів</h2>
                     </div>
-                    {langBars.length ? (
-                        <HorizontalBars items={langBars} labelKey="label" valueKey="value" color="#0ea5e9" />
+                    {sourceBars.length ? (
+                        <HorizontalBars items={sourceBars} labelKey="label" valueKey="value" color="#0ea5e9" />
                     ) : (
                         <p className="text-[13px] text-slate-400">Ще немає даних</p>
                     )}
                 </Tile>
             </div>
 
+            {landingBars.length > 0 ? (
+                <Tile className="p-5" delay={190}>
+                    <div className="mb-4 flex items-center gap-2">
+                        <Compass className="h-4 w-4 text-emerald-500" />
+                        <h2 className="text-[12px] font-bold uppercase tracking-[0.16em] text-slate-400">Вхідні сторінки (landing) · 30 днів</h2>
+                    </div>
+                    <HorizontalBars items={landingBars} labelKey="label" valueKey="value" color="#10b981" />
+                </Tile>
+            ) : null}
+
             <Tile className="overflow-hidden" delay={200} data-testid="visitors-table">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-4 py-3">
                     <div>
                         <h2 className="text-[14px] font-semibold text-slate-900">Останні відвідувачі</h2>
-                        <p className="text-[12px] text-slate-400">IP, пристрій, час на сайті, шлях сторінок</p>
+                        <p className="text-[12px] text-slate-400">IP, джерело/UTM, пристрій, дзвінки/заявки, вхідна сторінка та шлях</p>
                     </div>
                     <span className="rounded-full bg-sky-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-sky-700">
                         {visitors.length} сесій
