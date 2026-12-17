@@ -287,9 +287,7 @@ export default function FooterCategoriesInteractive({
           const matched = grouped.filter(
             (g) => g.cluster === pageCluster || g.cluster === "all"
           );
-          if (matched.length > 0) {
-            return { groups: matched, hasClusterFilterApplied: true };
-          }
+          return { groups: matched, hasClusterFilterApplied: true };
         }
         return { groups: grouped, hasClusterFilterApplied: false };
       }
