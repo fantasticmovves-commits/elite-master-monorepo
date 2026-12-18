@@ -129,7 +129,7 @@ export const SITE_STRINGS = {
 export const MENU = [
   { label: { ua: "Про нас", ru: "О нас" }, link: "/" },
   {
-    label: { ua: "Ремонт у районах", ru: "Ремонт в районах" },
+    label: { ua: "Ремонт і гарантія", ru: "Ремонт и гарантия" },
     link: "/remont",
     children: [
       {
