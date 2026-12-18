@@ -13,7 +13,6 @@ import {
 import Logo from "./Logo";
 import FooterCategoriesInteractive from "./FooterCategoriesInteractive";
 import {
-  MENU,
   SITE_STRINGS,
   phoneToTel,
   pickLang,
@@ -44,15 +43,9 @@ const FOOTER_EXTRA_LINKS = [
 ];
 
 export default function SiteFooter({ settings = {}, pages = [], pageSlug = "", lang = "ua" }) {
-  const districtItem = MENU.find((m) => m.link === "/garantiya" || m.link === "/remont");
-  const serviceLinks = districtItem?.children || [];
   const phones = Array.isArray(settings?.phones) ? settings.phones : [];
 
   const allNavItems = [
-    ...serviceLinks.map((l) => ({
-      href: withLangHref(l.link, lang),
-      label: pickLang(l.label, lang),
-    })),
     {
       href: withLangHref("/blog", lang),
       label: SITE_STRINGS.blog[lang],
