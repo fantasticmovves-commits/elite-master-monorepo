@@ -27,6 +27,83 @@ const CATEGORIES = [
   { id: "warranty", label: { ua: "Гарантія та оплата", ru: "Гарантия и оплата" }, icon: ShieldCheck },
 ];
 
+const CATEGORY_REPAIR_LINKS = {
+  fridge: {
+    href: "/remont/refrigerator-kiev",
+    label: { ua: "Ремонт холодильників у Києві", ru: "Ремонт холодильников в Киеве" },
+  },
+  washer: {
+    href: "/remont-washing-mashin",
+    label: { ua: "Ремонт пральних машин у Києві", ru: "Ремонт стиральных машин в Киеве" },
+  },
+  dishwasher: {
+    href: "/remont/dishwashing-machine-kiev",
+    label: { ua: "Ремонт посудомийних машин", ru: "Ремонт посудомоечных машин" },
+  },
+  ac: {
+    href: "/remont/remont-condicioners-kiev",
+    label: { ua: "Ремонт кондиціонерів у Києві", ru: "Ремонт кондиционеров в Киеве" },
+  },
+  warranty: {
+    href: "/garantiya",
+    label: { ua: "Умови гарантії", ru: "Условия гарантии" },
+  },
+};
+
+const BLOG_CARE_KEYWORDS = [
+  "запах",
+  "плісняв",
+  "плесен",
+  "наліт",
+  "налет",
+  "сіль",
+  "соль",
+  "догляд",
+  "уход",
+  "профілактик",
+  "профилактик",
+  "пульт",
+  "дренаж",
+  "розблокув",
+  "разблокир",
+];
+
+function resolveSmartCta(item, lang) {
+  const manualHref = typeof item?.ctaHref === "string" ? item.ctaHref.trim() : "";
+  const manualLabel = pickLang(item?.ctaLabel, lang).trim();
+
+  if (manualHref && manualLabel) {
+    return { href: manualHref, label: manualLabel };
+  }
+
+  const combinedText = `${pickLang(item?.q, "ua")} ${pickLang(item?.q, "ru")} ${pickLang(item?.a, "ua")} ${pickLang(item?.a, "ru")}`.toLowerCase();
+  const isCareOrBlogTopic = BLOG_CARE_KEYWORDS.some((kw) => combinedText.includes(kw));
+
+  if (isCareOrBlogTopic && item?.category !== "warranty") {
+    return {
+      href: manualHref || "/blog",
+      label:
+        manualLabel ||
+        (lang === "ru" ? "Полезные статьи в блоге" : "Корисні статті в блозі"),
+    };
+  }
+
+  const fallback = CATEGORY_REPAIR_LINKS[item?.category];
+  if (fallback) {
+    return {
+      href: manualHref || fallback.href,
+      label: manualLabel || pickLang(fallback.label, lang),
+    };
+  }
+
+  return {
+    href: manualHref || "#zayavka",
+    label:
+      manualLabel ||
+      (lang === "ru" ? "Вызвать мастера" : "Викликати майстра"),
+  };
+}
+
 const DEFAULT_FAQ_ITEMS = [
   {
     id: "fridge-1",
@@ -41,7 +118,7 @@ const DEFAULT_FAQ_ITEMS = [
       ru: "Чаще всего проблема в системе No Frost: выходит из строя ТЭН оттайки, датчик температуры, предохранитель или клинит вентилятор. Мастер на месте проверяет сопротивление датчиков и восстанавливает циркуляцию воздуха.",
     },
     priceHint: { ua: "від 650 грн", ru: "от 650 грн" },
-    ctaLabel: { ua: "Ремонт холодильників", ru: "Ремонт холодильников" },
+    ctaLabel: { ua: "Ремонт холодильників у Києві", ru: "Ремонт холодильников в Киеве" },
     ctaHref: "/remont/refrigerator-kiev",
   },
   {
@@ -72,7 +149,7 @@ const DEFAULT_FAQ_ITEMS = [
       ru: "В 90% случаев ремонт выполняется дома за один визит: чистится патрубок или меняется сливной насос (помпа), реже — прессостат или модуль управления.",
     },
     priceHint: { ua: "від 600 грн", ru: "от 600 грн" },
-    ctaLabel: { ua: "Ремонт пральних машин", ru: "Ремонт стиральных машин" },
+    ctaLabel: { ua: "Ремонт пральних машин у Києві", ru: "Ремонт стиральных машин в Киеве" },
     ctaHref: "/remont-washing-mashin",
   },
   {
@@ -103,7 +180,7 @@ const DEFAULT_FAQ_ITEMS = [
       ru: "Причины бывают разными: забитые форсунки разбрызгивателей, неисправный циркуляционный насос, сбой нагрева воды.",
     },
     priceHint: { ua: "виїзд по Києву", ru: "выезд по Киеву" },
-    ctaLabel: { ua: "Ремонт посудомийок", ru: "Ремонт посудомоек" },
+    ctaLabel: { ua: "Ремонт посудомийних машин", ru: "Ремонт посудомоечных машин" },
     ctaHref: "/remont/dishwashing-machine-kiev",
   },
   {
@@ -116,10 +193,10 @@ const DEFAULT_FAQ_ITEMS = [
     },
     a: {
       ua: "Найчастіше забитий дренажний канал або теплообмінник, рідше — падіння тиску фреону через мікровитік. Робимо глибоку чистку, перевірку тиску та дозаправку з дотриманням регламенту.",
-      ru: "Чаще всего забит дренажный канал или теплообменник, реже — падение давления фреона из-за микроутечки.",
+      ru: "Чаще всего забит дренажный канал или теплообмінник, реже — падение давления фреона из-за микроутечки.",
     },
     priceHint: { ua: "чистка + діагностика", ru: "чистка + диагностика" },
-    ctaLabel: { ua: "Ремонт кондиціонерів", ru: "Ремонт кондиционеров" },
+    ctaLabel: { ua: "Ремонт кондиціонерів у Києві", ru: "Ремонт кондиционеров в Киеве" },
     ctaHref: "/remont/remont-condicioners-kiev",
   },
   {
@@ -290,7 +367,7 @@ export default function FaqInteractiveBlock({ block = {}, lang = "ua", phones = 
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={
                   lang === "ru"
-                    ? "Поиск по поломке, бренду або цене..."
+                    ? "Поиск по поломке, бренду или цене..."
                     : "Пошук за несправністю, симптомом або ціною..."
                 }
                 aria-label={lang === "ru" ? "Поиск по FAQ" : "Пошук по FAQ"}
@@ -380,7 +457,7 @@ export default function FaqInteractiveBlock({ block = {}, lang = "ua", phones = 
               const questionText = pickLang(item.q, lang);
               const answerText = pickLang(item.a, lang);
               const priceHint = pickLang(item.priceHint, lang);
-              const ctaLabel = pickLang(item.ctaLabel, lang);
+              const smartCta = resolveSmartCta(item, lang);
               const catObj = CATEGORIES.find((c) => c.id === item.category);
 
               return (
@@ -439,21 +516,21 @@ export default function FaqInteractiveBlock({ block = {}, lang = "ua", phones = 
                         <p className="text-[15px] leading-relaxed text-[#4B4E54]">{answerText}</p>
 
                         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                          {item.ctaHref && ctaLabel ? (
-                            item.ctaHref.startsWith("#") ? (
+                          {smartCta.href && smartCta.label ? (
+                            smartCta.href.startsWith("#") ? (
                               <a
-                                href={item.ctaHref}
+                                href={smartCta.href}
                                 className="inline-flex items-center gap-1.5 rounded-full bg-[#0A44CA] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[#0838A8]"
                               >
-                                <span>{ctaLabel}</span>
+                                <span>{smartCta.label}</span>
                                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                               </a>
                             ) : (
                               <Link
-                                href={withLangHref(item.ctaHref, lang)}
+                                href={withLangHref(smartCta.href, lang)}
                                 className="inline-flex items-center gap-1.5 rounded-full bg-[#0A44CA] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[#0838A8]"
                               >
-                                <span>{ctaLabel}</span>
+                                <span>{smartCta.label}</span>
                                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                               </Link>
                             )
