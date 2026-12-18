@@ -22,6 +22,7 @@ import {
     TILE_BG_FIT_OPTIONS,
     TILE_SIZE_OPTIONS,
 } from "@/admin/fields";
+import FaqBlockEditor from "@/admin/FaqBlockEditor";
 
 const BLOCK_TYPES = {
     hero: "Головний екран (hero)",
@@ -39,6 +40,7 @@ const BLOCK_TYPES = {
     discount: "Гра «Твоя знижка» (анімація)",
     map: "Карта районів",
     faq: "Питання та відповіді",
+    faq_interactive: "FAQ (сортування по техніці + SEO JSON-LD)",
     form: "Форма заявки",
     contacts: "Контактні дані",
     warrantyCard: "Картка гарантії (окрема, з переливом)",
@@ -1340,6 +1342,13 @@ function BlockBody({ block, update }) {
                         fields={[{ key: "q", label: "Питання", lang: true }, { key: "a", label: "Відповідь", lang: true, rich: true }]}
                     />
                 </div>
+            );
+        case "faq_interactive":
+            return (
+                <FaqBlockEditor
+                    block={block}
+                    onChange={(nextBlock) => u(nextBlock)}
+                />
             );
         case "form":
         case "reviewForm":

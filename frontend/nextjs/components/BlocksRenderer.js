@@ -27,6 +27,7 @@ import ScrollBlockReveal from "./ScrollBlockReveal";
 import HeroVideoMedia from "./HeroVideoMedia";
 import WarrantyCard from "./WarrantyCard";
 import WarrantySection from "./WarrantySection";
+import FaqInteractiveBlock from "./FaqInteractiveBlock";
 
 const CONTAINER = "mx-auto max-w-[1200px] px-6 md:px-10";
 const isHtml = (s) => typeof s === "string" && /<[a-z][\s\S]*>/i.test(s);
@@ -608,6 +609,15 @@ export default function BlocksRenderer({ blocks = [], settings = {}, lang = "ua"
             break;
           case "faq":
             node = <FaqBlock b={b} lang={lang} />;
+            break;
+          case "faq_interactive":
+            node = (
+              <FaqInteractiveBlock
+                block={b}
+                lang={lang}
+                phones={settings?.phones}
+              />
+            );
             break;
           case "reviews":
             node = <ReviewsBlock b={b} lang={lang} />;
