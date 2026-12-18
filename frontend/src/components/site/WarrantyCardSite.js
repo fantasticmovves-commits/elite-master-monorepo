@@ -53,9 +53,10 @@ export default function WarrantyCardSite({ b = {} }) {
                     ref={cardRef}
                     onMouseMove={handleMove}
                     onMouseLeave={handleLeave}
-                    className="relative overflow-hidden rounded-3xl border border-white/25 p-7 sm:p-8 shadow-[0_28px_70px_rgba(10,30,90,0.38)] transition-transform duration-200 ease-out"
+                    className="relative overflow-hidden rounded-3xl border border-[#0A2566]/15 p-7 sm:p-8 shadow-[0_24px_60px_rgba(10,37,102,0.14)] backdrop-blur-xl transition-transform duration-200 ease-out"
                     style={{
-                        background: "linear-gradient(135deg, #071433 0%, #0A2566 48%, #0E3FA8 100%)",
+                        background:
+                            "linear-gradient(135deg, rgba(255,255,255,0.88) 0%, rgba(235,244,255,0.82) 50%, rgba(242,238,255,0.86) 100%)",
                         transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
                         transformStyle: "preserve-3d",
                     }}
@@ -63,50 +64,49 @@ export default function WarrantyCardSite({ b = {} }) {
                     <div
                         className="pointer-events-none absolute inset-0 transition-opacity duration-300"
                         style={{
-                            opacity: tilt.hover ? 0.28 : 0.16,
-                            background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(120, 210, 255, 0.95) 0%, rgba(168, 130, 255, 0.45) 28%, rgba(255, 255, 255, 0) 62%)`,
-                            mixBlendMode: "screen",
+                            opacity: tilt.hover ? 0.5 : 0.28,
+                            background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(96, 165, 250, 0.55) 0%, rgba(167, 139, 250, 0.35) 32%, rgba(255, 255, 255, 0) 68%)`,
                         }}
                     />
                     <div className="relative z-10">
                         <div className="flex items-start justify-between gap-4">
-                            <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-[#05102A]/65 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#E8F1FF]">
-                                <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
+                            <span className="inline-flex items-center gap-2 rounded-full border border-[#0A44CA]/25 bg-white/80 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#0A2566]">
+                                <span className="h-2 w-2 rounded-full bg-[#0A44CA]" />
                                 {badge}
                             </span>
-                            <span className="font-mono text-[12px] font-semibold tracking-wider text-[#CFE0FF]">
+                            <span className="font-mono text-[12px] font-bold tracking-wider text-[#1E293B]">
                                 {code}
                             </span>
                         </div>
-                        <h3 className="mt-6 font-serif text-3xl font-semibold leading-tight text-white sm:text-[34px]">
+                        <h3 className="mt-6 font-serif text-3xl font-bold leading-tight text-[#0F172A] sm:text-[34px]">
                             {title}
                         </h3>
-                        <div className="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-white/20 bg-[#06122E]/70 p-4 sm:grid-cols-2">
+                        <div className="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-[#0F172A]/10 bg-white/75 p-4 backdrop-blur-sm sm:grid-cols-2">
                             <div>
-                                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#B8D0FF]">
+                                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#475569]">
                                     {lang === "ru" ? "Срок гарантии" : "Термін гарантії"}
                                 </p>
-                                <p className="mt-1 text-2xl font-extrabold text-white">{term}</p>
+                                <p className="mt-1 text-2xl font-extrabold text-[#0A44CA]">{term}</p>
                             </div>
                             <div>
-                                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#B8D0FF]">
+                                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#475569]">
                                     {lang === "ru" ? "Сервисный центр" : "Сервісний центр"}
                                 </p>
-                                <p className="mt-1 text-[15px] font-bold text-white">Elite Master</p>
-                                <p className="text-[12px] font-medium text-[#D8E6FF]">
+                                <p className="mt-1 text-[15px] font-bold text-[#0F172A]">Elite Master</p>
+                                <p className="text-[12px] font-medium text-[#334155]">
                                     {lang === "ru" ? "ул. Озерная, 4, Киев" : "вул. Озерна, 4, Київ"}
                                 </p>
                             </div>
                         </div>
                         <div className="mt-5">
-                            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#B8D0FF]">
+                            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#475569]">
                                 {lang === "ru" ? "Что покрывает гарантия" : "Що покриває гарантія"}
                             </p>
-                            <p className="mt-1.5 text-[14px] font-medium leading-relaxed text-[#F1F5FF]">{parts}</p>
+                            <p className="mt-1.5 text-[14px] font-semibold leading-relaxed text-[#0F172A]">{parts}</p>
                         </div>
-                        <div className="mt-6 flex items-center justify-between gap-4 border-t border-white/20 pt-4">
-                            <p className="text-[12px] font-medium text-[#D8E6FF]">{note}</p>
-                            <span className="shrink-0 rounded-full border border-[#38BDF8]/50 bg-[#0A44CA]/80 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+                        <div className="mt-6 flex items-center justify-between gap-4 border-t border-[#0F172A]/12 pt-4">
+                            <p className="text-[12px] font-semibold text-[#334155]">{note}</p>
+                            <span className="shrink-0 rounded-full border border-[#0A44CA]/30 bg-[#0A44CA] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
                                 Verified
                             </span>
                         </div>
