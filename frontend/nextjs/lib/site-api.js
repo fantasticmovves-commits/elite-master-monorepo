@@ -130,7 +130,7 @@ export const MENU = [
   { label: { ua: "Про нас", ru: "О нас" }, link: "/" },
   {
     label: { ua: "Ремонт і гарантія", ru: "Ремонт и гарантия" },
-    link: "/remont",
+    link: "/garantiya",
     children: [
       {
         label: { ua: "Ремонт кондиціонерів", ru: "Ремонт кондиционеров" },

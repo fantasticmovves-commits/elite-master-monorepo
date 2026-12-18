@@ -166,7 +166,7 @@ export default function SiteHeader({ settings = {}, lang = "ua" }) {
                   onMouseLeave={() => setOpenDropdown(null)}
                 >
                   <Link
-                    href={withLangHref(item.link || "/remont", lang)}
+                    href={withLangHref(item.link || "/garantiya", lang)}
                     data-testid={`nav-link-${testSlug}`}
                     className={`flex items-center gap-1.5 whitespace-nowrap text-[14px] font-medium transition-colors hover:text-[#0A44CA] ${
                       isActive ? "text-[#0A44CA] font-semibold" : "text-[#191B20]/80"
