@@ -72,16 +72,19 @@ function resolveSmartCta(item, lang) {
   const manualHref = typeof item?.ctaHref === "string" ? item.ctaHref.trim() : "";
   const manualLabel = pickLang(item?.ctaLabel, lang).trim();
 
-  if (manualHref && manualLabel) {
-    return { href: manualHref, label: manualLabel };
-  }
+  const isStaleFridgeHref = manualHref === "/remont/refrigerator-kiev" && item?.category !== "fridge";
+  const effectiveHref = isStaleFridgeHref ? "" : manualHref;
 
   const combinedText = `${pickLang(item?.q, "ua")} ${pickLang(item?.q, "ru")} ${pickLang(item?.a, "ua")} ${pickLang(item?.a, "ru")}`.toLowerCase();
   const isCareOrBlogTopic = BLOG_CARE_KEYWORDS.some((kw) => combinedText.includes(kw));
 
+  if (effectiveHref && manualLabel) {
+    return { href: effectiveHref, label: manualLabel };
+  }
+
   if (isCareOrBlogTopic && item?.category !== "warranty") {
     return {
-      href: manualHref || "/blog",
+      href: "/blog",
       label:
         manualLabel ||
         (lang === "ru" ? "Полезные статьи в блоге" : "Корисні статті в блозі"),
@@ -91,16 +94,14 @@ function resolveSmartCta(item, lang) {
   const fallback = CATEGORY_REPAIR_LINKS[item?.category];
   if (fallback) {
     return {
-      href: manualHref || fallback.href,
+      href: effectiveHref || fallback.href,
       label: manualLabel || pickLang(fallback.label, lang),
     };
   }
 
   return {
-    href: manualHref || "#zayavka",
-    label:
-      manualLabel ||
-      (lang === "ru" ? "Вызвать мастера" : "Викликати майстра"),
+    href: effectiveHref || "#zayavka",
+    label: manualLabel || (lang === "ru" ? "Вызвать мастера" : "Викликати майстра"),
   };
 }
 
