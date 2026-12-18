@@ -20,8 +20,31 @@ import {
   withLangHref,
 } from "@/lib/site-api";
 
+const FOOTER_EXTRA_LINKS = [
+  {
+    href: "/privacy-policy",
+    label: { ua: "Політика конфіденційності", ru: "Политика конфиденциальности" },
+  },
+  {
+    href: "/oplata-i-dostavka",
+    label: { ua: "Умови оплати та доставки", ru: "Условия оплаты и доставки" },
+  },
+  {
+    href: "/portfolio",
+    label: { ua: "Бування в дії (портфоліо)", ru: "Работы в действии (портфолио)" },
+  },
+  {
+    href: "/about",
+    label: { ua: "Про нас", ru: "О нас" },
+  },
+  {
+    href: "/faq",
+    label: { ua: "FAQ", ru: "FAQ" },
+  },
+];
+
 export default function SiteFooter({ settings = {}, pages = [], pageSlug = "", lang = "ua" }) {
-  const districtItem = MENU.find((m) => m.link === "/remont");
+  const districtItem = MENU.find((m) => m.link === "/garantiya" || m.link === "/remont");
   const serviceLinks = districtItem?.children || [];
   const phones = Array.isArray(settings?.phones) ? settings.phones : [];
 
@@ -38,6 +61,10 @@ export default function SiteFooter({ settings = {}, pages = [], pageSlug = "", l
       href: withLangHref("/contacts", lang),
       label: SITE_STRINGS.contacts[lang],
     },
+    ...FOOTER_EXTRA_LINKS.map((l) => ({
+      href: withLangHref(l.href, lang),
+      label: pickLang(l.label, lang),
+    })),
   ];
 
   const viberHref = settings?.viber
